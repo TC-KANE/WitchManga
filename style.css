@@ -221,23 +221,6 @@ nav{min-height:62px}
  #reader>header,#reader>nav,#reader.focus>header,#reader.focus>nav{transition:none}
 }
 
-#scanner{width:min(96%,620px);height:min(92vh,750px);height:min(94dvh,750px);padding:16px;text-align:left;max-width:98%;max-height:98%;overflow:auto}
-#scanner[open]{display:flex;flex-direction:column;gap:11px}
-#scanner>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#scanner h2{margin:0;font-size:21px}
-#scanner button,#scanner select,#scanner input{font-size:13px;padding:0 10px;min-height:42px}
-#scanner button:not(#scanClose,#scanStop),#scanQuery{flex:1}
-#scanner #scanClose,#scanner #scanStop{background:transparent;border:0;color:var(--pink)}
-#scanHelp,#scanState,#scanRows small{font:500 12px/1.5 Montserrat,system-ui;color:var(--muted);margin:0}
-#scanRows{flex:1;min-height:110px;overflow:auto;overscroll-behavior:contain;border-block:1px solid var(--border)}
-#scanRows label{display:flex;align-items:center;gap:12px;color:var(--ink);font-size:14px;letter-spacing:normal;padding:13px 8px;border-bottom:1px solid var(--border);cursor:pointer;line-height:1.45;text-transform:none}
-#scanRows label:has(:checked){background:#c22b491a}
-#scanRows small{display:block;overflow-wrap:anywhere}
-#scanRows input{flex:none;accent-color:var(--accent);width:20px;height:20px;min-height:0;margin:0}
-#scanRows button{width:100%}
-#scanRows label:has(:disabled){opacity:.6}
-#scanner[aria-busy=true] #scanRows{pointer-events:none}
-@media(max-width:430px),(max-height:620px){#scanner{padding:11px;gap:7px}#scanner button{font-size:12px;padding:0 5px}}
 #discover{display:flex;gap:9px;margin:24px auto 0}
 #discover .primary{flex:1}
 #tabs button{font-size:clamp(9px,2.6vw,12px);white-space:nowrap;letter-spacing:-.25px}
@@ -270,7 +253,7 @@ nav{min-height:62px}
 .strip{margin:auto;position:relative}
 .strip>div{aspect-ratio:2/3;width:100%;background:var(--surface)}
 .strip img{width:100%}
-.stripMode #viewport{padding-bottom:calc(100dvh - var(--top) - var(--meter));overflow-anchor:none}
+.stripMode #viewport{padding-bottom:var(--bottom);overflow-anchor:none}
 #reader.stripMode #viewport{touch-action:pan-y pinch-zoom}
 #reader.stripMode #viewport.pan{touch-action:auto}
 @keyframes rotating{to{transform:rotate(360deg)}}
@@ -290,3 +273,52 @@ nav{min-height:62px}
 #reader.stripMode #viewport{touch-action:pan-y pinch-zoom}
 #reader.stripMode #viewport.pan{touch-action:auto}
 #reader.stripMode #viewport .strip{touch-action:inherit}
+#discover .search{flex:1;width:auto}
+#filters[aria-expanded=true],#siteOptions button[aria-pressed=true]{background:var(--accent);color:white}
+#searchFilters{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:12px}
+#searchFilters>*{flex:1;font-size:12px}
+#searchFilters :is(small,#siteOptions){flex-basis:100%;color:var(--muted);overflow-wrap:anywhere}
+#searchFilters #domains{flex:3;min-width:155px}
+#siteOptions{display:flex;gap:6px;flex-wrap:wrap}
+#siteOptions button{font-size:11px;min-height:34px;padding:0 10px;overflow-wrap:anywhere}
+#browseBar,.netHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#browseBar small,#netStatus{color:var(--muted);overflow-wrap:anywhere}
+#browseBar button,.netHead button,#details .moreText{background:none;color:var(--pink);padding:0;border:0;font-size:12px;flex:none}
+.netHead h2{margin:0}#online{padding:12px 0 20px;border-bottom:1px solid var(--border)}
+#netResults{margin:14px 0;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr))}
+.netHit{text-align:left;background:var(--panel);display:grid;grid-template-columns:40px minmax(0,1fr) 15px;padding:10px}
+.netHit b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.netHit small{display:block;color:var(--pink);margin-top:5px;font-weight:500;overflow-wrap:anywhere}
+.netHit .cover,.monogram{margin:0;width:40px;height:54px;border-radius:7px;display:grid;place-items:center;background:linear-gradient(130deg,#65162c,#210d15);color:#ffccd5;font:22px Lora}
+#home .row{margin-top:20px}
+#modal.series{inset:0;width:100%;max-width:100%;height:100%;max-height:100%;border:0;border-radius:0;margin:0;padding:0;background:var(--bg);overscroll-behavior:contain}
+body:has(.series[open]){overflow:hidden}
+.series #close{position:fixed;right:12px;top:12px;width:44px}
+.series #details{margin:auto;max-width:1150px;padding:54px 5vw 22px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:4vw;text-align:left;height:100%}
+.seriesHead{display:grid;grid-template-columns:36% minmax(0,1fr);align-items:center;gap:18px}
+.series #details .cover{width:100%;border-radius:12px}
+.seriesHead h2{font-size:clamp(21px,2.5vw,34px);line-height:1.12;margin:8px 0 12px;overflow-wrap:anywhere}
+.seriesHead span{font-size:12px;color:var(--muted)}
+.profile{overflow:auto;min-width:0}
+.synopsis{font-size:14px;line-height:1.65;margin:20px 0 12px;white-space:pre-line}
+.synopsis:not(.expanded){display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+#details .moreText{margin:0 0 10px;min-height:30px;justify-content:start}
+.chapterPane{min-height:0;display:flex;flex-direction:column}
+.series #details h3{font-size:20px;margin:0 0 14px}
+.chapterControls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chapterControls select{padding:0 8px;font-size:13px}
+.episodeList{overflow:auto;min-height:0;scrollbar-width:thin;padding-right:3px;touch-action:pan-y}
+.series #details .episode button{margin:0 0 8px;background:var(--panel)}
+.series #details .episode button:hover{border-color:var(--accent)}
+@media(max-width:740px){
+ #discover .search{padding-left:10px;gap:6px}#discover input{font-size:13px;padding-right:2px}
+ #discover button{padding:0;width:42px}
+ #searchFilters select{flex-basis:45%;padding:0 6px}
+ .series #details{display:block;height:auto;padding:24px 16px}
+ .seriesHead{padding-right:36px;grid-template-columns:32% minmax(0,1fr);gap:13px}
+ .seriesHead h2{font-size:20px}.series #details h3{margin-top:22px}
+ .episodeList{max-height:68dvh;min-height:32dvh}
+ .synopsis{font-size:13px;margin-top:12px}
+ #tabs button:last-child{flex:1.22}
+}
+.loadingSeries #details{display:block;height:auto}.series #details .seriesHead h2{margin-top:8px}.seriesHead .sourceHost{overflow-wrap:anywhere}

@@ -3,8 +3,14 @@ const api='https://api.mangadex.org'
 const pc='https://www.peppercarrot.com'
 import {publicLink,parseSite} from './openweb'
 export const via=url=>url.startsWith('web:')?'/web?url='+encodeURIComponent(url.slice(4)):'/remote?url='+encodeURIComponent(url)
+const parsed=new Map()
 async function webData(url,lang,allow){
- return parseSite(await load('web:'+url,false),url,lang,allow)
+ const key=[lang,allow,url].join('|'),old=parsed.get(key)
+ if(old&&old.until>Date.now())return old.value
+ if(parsed.size>=8)parsed.delete(parsed.keys().next().value)
+ const value=load('web:'+url,false).then(html=>parseSite(html,url,lang,allow))
+ parsed.set(key,{value,until:Date.now()+30000})
+ try{return await value}catch(e){parsed.delete(key);throw e}
 }
 export async function webBook(raw,lang,allow,kind){
  const url=publicLink(raw)
@@ -13,7 +19,7 @@ export async function webBook(raw,lang,allow,kind){
  const b={url,ref:url,source:'Web',title:host+' · '+new URL(url).pathname.slice(-60),kind:kind||'Manga',author:host}
  try{
   const d=await webData(url,lang,allow)
-  Object.assign(b,{title:d.title,adult:d.adult,edition:d.language,poster:d.poster?'web:'+d.poster:''})
+  Object.assign(b,{title:d.title,description:d.description,adult:d.adult,edition:d.language,poster:d.poster?'web:'+d.poster:''})
   if(!kind)b.kind=({manhwa:'Manhwa',manhua:'Manhua',comic:'Cómic'})[(d.title+' '+url).toLowerCase().match(/manhwa|manhua|comic/)?.[0]]||'Manga'
   return [b,langs(lang).includes(d.language)?d.chapters:[]]
  }catch(e){
@@ -69,14 +75,14 @@ export async function searchDex(q,lang,allow,offset=0){
   const native=language.split('-')[0]
   const original=alt.find(t=>t[native])?.[native]||a.title[language]||alt.find(t=>t[language])?.[language]||title
   const cover=x.relationships.find(i=>i.type==='cover_art')?.attributes?.fileName
-  return {source:'MangaDex',ref:x.id,kind:category(language),title,original,language,
+  return {source:'MangaDex',ref:x.id,kind:category(language),title,original,language,description:(a.description?.[lang]||a.description?.es||a.description?.en||'').slice(0,4000),
    author:x.relationships.filter(i=>i.type==='author').map(i=>i.attributes?.name).join(', '),
    adult:a.contentRating!=='safe',genres:a.tags.map(t=>t.attributes.name.en),
    poster:cover?'https://uploads.mangadex.org/covers/'+x.id+'/'+cover+'.256.jpg':'',
    url:'https://mangadex.org/title/'+x.id}
  })
 }
-export const pepper={source:'Pepper&Carrot',title:'Pepper & Carrot',original:'Pepper & Carrot',author:'David Revoy · CC BY 4.0',kind:'Cómic',ref:'pepper',url:pc,poster:pc+'/cache/gfx_Pepper-and-Carrot_by-David-Revoy_E39_480x399px_89q_330229.jpg'}
+export const pepper={source:'Pepper&Carrot',title:'Pepper & Carrot',description:'Pepper es una joven bruja que aprende a hacer magia junto a su gato Carrot en el mundo de Hereva.',original:'Pepper & Carrot',author:'David Revoy · CC BY 4.0',kind:'Cómic',ref:'pepper',url:pc,poster:pc+'/cache/gfx_Pepper-and-Carrot_by-David-Revoy_E39_480x399px_89q_330229.jpg'}
 const xml=s=>new DOMParser().parseFromString(s,'application/xml')
 const value=(n,s)=>n.querySelector(s)?.textContent.trim()
 export function webtoon(href){
@@ -87,10 +93,12 @@ export function webtoon(href){
  const base='https://www.webtoons.com/'+u.pathname.split('/').slice(1,4).join('/')
  return {source:'WEBTOON',kind:'Manhwa',ref:base+'/rss?title_no='+no,url:base+'/list?title_no='+no,edition:m[1]}
 }
-export async function episodes(b,lang,allow,offset=0){
+export async function episodes(b,lang,allow,offset=0,order="desc"){
  if(b.adult&&!allow)throw Error('Contenido restringido.')
  if(b.source==='Web'){
   const d=await webData(b.url,lang,allow)
+  b.description=d.description||b.description;b.edition=d.language
+  if(d.poster&&!b.poster)b.poster='web:'+d.poster
   return langs(lang).includes(d.language)?d.chapters:[]
  }
  if(b.source==='Olympus')return lang==='en'?[]:olympusEpisodes(b,allow)
@@ -98,6 +106,9 @@ export async function episodes(b,lang,allow,offset=0){
   if(!langs(lang).includes(b.edition))return []
   const doc=xml(await load(b.ref,false))
   b.title=value(doc,'channel > title')||b.title
+  b.description=value(doc,'channel > description')?.slice(0,4000)||b.description
+  const poster=publicLink(value(doc,'channel > image > url'),b.url)
+  if(poster)b.poster='web:'+poster
   const rows=[...doc.querySelectorAll('item')].map(item=>{
    const link=value(item,'link')
    return {id:link,external:link,label:value(item,'title'),lang:b.edition,credit:'WEBTOON'}
@@ -114,7 +125,7 @@ export async function episodes(b,lang,allow,offset=0){
   if(!rows.length)throw Error('No se pudo consultar Pepper & Carrot.')
   return rows
  }
- const data=await load(api+'/manga/'+b.ref+'/feed?'+params({limit:100,offset,translatedLanguage:langs(lang),includes:['scanlation_group'],contentRating:ratings(allow),'order[chapter]':'desc','order[volume]':'desc'}))
+ const data=await load(api+'/manga/'+b.ref+'/feed?'+params({limit:100,offset,translatedLanguage:langs(lang),includes:['scanlation_group'],contentRating:ratings(allow),'order[chapter]':order,'order[volume]':order}))
  const rows=data.data.filter(c=>!c.attributes.isUnavailable&&!c.relationships.some(g=>registry.excludedGroups.includes(g.id))).map(c=>{
   const a=c.attributes
   return {id:c.id,label:['Cap. '+(a.chapter||'especial'),a.title].filter(Boolean).join(' · '),
@@ -157,7 +168,7 @@ export async function olympusTitle(url,allow){
  if(meta.adult&&!allow)throw Error('Título restringido por los ajustes de contenido.')
  const links=olyLinks(html,path)
  const selected=olyLinks('href="'+u.pathname+'"',path)
- return {source:'Olympus',ref:path,title:meta.title,author:'Olympus Scanlation',kind:'Manhwa',url:olympus+path,adult:meta.adult,edition:'es',start:[...selected,...links],poster:html.match(/property="og:image" content="(https:\/\/olympusxyz.com\/img\/[^"]+)"/)?.[1]}
+ return {source:'Olympus',ref:path,title:meta.title,description:parseSite(html,olympus+path,'es',allow).description,author:'Olympus Scanlation',kind:'Manhwa',url:olympus+path,adult:meta.adult,edition:'es',start:[...selected,...links],poster:html.match(/property="og:image" content="(https:\/\/olympusxyz.com\/img\/[^"]+)"/)?.[1]}
 }
 export async function recentOlympus(term,allow){
  const html=await load(olympus+'/',false)

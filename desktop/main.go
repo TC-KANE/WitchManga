@@ -8,14 +8,12 @@ import (
 	"encoding/hex"
 	webview "github.com/jchv/go-webview2"
 	"golang.org/x/sys/windows"
-	"io/fs"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"time"
 )
 
@@ -31,36 +29,6 @@ func alert(text string) {
 	windows.MessageBox(0, message, title, 0x30)
 }
 
-func sources() []string {
-	var roots []string
-	mask, _ := windows.GetLogicalDrives()
-	for i := 0; i < 26; i++ {
-		if mask&(1<<i) == 0 {
-			continue
-		}
-		root := string(rune('A'+i)) + ":\\"
-		drive, _ := windows.UTF16PtrFromString(root)
-		kind := windows.GetDriveType(drive)
-		if kind == 2 || kind == 3 {
-			roots = append(roots, root)
-		}
-	}
-	return roots
-}
-func exclude(path string, d fs.DirEntry) bool {
-	if d.IsDir() {
-		switch strings.ToLower(d.Name()) {
-		case "windows", "program files", "program files (x86)", "programdata", "appdata", "$recycle.bin", "system volume information", "node_modules":
-			return true
-		}
-	}
-	p, err := windows.UTF16PtrFromString(path)
-	if err != nil {
-		return true
-	}
-	a, err := windows.GetFileAttributes(p)
-	return err != nil || a&(windows.FILE_ATTRIBUTE_REPARSE_POINT|windows.FILE_ATTRIBUTE_SYSTEM|windows.FILE_ATTRIBUTE_HIDDEN|windows.FILE_ATTRIBUTE_OFFLINE) != 0
-}
 func main() {
 	runtime.LockOSThread()
 	root := os.Getenv("LOCALAPPDATA")
@@ -80,7 +48,6 @@ func main() {
 		return
 	}
 	secret := hex.EncodeToString(key[:])
-	library := &catalog{roots: sources, exclude: exclude}
 	server := http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != address {
 			http.NotFound(w, r)
@@ -103,10 +70,6 @@ func main() {
 			if err != nil || windows.ShellExecute(0, nil, href, nil, nil, 1) != nil {
 				http.Error(w, "Unavailable", 500)
 			}
-			return
-		}
-		if strings.HasPrefix(r.URL.Path, "/scan/") {
-			library.serve(w, r, secret)
 			return
 		}
 		if r.Method != "GET" {

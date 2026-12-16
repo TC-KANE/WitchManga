@@ -33,7 +33,7 @@ final class Sources {
    if(web?!publicWeb(u):!valid(u))throw new IOException();
    HttpURLConnection c=(HttpURLConnection)(web?u.openConnection(Proxy.NO_PROXY):u.openConnection());
    c.setInstanceFollowRedirects(false);c.setConnectTimeout(11000);c.setReadTimeout(18000);
-   c.setRequestProperty("User-Agent","WitchManga/0.2 (contacto@covenantdevs.com)");
+   c.setRequestProperty("User-Agent","WitchManga/0.3 (contacto@covenantdevs.com)");
    if(c.getResponseCode()!=200){c.disconnect();throw new IOException();}
    String type=c.getContentType();
    boolean image=type!=null&&type.startsWith("image/")&&!type.contains("svg");

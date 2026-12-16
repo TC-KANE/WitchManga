@@ -46,5 +46,8 @@ export function parseSite(html,url,lang,allow){
  }
  const chapters=[...rows.values()].sort((a,b)=>b.number-a.number)
  if(pages.size&&(!rows.size||chapter.test(url)||root.querySelector(reader)))chapters.unshift({id:url,label:title,lang:language,credit:host})
- return {title,adult,language,chapters,pages:[...pages],poster:publicLink(meta('og:image'),url)}
+ const description=(meta('og:description')||meta('description')||root.querySelector('[itemprop="description"],.summary__content,.synopsis,.description')?.textContent||'').trim().slice(0,4000)
+ const img=root.querySelector('[itemprop="image"],.cover img,.summary_image img,.thumb img')
+ const poster=publicLink(meta('og:image')||meta('twitter:image')||img?.getAttribute('data-src')||img?.getAttribute('src'),url)
+ return {title,adult,language,chapters,pages:[...pages],poster,description}
 }

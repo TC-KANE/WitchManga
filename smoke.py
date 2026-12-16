@@ -8,9 +8,6 @@ threading.Thread(target=srv.serve_forever,daemon=True).start()
 tmp=tempfile.TemporaryDirectory()
 def picture(color):
  b=BytesIO();Image.new('RGB',(650,900),color).save(b,format='PNG');return b.getvalue()
-cbz=tmp.name+'/Manhwa ejemplo.cbz'
-with zipfile.ZipFile(cbz,'w') as z:
- for i in [10,2,1]:z.writestr(str(i)+'.png',picture(('pink' if i==1 else 'teal' if i==2 else 'navy')))
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=['--no-sandbox','--disable-gpu'])
  t=browser.new_page(has_touch=True,viewport={'width':390,'height':800})
@@ -21,7 +18,10 @@ with sync_playwright() as p:
  def fulfill(r):
   url=urllib.parse.parse_qs(urllib.parse.urlsplit(r.request.url).query)['url'][0]
   requests.append(url)
-  if url.endswith('/serie'):return r.fulfill(body='<html lang="en"><title>Historia</title><a href="/chapter-1">Chapter 1</a><a href="/chapter-2">Chapter 2</a><a href="javascript:alert(1)">Chapter 3</a>')
+  if 'bing.com/search?' in url:
+   return r.fulfill(body='<rss><channel>'+''.join('<item><title>Historia</title><link>https://'+host+'/serie</link></item>' for host in ['example.org','comic.test','other.test'])+'</channel></rss>')
+  if url.endswith('/serie'):return r.fulfill(body='<html lang="en"><title>Historia</title><meta property="og:description" content="Sinopsis de '+urllib.parse.urlsplit(url).hostname+'"><meta property="og:image" content="/cover.webp"><a href="/chapter-1">Chapter 1</a><a href="/chapter-2">Chapter 2</a><a href="javascript:alert(1)">Chapter 3</a>')
+  if url.endswith('/chapter-1'):return r.fulfill(body='<div class="reading-content"><img src="/3.webp"><img src="/4.webp"><img src="/5.webp"></div>')
   if url.endswith('/chapter-2'):return r.fulfill(body='<script>throw Error()</script><div class="reading-content"><img data-src="/1.webp"><img src="/2.webp"><img src="http://localhost/private"></div>')
   if r.request.resource_type=='image' or '/data/' in url or 'low-res/' in url or url.endswith('.webp'):
    return r.fulfill(content_type='image/png',body=picture('coral'))
@@ -42,15 +42,8 @@ with sync_playwright() as p:
  def exact(s):t.get_by_text(s,exact=True).click()
  def select(s,v):t.locator(s).select_option(v)
  def check(s):expect(t.locator(s).first).to_be_visible()
- click('#importTop');t.set_input_files('#files',cbz);click('#scanAll');click('#scanImport')
- check('.card');click('.card');check('.strip img')
- t.wait_for_timeout(350)
- click('#next');expect(t.locator('#pos')).to_have_value('2')
- click('#bookmark');click('#back');t.reload();click('.card');expect(t.locator('#pos')).to_have_value('2')
- click('#theme');exact('Manga ←');check('#viewport .panelImage');t.keyboard.press('ArrowLeft')
- expect(t.locator('#pos')).to_have_value('3');click('#back');click('.manage')
- select('#details select:first-of-type','drop');click('#close');click('[data-tab=drop]');check('.card')
- click('[data-tab=all]');click('#explore')
+ assert t.locator('input[type=file]').count()==0
+ click('#explore')
  select('#details select[aria-label^="Idioma"]','en')
  check('.catalogRow b')
  expect(t.locator('.catalogRow b')).to_have_count(2)
@@ -61,10 +54,10 @@ with sync_playwright() as p:
  click('#appearance');exact('Contenido +18 · Desactivado');exact('Tengo 18 años o más · Activar');click('#close')
  click('#explore');click('.finder button');check('b:has-text("Sample erotica")')
  click('#close');click('#appearance');exact('Ocultar contenido +18');click('#close')
- t.reload();t.locator('.card').filter(has_text='Sample safe').click();check('#viewport .panelImage')
+ t.reload();t.locator('.card').filter(has_text='Sample safe').click();exact('Continuar');check('#viewport .panelImage')
  assert t.locator('#viewport .panelImage').get_attribute('src').startswith('blob:')
  assert not errors,errors
- print('PASS · biblioteca, CBZ, vertical, RTL, filtros, idioma, +18, descargas y reanudación')
+ print('PASS · biblioteca, filtros, idioma, +18, descargas y reanudación')
 
  click('#back');click('#explore');exact('Añadir sitio')
  t.fill('#details input[type=url]','https://example.org/find?q={q}');exact('Guardar sitio');check('button:has-text("example.org")')
@@ -76,3 +69,51 @@ with sync_playwright() as p:
  expect(t.locator('#pos')).to_have_attribute('max','2')
  assert not errors,errors
  print('PASS · sitio personalizado, capítulos, páginas y persistencia')
+
+ click('#back');click('#filters');t.fill('#domains','example.org, comic.test')
+ t.fill('#query','Historia')
+ expect(t.locator('.netHit')).to_have_count(2)
+ click('.netHit[data-host="comic.test"]')
+ expect(t.locator('.series .sourceHost')).to_have_text('comic.test')
+ expect(t.locator('.synopsis')).to_have_text('Sinopsis de comic.test')
+ expect(t.locator('.seriesHead img')).to_be_visible()
+ assert t.locator('#modal').bounding_box()['width']==390
+ select('.chapterControls select[aria-label^="Orden"]','asc')
+ expect(t.locator('.episode b').first).to_have_text('Chapter 1')
+ exact('＋ Pendiente');click('#close');click('[data-tab=wish]');check('.card')
+ click('.card');expect(t.locator('.episode b').first).to_have_text('Chapter 1')
+ click('#close');click('.manage');select('#details select:first-of-type','drop');click('#close')
+ click('[data-tab=all]');expect(t.locator('.card')).to_have_count(2)
+ click('[data-tab=drop]');expect(t.locator('.card')).to_have_count(1)
+ click('.card');expect(t.locator('.series .sourceHost')).to_have_text('comic.test')
+ t.set_viewport_size({'width':1280,'height':800})
+ assert t.locator('#modal').bounding_box()['width']==1280
+ t.reload();click('[data-tab=drop]');expect(t.locator('.card')).to_have_count(1)
+ assert not errors,errors
+ print('PASS · búsqueda automática, dos dominios, ficha elegida, orden, Pendiente y Abandonados')
+ t.set_viewport_size({'width':390,'height':800})
+ click('[data-tab=all]');click('#filters');select('#filter','Manhwa')
+ t.fill('#query','https://scroll.test/serie');click('.netHit')
+ click('.episode b:has-text("Chapter 1")')
+ check('.strip img')
+ expect(t.locator(".strip>div:last-child img")).to_have_js_property("naturalWidth",650)
+ t.eval_on_selector('#viewport','v=>v.scrollTop=v.scrollHeight')
+ t.wait_for_timeout(180)
+ expect(t.locator('#title')).to_contain_text('Chapter 1')
+ t.mouse.move(185,440);t.mouse.wheel(0,200)
+ expect(t.locator('#title')).to_contain_text('Chapter 2')
+ assert requests.count('https://scroll.test/chapter-2')==1
+ assert requests.count('https://scroll.test/1.webp')==1
+ click('#back');click('#closeNet');click('.card:has-text("scroll.test")')
+ click('.episode b:has-text("Chapter 1")')
+ expect(t.locator(".strip>div:last-child img")).to_have_js_property("naturalWidth",650)
+ t.eval_on_selector('#viewport','v=>v.scrollTop=v.scrollHeight')
+ t.wait_for_timeout(750)
+ t.eval_on_selector('#viewport',"""v=>{
+  const point=y=>new Touch({identifier:1,target:v,clientX:155,clientY:y})
+  v.dispatchEvent(new TouchEvent('touchstart',{touches:[point(480)]}))
+  v.dispatchEvent(new TouchEvent('touchend',{touches:[],changedTouches:[point(325)]}))
+ }""")
+ expect(t.locator('#title')).to_contain_text('Chapter 2')
+ assert not errors,errors
+ print('PASS · avance con rueda y gesto táctil, sin repetir la primera imagen')

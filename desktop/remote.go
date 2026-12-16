@@ -42,7 +42,7 @@ func remote(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	req.Header.Set("User-Agent", "WitchManga/0.2 (contacto@covenantdevs.com)")
+	req.Header.Set("User-Agent", "WitchManga/0.3 (contacto@covenantdevs.com)")
 	client := sourceClient
 	if web {
 		client = webClient
