@@ -1,6 +1,7 @@
 import {setupScanner} from './scanner'
 import {pageMotion} from './motion'
-import {via,visit,updateLinks,sourceLink,olympusTitle,recentOlympus,searchDex,pepper,webtoon,episodes,images,langs} from './sources'
+import {publicLink,externalSearch} from "./openweb"
+import {webBook,via,visit,updateLinks,sourceLink,olympusTitle,recentOlympus,searchDex,pepper,webtoon,episodes,images,langs} from './sources'
 import {zipSync} from 'fflate'
 import {createIcons,Bookmark,RefreshCw,Pause,Plus,CircleCheck,Library,BookOpen,GraduationCap,ArrowLeft,Settings,ChevronRight,ChevronLeft,NotebookPen,X,ShieldCheck,Search,FolderOpen,CircleQuestionMark} from 'lucide'
 import * as disk from './storage'
@@ -690,15 +691,38 @@ function languageField(fn){
  field.setAttribute('aria-label','Idioma de los capítulos')
  return field
 }
+const sites=JSON.parse(localStorage.getItem('wm-sites')||'[]')
+function manageSites(term,site){
+ const input=el('input'),error=el('small'),list=el('div','','choice')
+ input.type='url';input.placeholder='https://sitio.com';input.value=site?.url||''
+ const lang=select(editions,site?.lang||prefs.lang,()=>{})
+ const persist=()=>{localStorage.setItem('wm-sites',JSON.stringify(sites));explore(term)}
+ const save=action('Guardar sitio',()=>{
+  const url=input.value.trim().replace(/^([a-z0-9.-]+[.][a-z]+)(\/|$)/i,'https://$1$2')
+  if(!publicLink(url)||url.split('/')[2].includes('{q}')){error.textContent='Ingresá una URL HTTPS pública válida.';return}
+  const prior=sites.find(x=>x.url===url)
+  if(prior&&prior!==site){error.textContent='Ese sitio ya está guardado.';return}
+  const entry={url,lang:lang.value}
+  if(site)Object.assign(site,entry)
+  else sites.push(entry)
+  persist()
+ },'primary')
+ for(const item of sites)list.append(action(new URL(item.url).hostname+' · '+editions[item.lang],()=>manageSites(term,item)))
+ dialog(el('h2',site?'Editar sitio':'Añadir sitio'),el('small','Pegá la dirección del sitio. Si conocés su buscador, usá {q} en lugar del título. Por ejemplo, https://sitio.com/buscar?q={q}'),input,lang,error,save)
+ if(site)details.append(action('Eliminar sitio',()=>{sites.splice(sites.indexOf(site),1);persist()}))
+ if(sites.length)details.append(el('h3','Editar mis sitios'),list)
+ details.append(action('Volver a Explorar',()=>explore(term)))
+ input.focus()
+}
 function explore(initial=''){
  const q=el('input'),form=el('form','','finder'),msg=el('small'),results=el('div','','catalog')
- q.type='search';q.placeholder='Título o enlace';q.value=initial;q.maxLength=500
+ q.type='search';q.placeholder='Título o enlace';q.value=initial;q.maxLength=4096
  const submit=action('Buscar',null,'primary')
  form.append(q,submit)
  const row=el('div','','choice'),kind=select(categoryOptions,'',()=>paintHits())
  const lang=languageField(()=>{
   if(source.value==='ol'&&prefs.lang==='en')source.value='dex'
-  limitSources();search()
+  limitSources();showSites();search()
  })
  const source=select({dex:'MangaDex',ol:'Olympus · novedades',pc:'Pepper & Carrot',wt:'WEBTOON · sitio oficial'},'dex',()=>search())
  source.setAttribute('aria-label','Fuente')
@@ -721,7 +745,25 @@ function explore(initial=''){
   })
   external.append(btn)
  }
- limitSources()
+ const custom=el('div','','choice')
+ function showSites(){
+  custom.replaceChildren()
+  for(const site of sites){
+   if(prefs.lang!=='both'&&site.lang!=='both'&&site.lang!==prefs.lang)continue
+   custom.append(action(new URL(site.url).hostname,()=>{
+    const term=q.value.trim()
+    const lang=site.lang==='both'?prefs.lang:site.lang
+    visit(term?externalSearch(term,lang,prefs.adult,site.url):new URL(site.url).origin)
+   }))
+  }
+ }
+ const web=el('div','','choice')
+ web.append(action('Buscar en toda la web',()=>{
+  const term=q.value.trim()
+  if(/^https?:/i.test(term))return search()
+  visit(externalSearch(term,prefs.lang,prefs.adult))
+ }),action('Añadir sitio',()=>manageSites(q.value)))
+ showSites();limitSources()
  function paintHits(){
   results.replaceChildren()
   for(const entry of hits){
@@ -736,8 +778,8 @@ function explore(initial=''){
   if(more)results.append(action('Mostrar más',()=>search(true)))
  }
  let hits=[pepper],run=0,more=false,offset=0
- dialog(el('h2','Explorar series'),form,row,source,extra,msg,results)
- msg.textContent='MangaDex · Pepper & Carrot · RSS de WEBTOON'
+ dialog(el('h2','Explorar series'),form,row,web,custom,el('small','Buscá en el navegador y pegá el enlace de la serie o capítulo arriba. Los sitios externos aplican sus propios filtros.'),source,extra,msg,results)
+ msg.textContent='Elegí un catálogo para buscar dentro de la app.'
  paintHits()
  async function search(append=false){
   const term=q.value.trim(),id=++run
@@ -745,7 +787,14 @@ function explore(initial=''){
   msg.textContent='Buscando…'
   try{
    if(/^https?:/i.test(term)){
-    const b=/olympus/i.test(new URL(term).hostname)?await olympusTitle(term,prefs.adult):webtoon(term)
+    const host=new URL(term).hostname
+    const ol=['olympusxyz.com','olympusbiblioteca.com'].includes(host)
+    if(!ol&&!['www.webtoons.com','m.webtoons.com'].includes(host)){
+     const [book,rows]=await webBook(term,prefs.lang,prefs.adult,kind.value)
+     if(id===run&&q.isConnected&&modal.open)chapterList(book,rows)
+     return
+    }
+    const b=ol?await olympusTitle(term,prefs.adult):webtoon(term)
     if(!langs(prefs.lang).includes(b.edition))throw Error('Cambiá el idioma a '+editions[b.edition]+' o Ambos.')
     const rows=await episodes(b,prefs.lang,prefs.adult)
     if(id===run&&q.isConnected&&modal.open)chapterList(b,rows)
@@ -865,7 +914,7 @@ async function chapterList(entry,provided){
     if(books.has(id))saveTitle()
    }
    draw(rows,offset)
-   status.textContent=rows.length?'Más recientes primero · '+b.source:'Sin capítulos en este idioma. Probá con Ambos.'
+   status.textContent=rows.length?'Más recientes primero · '+b.source:b.source==='Web'?'Sin capítulos compatibles en este idioma. Podés guardar la ficha y abrir el sitio en el navegador.':'Sin capítulos en este idioma. Probá con Ambos.'
   }catch(e){
    if(!offset)draw(cached)
    status.textContent=cached.length?'Sin conexión · capítulos descargados':e.message
@@ -982,6 +1031,7 @@ async function readChapter(b,c,location){
  }catch(e){
   if(status.isConnected){
    status.textContent='No se pudo abrir el capítulo. Revisá la conexión o elegí otra edición.'
+   if(b.source==='Web')details.append(action('Abrir capítulo en el navegador',()=>visit(c.id)))
    details.append(action('Ver capítulos',()=>chapterList(b)))
   }
  }finally{busy=false}

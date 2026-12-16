@@ -89,7 +89,7 @@ func main() {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		if r.URL.Path == "/remote" {
+		if r.URL.Path == "/remote" || r.URL.Path == "/web" {
 			remote(w, r)
 			return
 		}

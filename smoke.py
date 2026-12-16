@@ -21,6 +21,8 @@ with sync_playwright() as p:
  def fulfill(r):
   url=urllib.parse.parse_qs(urllib.parse.urlsplit(r.request.url).query)['url'][0]
   requests.append(url)
+  if url.endswith('/serie'):return r.fulfill(body='<html lang="en"><title>Historia</title><a href="/chapter-1">Chapter 1</a><a href="/chapter-2">Chapter 2</a><a href="javascript:alert(1)">Chapter 3</a>')
+  if url.endswith('/chapter-2'):return r.fulfill(body='<script>throw Error()</script><div class="reading-content"><img data-src="/1.webp"><img src="/2.webp"><img src="http://localhost/private"></div>')
   if r.request.resource_type=='image' or '/data/' in url or 'low-res/' in url or url.endswith('.webp'):
    return r.fulfill(content_type='image/png',body=picture('coral'))
   if 'sources.json' in url:return r.fulfill(json=json.loads(Path('sources.json').read_text()))
@@ -31,6 +33,7 @@ with sync_playwright() as p:
   if 'at-home' in url:return r.fulfill(json={'baseUrl':'https://uploads.mangadex.org','chapter':{'hash':'abc','data':['1.png','2.png']}})
   return r.fulfill(status=503)
  t.route('**/remote?*',fulfill)
+ t.route('**/web?*',fulfill)
  t.goto('http://127.0.0.1:8862/WitchManga.html')
  t.wait_for_timeout(300)
  if errors:raise Exception(errors)
@@ -62,3 +65,14 @@ with sync_playwright() as p:
  assert t.locator('#viewport .panelImage').get_attribute('src').startswith('blob:')
  assert not errors,errors
  print('PASS · biblioteca, CBZ, vertical, RTL, filtros, idioma, +18, descargas y reanudación')
+
+ click('#back');click('#explore');exact('Añadir sitio')
+ t.fill('#details input[type=url]','https://example.org/find?q={q}');exact('Guardar sitio');check('button:has-text("example.org")')
+ t.reload();click('#explore');check('button:has-text("example.org")')
+ t.fill('.finder input','https://example.org/serie');click('.finder button')
+ expect(t.locator('.episode')).to_have_count(2)
+ expect(t.locator('.episode b').first).to_have_text('Chapter 2')
+ t.locator('.episode button').first.click();check('#viewport .panelImage')
+ expect(t.locator('#pos')).to_have_attribute('max','2')
+ assert not errors,errors
+ print('PASS · sitio personalizado, capítulos, páginas y persistencia')

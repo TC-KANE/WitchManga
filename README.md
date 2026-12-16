@@ -1,6 +1,10 @@
 # WitchManga　魔女
 
-Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión inicial 0.1.0 de THE COVENANT.
+Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión 0.2.0 de THE COVENANT · En pruebas.
+
+**[Descargar para Android](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.apk)** · **[Descargar para Windows x64](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.exe)** · [Todas las versiones](https://github.com/TC-KANE/WitchManga/releases)
+
+En Android instalá la APK firmada por THE COVENANT. En Windows abrí el ejecutable portátil con WebView2 instalado.
 
 ## Empezar
 
@@ -11,15 +15,15 @@ Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en Witc
 - **Lectura** ofrece páginas de derecha a izquierda o izquierda a derecha y una tira vertical para capítulos ilustrados y CBZ. En PC podés activar libro abierto en ventanas amplias. El toque muestra u oculta los controles sin desplazar las páginas. Las notas y los marcadores se guardan por capítulo. La selección de citas requiere texto en el documento.
 - **Sin conexión**. En los capítulos integrados, tocá ↓ y esperá el símbolo ✓ antes de desconectarte. Las copias se guardan solo en tu dispositivo. Abrir una página en línea no descarga el capítulo completo de manera permanente.
 
-## Fuentes
+## Leer desde la web
 
-| Fuente | Idiomas | Alcance de esta versión |
-|---|---|---|
-| [MangaDex](https://mangadex.org) | Español e inglés | Búsqueda, portadas, capítulos, créditos del grupo y lectura cuando hay páginas disponibles. Las ediciones externas abren el sitio editorial. |
-| [Pepper & Carrot](https://www.peppercarrot.com) | Español e inglés | Episodios ilustrados de David Revoy y colaboradores, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). |
-| Olympus Scanlation | Español | Selección de novedades y enlaces de serie o capítulo. Se agregan los capítulos enlazados al navegar. No se indexa todo el catálogo. |
-| [WEBTOON](https://www.webtoons.com) | Español e inglés | Buscá en el sitio y pegá la URL de la serie en Explorar. El RSS público muestra episodios recientes. La lectura se realiza en WEBTOON. |
-| ManhwaWeb | Español | Enlace externo y búsqueda web desde Más fuentes. Sin lectura integrada ni seguimiento. |
+1. En **Explorar series**, escribí el título y tocá **Buscar en toda la web**. Se abre Google en tu navegador con el idioma elegido. Podés buscar manga, manhwa, manhua y cómics sin depender de una lista de sitios.
+2. Copiá el enlace HTTPS público de una serie o capítulo. Pegalo en el buscador de WitchManga y tocá **Buscar**. Elegí una categoría si querés indicarla al importar.
+3. Usá **Añadir sitio** para guardar una web en tu dispositivo y asignarle un idioma. Podés guardar el dominio para buscar dentro de ese sitio con Google o pegar una plantilla como `https://ejemplo.org/buscar?q={q}` para usar su propio buscador. Tocá el nombre guardado para buscar. Desde **Añadir sitio** también podés editar o quitar fuentes.
+
+El lector reconoce enlaces a capítulos e imágenes en el HTML público de páginas compatibles. Cuando falta información de idioma, usa el idioma elegido o español si elegiste Ambos. Si la web requiere una cuenta, un pago, redirecciones o un visor dinámico, podés guardar el enlace y abrirlo en el navegador. La detección de capítulos, el seguimiento y las descargas dependen del sitio. La app no traduce imágenes.
+
+También hay catálogos integrados, novedades y seguimiento por RSS. La lectura de WEBTOON se realiza en su sitio oficial. [Pepper & Carrot](https://www.peppercarrot.com) es una obra de David Revoy y colaboradores bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 Los resultados y la disponibilidad dependen de cada proveedor. No se incluyen obras, credenciales, mecanismos de desbloqueo ni acceso a capítulos privados. La app es gratuita y sin publicidad. Los créditos de traducción de MangaDex se muestran en el selector y en el lector. Para solicitudes de retiro de grupos, escribí a contacto@covenantdevs.com con el identificador del grupo.
 
@@ -39,4 +43,4 @@ Con Node.js 22 o posterior, ejecutá npm ci y npm run build.
 - Windows x64 con WebView2. Desde Linux con Go 1.24.4 o superior ejecutá bash desktop/build.sh después de la compilación web. El EXE es portátil y no está firmado con Authenticode.
 - Para pruebas de interfaz instalá Python, Playwright, Chromium y Pillow. Ejecutá python smoke.py después de la compilación web. Las respuestas de red de esta prueba son simuladas. Las pruebas de catálogo se ejecutan con go test . desde desktop.
 
-El ícono utiliza los caracteres 魔女 en Noto Serif CJK JP Bold. Bibliotecas y licencias en THIRD_PARTY.txt. La separación del lector y los adaptadores toma como referencia conceptual [Kotatsu](https://github.com/KotatsuApp/Kotatsu) y [kotatsu-parsers](https://github.com/KotatsuApp/kotatsu-parsers). La implementación de WitchManga es independiente.
+El ícono utiliza los caracteres 魔女 en Noto Serif CJK JP Bold. Bibliotecas y licencias en THIRD_PARTY.txt.

@@ -1,9 +1,14 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -27,7 +32,8 @@ var sourceClient = &http.Client{Timeout: 26 * time.Second, CheckRedirect: func(r
 
 func remote(w http.ResponseWriter, r *http.Request) {
 	u, err := url.Parse(r.URL.Query().Get("url"))
-	if err != nil || !allowedURL(u) || r.Method != "GET" || r.Header.Get("Sec-Fetch-Site") != "same-origin" {
+	web := r.URL.Path == "/web"
+	if err != nil || (web && !publicWeb(u)) || (!web && !allowedURL(u)) || r.Method != "GET" || r.Header.Get("Sec-Fetch-Site") != "same-origin" {
 		http.NotFound(w, r)
 		return
 	}
@@ -36,8 +42,12 @@ func remote(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	req.Header.Set("User-Agent", "WitchManga/0.1 (contacto@covenantdevs.com)")
-	res, err := sourceClient.Do(req)
+	req.Header.Set("User-Agent", "WitchManga/0.2 (contacto@covenantdevs.com)")
+	client := sourceClient
+	if web {
+		client = webClient
+	}
+	res, err := client.Do(req)
 	if err != nil {
 		http.Error(w, "Unavailable", 502)
 		return
@@ -51,6 +61,47 @@ func remote(w http.ResponseWriter, r *http.Request) {
 	if !strings.HasPrefix(mime, "image/") || strings.Contains(mime, "svg") {
 		mime = "text/plain; charset=utf-8"
 	}
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Type", mime)
 	io.Copy(w, io.LimitReader(res.Body, 32<<20))
 }
+
+var domain = regexp.MustCompile("^[a-z0-9.-]+[.][a-z]{2,}$")
+
+func publicWeb(u *url.URL) bool {
+	return u != nil && u.Scheme == "https" && u.User == nil && domain.MatchString(u.Host) && !strings.HasSuffix(u.Host, ".local") && !strings.HasSuffix(u.Host, ".localhost") && len(u.String()) <= 8192
+}
+func routable(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	if !ip.IsGlobalUnicast() || ip.IsPrivate() {
+		return false
+	}
+	if ip.Is6() {
+		return netip.MustParsePrefix("2000::/3").Contains(ip) && !netip.MustParsePrefix("2002::/16").Contains(ip)
+	}
+	return !netip.MustParsePrefix("100.64.0.0/10").Contains(ip) && !netip.MustParsePrefix("0.0.0.0/8").Contains(ip) && !netip.MustParsePrefix("198.18.0.0/15").Contains(ip)
+}
+
+// Connect to exactly the address checked here. TLS still verifies the original host.
+func dialWeb(ctx context.Context, network, address string) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(address)
+	if err != nil || port != "443" {
+		return nil, errors.New("invalid destination")
+	}
+	ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+	if err != nil {
+		return nil, err
+	}
+	for _, ip := range ips {
+		if !routable(ip) {
+			continue
+		}
+		d := net.Dialer{Timeout: 6 * time.Second}
+		if conn, e := d.DialContext(ctx, network, net.JoinHostPort(ip.String(), port)); e == nil {
+			return conn, nil
+		}
+	}
+	return nil, errors.New("unavailable destination")
+}
+
+var webClient = &http.Client{Timeout: sourceClient.Timeout, CheckRedirect: sourceClient.CheckRedirect, Transport: &http.Transport{DialContext: dialWeb, MaxConnsPerHost: 6, IdleConnTimeout: 30 * time.Second}}

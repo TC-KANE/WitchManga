@@ -1,7 +1,26 @@
 import defaults from './sources.json'
 const api='https://api.mangadex.org'
 const pc='https://www.peppercarrot.com'
-export const via=url=>'/remote?url='+encodeURIComponent(url)
+import {publicLink,parseSite} from './openweb'
+export const via=url=>url.startsWith('web:')?'/web?url='+encodeURIComponent(url.slice(4)):'/remote?url='+encodeURIComponent(url)
+async function webData(url,lang,allow){
+ return parseSite(await load('web:'+url,false),url,lang,allow)
+}
+export async function webBook(raw,lang,allow,kind){
+ const url=publicLink(raw)
+ if(!url)throw Error('Usá una dirección HTTPS pública.')
+ const host=new URL(url).hostname
+ const b={url,ref:url,source:'Web',title:host+' · '+new URL(url).pathname.slice(-60),kind:kind||'Manga',author:host}
+ try{
+  const d=await webData(url,lang,allow)
+  Object.assign(b,{title:d.title,adult:d.adult,edition:d.language,poster:d.poster?'web:'+d.poster:''})
+  if(!kind)b.kind=({manhwa:'Manhwa',manhua:'Manhua',comic:'Cómic'})[(d.title+' '+url).toLowerCase().match(/manhwa|manhua|comic/)?.[0]]||'Manga'
+  return [b,langs(lang).includes(d.language)?d.chapters:[]]
+ }catch(e){
+  if(e.message==='Contenido restringido.')throw e
+  return [b,[]]
+ }
+}
 export async function visit(value){
  const u=new URL(value)
  if(u.protocol!=='https:'||u.username||u.password)throw Error('Enlace no válido')
@@ -70,6 +89,10 @@ export function webtoon(href){
 }
 export async function episodes(b,lang,allow,offset=0){
  if(b.adult&&!allow)throw Error('Contenido restringido.')
+ if(b.source==='Web'){
+  const d=await webData(b.url,lang,allow)
+  return langs(lang).includes(d.language)?d.chapters:[]
+ }
  if(b.source==='Olympus')return lang==='en'?[]:olympusEpisodes(b,allow)
  if(b.source==='WEBTOON'){
   if(!langs(lang).includes(b.edition))return []
@@ -102,6 +125,7 @@ export async function episodes(b,lang,allow,offset=0){
  return rows
 }
 export async function images(b,c,allow){
+ if(b.source==='Web')return (await webData(c.id,c.lang,allow)).pages
  if(b.source==='Olympus')return olympusPages(b,c,allow)
  if(b.source==='Pepper&Carrot'){
   const html=await load(c.id,false)

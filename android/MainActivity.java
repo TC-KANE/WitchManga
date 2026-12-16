@@ -131,7 +131,8 @@ public final class MainActivity extends Activity {
   web.setWebViewClient(new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest req){return true;}
    @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest req){
-    if(req.getUrl().toString().startsWith("https://appassets.androidplatform.net/remote?url="))return Sources.get(req.getUrl().getQueryParameter("url"));
+    if(req.getUrl().toString().startsWith("https://appassets.androidplatform.net/remote?url="))return Sources.get(req.getUrl().getQueryParameter("url"),false);
+    if(req.getUrl().toString().startsWith("https://appassets.androidplatform.net/web?url="))return Sources.get(req.getUrl().getQueryParameter("url"),true);
     try{if(HOME.equals(req.getUrl().toString()))return new WebResourceResponse("text/html","utf-8",getAssets().open("WitchManga.html"));}catch(IOException ignored){}
     return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));
    }
