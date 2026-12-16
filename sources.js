@@ -152,7 +152,7 @@ export async function episodes(b,lang,allow,offset=0,order="desc"){
  const rows=data.data.filter(c=>langs(lang).includes(c.attributes.translatedLanguage)&&!c.attributes.isUnavailable&&!c.relationships.some(g=>registry.excludedGroups.includes(g.id))).map(c=>{
   const a=c.attributes
   return {id:c.id,label:['Cap. '+(a.chapter||'especial'),a.title].filter(Boolean).join(' · '),
-   lang:a.translatedLanguage,external:a.externalUrl,
+   volume:a.volume,lang:a.translatedLanguage,external:a.externalUrl,
    credit:c.relationships.filter(g=>g.type==='scanlation_group').map(g=>g.attributes?.name||g.id).join(', ')||'MangaDex'}
  })
  rows.more=offset+100<Math.min(data.total,10000)
@@ -183,7 +183,8 @@ export async function images(b,c,allow){
  const base=publicLink(r.baseUrl)
  if(!base)throw Error('Servidor de imágenes no disponible.')
  const prefix=/(^|\.)mangadex\.network$|^uploads\.mangadex\.org$/.test(new URL(base).hostname)?'':'web:'
- return r.chapter.data.map(name=>prefix+base.replace(/\/$/,'')+'/data/'+r.chapter.hash+'/'+encodeURIComponent(name))
+ const reduced=(JSON.parse(localStorage.getItem('wr-options')||'{}').saver||navigator.connection?.saveData)&&r.chapter.dataSaver?.length===r.chapter.data.length
+ return (reduced?r.chapter.dataSaver:r.chapter.data).map(name=>prefix+base.replace(/\/$/,'')+(reduced?'/data-saver/':'/data/')+r.chapter.hash+'/'+encodeURIComponent(name))
 }
 
 // Only metadata, public chapter links and image URLs. Never execute the site's scripts.

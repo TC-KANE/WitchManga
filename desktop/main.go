@@ -29,6 +29,13 @@ func alert(text string) {
 	windows.MessageBox(0, message, title, 0x30)
 }
 
+// Resolve the default route without sending packets.
+func wifiRoute() bool {
+	var row windows.MibIfRow
+	dst := &windows.SockaddrInet4{Addr: [4]byte{1, 1, 1, 1}}
+	return windows.GetBestInterfaceEx(dst, &row.Index) == nil && windows.GetIfEntry(&row) == nil && row.Type == 71
+}
+
 func main() {
 	runtime.LockOSThread()
 	root := os.Getenv("LOCALAPPDATA")
@@ -58,6 +65,14 @@ func main() {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		if r.URL.Path == "/remote" || r.URL.Path == "/web" {
 			remote(w, r)
+			return
+		}
+		if r.URL.Path == "/wifi" && r.Method == "GET" && r.Header.Get("X-Reader") == secret {
+			if wifiRoute() {
+				w.Write([]byte("wifi"))
+			} else {
+				w.Write([]byte("other"))
+			}
 			return
 		}
 		if r.URL.Path == "/visit" && r.Method == "POST" && r.Header.Get("X-Reader") == secret && r.Header.Get("Origin") == "http://"+address {

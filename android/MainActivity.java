@@ -9,9 +9,29 @@ import java.io.*;
 
 public final class MainActivity extends Activity {
  private WebView web;
+ private ValueCallback<Uri[]> picker;
+
  private final StringBuilder journal=new StringBuilder();
  private static final String HOME="https://appassets.androidplatform.net/WitchManga.html";
  public final class DeviceBooks {
+  @JavascriptInterface public boolean wifi(){
+   android.net.ConnectivityManager m=getSystemService(android.net.ConnectivityManager.class);
+   android.net.NetworkCapabilities c=m.getNetworkCapabilities(m.getActiveNetwork());
+   return c!=null && c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+    && !c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)
+    && c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+  }
+  @JavascriptInterface public void alerts(){
+   if(android.os.Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
+    runOnUiThread(()->requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},31));
+  }
+  @JavascriptInterface public void chapter(String title,String label){
+   android.app.NotificationManager m=getSystemService(android.app.NotificationManager.class);
+   m.createNotificationChannel(new android.app.NotificationChannel("news","Nuevos capítulos",android.app.NotificationManager.IMPORTANCE_DEFAULT));
+   if(!m.areNotificationsEnabled())return;
+   android.app.PendingIntent target=android.app.PendingIntent.getActivity(MainActivity.this,0,new Intent(MainActivity.this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),android.app.PendingIntent.FLAG_IMMUTABLE);
+   m.notify(title.hashCode(),new android.app.Notification.Builder(MainActivity.this,"news").setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(label).setAutoCancel(true).setContentIntent(target).build());
+  }
   @JavascriptInterface public void visit(String href){
    Uri uri=Uri.parse(href);
    if("https".equals(uri.getScheme())&&uri.getHost()!=null)runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception ignored){notifyUser("No se encontró navegador.");}});
@@ -70,11 +90,24 @@ public final class MainActivity extends Activity {
     return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));
    }
   });
+  web.setWebChromeClient(new WebChromeClient(){
+   @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> cb,FileChooserParams params){
+    if(picker!=null)picker.onReceiveValue(null);
+    picker=cb;
+    try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json"),12);}
+    catch(Exception ex){picker=null;cb.onReceiveValue(null);}
+    return true;
+   }
+  });
   web.loadUrl(HOME);
  }
  private void notifyUser(String text){android.widget.Toast.makeText(this,text,android.widget.Toast.LENGTH_LONG).show();}
  @Override protected void onActivityResult(int code,int result,Intent data){
   super.onActivityResult(code,result,data);
+  if(code==12&&picker!=null){
+   Uri uri=result==RESULT_OK&&data!=null?data.getData():null;
+   picker.onReceiveValue(uri!=null&&"content".equals(uri.getScheme())?new Uri[]{uri}:null);picker=null;return;
+  }
   if(code==11){
    if(result==RESULT_OK&&data!=null&&data.getData()!=null){
     try(OutputStream out=getContentResolver().openOutputStream(data.getData())){

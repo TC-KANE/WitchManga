@@ -1,6 +1,6 @@
 # WitchManga　魔女
 
-Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión 0.3.2 de THE COVENANT · En pruebas.
+Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión 0.4.0 de THE COVENANT · En pruebas.
 
 **[Descargar para Android](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.apk)** · **[Descargar para Windows x64](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.exe)** · [Todas las versiones](https://github.com/TC-KANE/WitchManga/releases)
 
@@ -49,3 +49,14 @@ Con Node.js 22 o posterior, ejecutá npm ci y npm run build.
 - Para pruebas de interfaz instalá Python, Playwright, Chromium y Pillow. Ejecutá python smoke.py después de la compilación web. Las respuestas de red de esta prueba son simuladas. Las pruebas de red se ejecutan con go test . desde desktop.
 
 El ícono utiliza los caracteres 魔女 en Noto Serif CJK JP Bold. Bibliotecas y licencias en THIRD_PARTY.txt.
+
+## Mi actividad
+
+El historial permite volver a un capítulo y distingue los que llegaste a leer hasta el final. El panel muestra tiempo diario, semanal y anual desde la actualización, con pausa tras cinco minutos sin actividad. Los tres puntos de una obra permiten marcarla como favorita y organizarla en una o varias colecciones.
+
+En Ajustes podés configurar estas opciones.
+
+- El cambio automático intenta abrir otra edición al fallar la apertura. Comprueba el título normalizado, el idioma, el capítulo y el volumen cuando se informa. Mantiene el registro de la obra original. La numeración de las páginas puede variar. Si no encuentra una coincidencia, elegí otra fuente manualmente.
+- La descarga automática del capítulo siguiente empieza con la app abierta cuando se detecta Wi-Fi y se comprueba la red antes de solicitar cada imagen. Está desactivada de inicio. El ahorro de datos pausa las descargas automáticas y la precarga, y solicita imágenes más livianas en MangaDex cuando existen.
+- Las novedades se consultan al iniciar y cada media hora con la biblioteca visible o al tocar Actualizar. Mi actividad reúne los avisos. Para recibir avisos del sistema, activalos y permitilos en el dispositivo. El sistema operativo debe admitirlos. La app cerrada no revisa novedades.
+- Guardá una copia JSON de tus series, progreso, colecciones, notas, historial y estadísticas. La copia es local, sin cifrar, e incluye también las obras restringidas guardadas. Las imágenes descargadas permanecen en el dispositivo. Restaurar pide confirmación y conserva las series que no figuran en la copia.

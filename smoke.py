@@ -18,6 +18,7 @@ with sync_playwright() as p:
  def fulfill(r):
   url=urllib.parse.parse_qs(urllib.parse.urlsplit(r.request.url).query)['url'][0]
   requests.append(url)
+  if url=="https://primary.test/chapter-1":return r.fulfill(status=404)
   if 'bing.com/search?' in url and 'Orion' in url:
    return r.fulfill(body='<rss><channel>'+''.join('<item><title>Orion</title><link>https://'+host+'.test/manga/orion</link></item>' for host in ['castellano','english','unknown'])+'</channel></rss>')
   if url.endswith('/manga/orion'):
@@ -158,3 +159,49 @@ with sync_playwright() as p:
  expect(t.locator('#domains')).to_have_value('')
  assert not errors,errors
  print('PASS · idioma confirmado, ambos, imágenes diferidas, base redirigida, fallo sin perder progreso, reintento y otra fuente')
+
+ # Connectivity is simulated here. The native shells provide the same signal.
+ t.evaluate("""()=>{localStorage.clear();localStorage.setItem('wr-options',JSON.stringify({lang:'en',wifi:true,updates:false,alerts:true}))}""")
+ t.add_init_script("""window.testWifi=false;window.notices=[];window.DeviceBooks={wifi:()=>window.testWifi,chapter:(title,label)=>window.notices.push([title,label])}""")
+ t.reload();t.wait_for_timeout(200)
+ click('#filters');select('#filter','Manhwa');click('#filters')
+ def series(host):
+  t.fill('#query','https://'+host+'.test/serie');click('.netHit');check('.episode')
+ series('backup');exact('＋ Pendiente');click('#close')
+ series('primary');click('.episode b:has-text("Chapter 1")')
+ expect(t.locator('#title')).to_contain_text('backup.test')
+ check('.strip img')
+ t.eval_on_selector('#viewport','e=>e.scrollTop=e.scrollHeight')
+ t.wait_for_timeout(300);click('#back');click('#closeNet')
+ def series_data():
+  return t.evaluate("""()=>Object.keys(localStorage).filter(k=>k.startsWith('witchmanga:')).map(k=>JSON.parse(localStorage[k])).find(b=>b.url.includes('primary.test'))""")
+ assert not series_data().get('offline')
+ click('#activity');check('#details button:has-text("Leído")');click('#close')
+ t.locator('.card:has-text("primary.test") .manage').click()
+ t.get_by_text('Agregar a favoritos',exact=False).click();exact('Organizar colecciones')
+ t.fill('[placeholder="Nueva colección"]','Acción');exact('Guardar cambios')
+ select('.shelfBar select','cAcción');expect(t.locator('.card')).to_have_count(1)
+ t.evaluate('window.testWifi=true')
+ click('.card');exact('Continuar');check('.strip img')
+ for i in range(25):
+  if series_data().get('offline'):break
+  t.wait_for_timeout(120)
+ assert series_data()['offline']['https://primary.test/chapter-2']
+ click('#back')
+ click('#appearance')
+ with t.expect_download() as dl:exact('Guardar copia JSON')
+ path=tmp.name+'/journal.json';dl.value.save_as(path)
+ assert 'offline' not in json.loads(Path(path).read_text())['books'][0]
+ t.evaluate("""()=>Object.keys(localStorage).filter(k=>k.startsWith('witchmanga:')).forEach(k=>localStorage.removeItem(k))""")
+ t.reload();t.wait_for_timeout(250);click('#appearance')
+ with t.expect_file_chooser() as chooser:exact('Restaurar copia JSON')
+ chooser.value.set_files(path);exact('Restaurar')
+ expect(t.locator('.card')).to_have_count(2)
+ assert series_data()['favorite'] and series_data()['groups']==['Acción'] and series_data()['history']
+ t.evaluate("""()=>{for(const k of Object.keys(localStorage).filter(k=>k.startsWith('witchmanga:'))){const b=JSON.parse(localStorage[k]);b.latest={en:'old'};b.latestNum={en:0};localStorage[k]=JSON.stringify(b)}}""")
+ t.reload();t.wait_for_timeout(200);click('#refresh')
+ expect(t.locator('#activity')).to_contain_text('2')
+ assert len(t.evaluate('window.notices'))==2
+ click('#activity');check('#details h3:has-text("Capítulos nuevos")')
+ assert not errors,errors
+ print('PASS · fuente alternativa, historial, bloqueo sin wifi, descarga wifi, colecciones, respaldo y avisos')
