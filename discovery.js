@@ -1,4 +1,4 @@
-import {publicLink} from './openweb'
+import {editionLanguage,publicLink} from './openweb'
 import {via} from './sources'
 
 export function domainsOf(text){
@@ -70,7 +70,10 @@ export function candidate(title,link,context,explicit=false){
  const u=new URL(url),host=u.hostname,path=u.pathname.toLowerCase()
  if(!matchDomain(host,domains)||irrelevant.test(host)||!path.slice(1)||notSeries.test(path)||/^(?:www\.)?webnovel.com$/.test(host)&&!path.includes('/comic/'))return
  if(lang==='es'&&/^\/en(?:\/|$)/.test(path)||lang==='en'&&/^\/es(?:\/|$)/.test(path))return
+ const declared=editionLanguage('',url)
+ if(declared&&declared!=='es'&&declared!=='en'||declared&&lang!=='both'&&declared!==lang)return
  const name=clean(title)
+ if(lang==='es'&&/\b(?:english|en ingles)\b/.test(name)||lang==='en'&&/\b(?:spanish|en espanol|espanol latino)\b/.test(name))return
  if(editorial.test(name))return
  let slug
  try{slug=decodeURIComponent(path)}catch{return}
@@ -102,7 +105,7 @@ export async function webSearch(context,engine){
  const quoted='"'+term.replaceAll('"','')+'"'
  const intent=lang==='es'?'leer capítulos':lang==='en'?'read chapters':'online'
  if(engine==='bing'){
-  const q=[term,keyword,sites].filter(Boolean).join(' ')
+  const q=[term,keyword,lang==='es'?'en español':lang==='en'?'in english':'',sites].filter(Boolean).join(' ')
   const params=new URLSearchParams({format:'rss',q})
   if(lang!=='both'){params.set('setlang',lang);params.set('mkt',lang==='es'?'es-AR':'en-US')}
   params.set('adlt',adult?'off':'strict')
@@ -111,7 +114,7 @@ export async function webSearch(context,engine){
   if(doc.querySelector('parsererror'))throw Error('RSS inválido')
   return extract([...doc.querySelectorAll('item')].map(item=>[item.querySelector('title')?.textContent,item.querySelector('link')?.textContent]),context)
  }
- const q=[quoted,keyword,intent,sites].filter(Boolean).join(' ')
+ const q=[quoted,keyword,intent,lang==='es'?'español':lang==='en'?'english':'',sites].filter(Boolean).join(' ')
  const params=new URLSearchParams({q,kp:adult?'-2':'1'})
  const template=document.createElement('template')
  template.innerHTML=await request('https://html.duckduckgo.com/html/?'+params,signal)
@@ -166,4 +169,47 @@ export async function siteSearch(context,template){
   if(hit)rows.push(hit)
  }
  return rows
+}
+
+// Prefer links returned by the site's own series search over individual episodes.
+export async function spanishSeries(context){
+ const root=document.createElement('template')
+ const url='https://www.moarmanga.com/es/?'+new URLSearchParams({s:context.term})
+ root.innerHTML=await request(url,context.signal)
+ const results=[]
+ for(const a of root.content.querySelectorAll('a.series-card-link[href]')){
+  const title=a.querySelector('.series-card-title')?.textContent?.trim()
+  const hit=candidate(title,publicLink(a.getAttribute('href'),url),context)
+  if(hit?.host==='www.moarmanga.com'&&hit.url.startsWith('https://www.moarmanga.com/es/manga/'))results.push({...hit,score:hit.score+20})
+ }
+ return results
+}
+
+// Verify ambiguous results with bounded concurrency. Keep only language codes.
+const languages=new Map()
+export function languageGate({lang,signal}){
+ const pending=new Map(),queue=[]
+ let running=0
+ function pump(){
+  while(queue.length&&running<3){
+   const {url,resolve}=queue.shift()
+   if(signal.aborted){resolve(false);continue}
+   running++
+   request(url,signal).then(html=>{
+    const code=editionLanguage(html,url)
+    if(languages.size>=128)languages.delete(languages.keys().next().value)
+    if(code)languages.set(url,{code,until:Date.now()+300000})
+    resolve(code===lang)
+   }).catch(()=>resolve(false)).finally(()=>{running--;pump()})
+  }
+ }
+ return hit=>{
+  if(lang==='both'||hit.source)return true
+  const {url}=hit,code=editionLanguage('',url)
+  if(code)return code===lang
+  const cached=languages.get(url)
+  if(cached?.until>Date.now())return cached.code===lang
+  if(!pending.has(url))pending.set(url,new Promise(resolve=>{queue.push({url,resolve});pump()}))
+  return pending.get(url)
+ }
 }

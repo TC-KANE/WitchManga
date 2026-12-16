@@ -30,16 +30,27 @@ final class Sources {
  static WebResourceResponse get(String address,boolean web){
   try{
    URL u=new URL(address);
+   for(int hop=0;hop<=3;hop++){
    if(web?!publicWeb(u):!valid(u))throw new IOException();
    HttpURLConnection c=(HttpURLConnection)(web?u.openConnection(Proxy.NO_PROXY):u.openConnection());
    c.setInstanceFollowRedirects(false);c.setConnectTimeout(11000);c.setReadTimeout(18000);
    c.setRequestProperty("User-Agent","WitchManga/0.3 (contacto@covenantdevs.com)");
-   if(c.getResponseCode()!=200){c.disconnect();throw new IOException();}
+   int code=c.getResponseCode();
+   if(code!=200){
+    String next=c.getHeaderField("Location");c.disconnect();
+    if((code==301||code==302||code==303||code==307||code==308)&&next!=null){
+     u=new URL(u,next);continue;
+    }
+    if(code>=400&&code<=599)return new WebResourceResponse("text/plain","UTF-8",code,"Unavailable",null,new ByteArrayInputStream(new byte[0]));
+    throw new IOException();
+   }
    String type=c.getContentType();
    boolean image=type!=null&&type.startsWith("image/")&&!type.contains("svg");
    Map<String,String> heads=new HashMap<>();
-   heads.put("Cache-Control","no-store");heads.put("X-Content-Type-Options","nosniff");
+   heads.put("X-Reader-URL",u.toURI().toASCIIString());heads.put("Cache-Control","no-store");heads.put("X-Content-Type-Options","nosniff");
    return new WebResourceResponse(image?type.split(";")[0]:"text/plain",image?null:"UTF-8",200,"OK",heads,c.getInputStream());
+   }
+   throw new IOException();
   }catch(Exception e){
    return new WebResourceResponse("text/plain","UTF-8",502,"Unavailable",null,new ByteArrayInputStream(new byte[0]));
   }

@@ -1,6 +1,6 @@
 # WitchManga　魔女
 
-Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión 0.3.1 de THE COVENANT · En pruebas.
+Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión 0.3.2 de THE COVENANT · En pruebas.
 
 **[Descargar para Android](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.apk)** · **[Descargar para Windows x64](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.exe)** · [Todas las versiones](https://github.com/TC-KANE/WitchManga/releases)
 
@@ -8,8 +8,9 @@ En Android instalá la APK firmada por THE COVENANT. En Windows abrí el ejecuta
 
 ## Buscar una obra
 
-En Inicio, escribí un título. Después de una pausa breve aparecen coincidencias de Internet y de tu lista. También podés pegar la dirección HTTPS de una obra. El buscador consulta en paralelo Bing, DuckDuckGo y, según los filtros, MangaDex y WEBTOON. Compara títulos, nombres alternativos y enlaces, prioriza fichas de lectura y descarta resultados ajenos a la consulta. Podés buscar en sitios públicos que no estén en los catálogos integrados. La cobertura depende de lo que indexen los buscadores.
+En Inicio, escribí un título. Después de una pausa breve aparecen coincidencias de Internet y de tu lista. También podés pegar la dirección HTTPS de una obra. El buscador consulta en paralelo Bing, DuckDuckGo y, según los filtros, MangaDex, MoarManga y WEBTOON. Compara títulos, nombres alternativos y enlaces, prioriza fichas de lectura y descarta resultados ajenos a la consulta. Podés buscar en sitios públicos que no estén en los catálogos integrados. La cobertura depende de lo que indexen los buscadores.
 
+- **Idioma** limita las búsquedas a las ediciones identificadas en español o inglés por el catálogo, el enlace o los metadatos de la página. Elegí Ambos para incluir resultados sin idioma confirmado.
 - **Filtros** permite elegir idioma, categoría y uno o más dominios separados por comas. También podés tocar un dominio de los resultados. Dejá el campo vacío para volver a buscar en toda la web.
 - **Buscar en un sitio** está debajo del buscador. Elegí un dominio de los resultados o de tu biblioteca, o escribí uno nuevo. Tocá **Toda la web** para quitar la restricción. Si el sitio todavía no aparece en los buscadores, podés pegar el enlace público de la obra directamente en Inicio.
 - **Ficha de la obra** muestra el título, el dominio, la portada, la descripción y el idioma cuando están disponibles. Si hay varias ediciones, tocá el resultado del sitio que quieras leer. Cada fuente tiene su propia ficha y progreso.
@@ -25,7 +26,7 @@ Tocá **＋ Pendiente** en la ficha para guardar una obra. Al empezar a leer pas
 - Al final de un capítulo integrado seguí bajando con la rueda o volvé a deslizar hacia arriba. Si hay un capítulo siguiente disponible en el mismo idioma, el lector lo abre. La precarga puede consultar la primera imagen del capítulo siguiente.
 - Tocá **↓** junto al capítulo y esperá **✓** para leer sin conexión. Las descargas, el progreso y las notas se guardan en el dispositivo. La app ya no importa archivos ni escanea el almacenamiento. Las obras guardadas con versiones anteriores se conservan.
 
-El lector reconoce enlaces a capítulos e imágenes en el HTML público de páginas compatibles. Cuando falta información de idioma, usa el idioma elegido o español si elegiste Ambos. Si la web requiere una cuenta, un pago, redirecciones o un visor dinámico, podés guardar el enlace y abrirlo en el navegador. La detección de capítulos, el seguimiento y las descargas dependen del sitio. La app no traduce imágenes.
+El lector reconoce enlaces a capítulos e imágenes en el HTML público de páginas compatibles. En MoarManga podés escribir un número en el filtro y tocar **Abrir por número** para consultar capítulos anteriores. **Buscar otra fuente** recupera el título y mantiene el idioma. Si la web requiere una cuenta, un pago o un visor dinámico, podés guardar el enlace y abrirlo en el navegador. La detección de capítulos, el seguimiento y las descargas dependen del sitio. La app no traduce imágenes.
 
 También hay catálogos integrados, novedades y seguimiento por RSS. La lectura de WEBTOON se realiza en su sitio oficial. [Pepper & Carrot](https://www.peppercarrot.com) es una obra de David Revoy y colaboradores bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
@@ -33,7 +34,7 @@ Los resultados y la disponibilidad dependen de cada proveedor. No se incluyen ob
 
 ## Privacidad y actualizaciones
 
-La biblioteca, el progreso y las anotaciones son locales. Sin cuenta ni servidor de THE COVENANT. Windows utiliza una conexión de bucle local privada para presentar la interfaz en WebView2. La app accede a internet desde tu conexión para consultar los proveedores, cargar imágenes y verificar novedades. Cada sitio puede recibir tu dirección IP, la consulta y las solicitudes de archivos.
+La biblioteca, el progreso y las anotaciones son locales. Sin cuenta ni servidor de THE COVENANT. Windows utiliza una conexión de bucle local privada para presentar la interfaz en WebView2. La app accede a internet desde tu conexión para consultar los proveedores, cargar imágenes y verificar novedades. Al filtrar por idioma, el buscador también consulta las páginas cuyo enlace no indica el idioma. Cada sitio puede recibir tu dirección IP, la consulta y las solicitudes de archivos.
 
 Las series guardadas se revisan al iniciar y cada 30 minutos con la app visible fuera del lector, excepto las abandonadas. La flecha circular fuerza una revisión. En Ajustes podés pasar a modo manual. Una vez por día o al actualizar a mano se consulta sources.json en GitHub para actualizar los enlaces externos y los grupos excluidos. Los cambios de estructura o dominio de lectores nativos requieren revisar el adaptador y la lista de dominios permitidos en una nueva compilación.
 

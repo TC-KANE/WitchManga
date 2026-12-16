@@ -11,19 +11,29 @@ def picture(color):
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=['--no-sandbox','--disable-gpu'])
  t=browser.new_page(has_touch=True,viewport={'width':390,'height':800})
- errors=[];requests=[]
+ errors=[];requests=[];broken=True
  t.on('pageerror',lambda e:errors.append(str(e)))
  t.on('console',lambda x:print(x.text[:120]) if x.type=='error' else None)
  t.set_default_timeout(3700)
  def fulfill(r):
   url=urllib.parse.parse_qs(urllib.parse.urlsplit(r.request.url).query)['url'][0]
   requests.append(url)
+  if 'bing.com/search?' in url and 'Orion' in url:
+   return r.fulfill(body='<rss><channel>'+''.join('<item><title>Orion</title><link>https://'+host+'.test/manga/orion</link></item>' for host in ['castellano','english','unknown'])+'</channel></rss>')
+  if url.endswith('/manga/orion'):
+   hint=' lang="es-AR"' if 'castellano.' in url else ' lang="en-US"' if 'english.' in url else ''
+   return r.fulfill(body='<html'+hint+'><title>Orion</title><a href="/chapter-3">Chapter 3</a><a href="/chapter-4">Chapter 4</a></html>')
+  if url.endswith('/chapter-3'):
+   return r.fulfill(headers={'X-Reader-URL':'https://images.test/dir/3'},body='<div id="readerarea"><img data-src="data:image/png," data-lazy-src="first.webp"><picture><source srcset="second.webp 800w"><img src="placeholder.jpg"></picture><img src="/covers/4.jpeg"></div>')
+  if url.endswith('/chapter-4'):
+   return r.fulfill(body='<script type="application/json">{"chapter":{"pages":[{"url":"/failed.webp"}]}}</script>')
+  if url.endswith('/failed.webp') and broken:return r.fulfill(status=404)
   if 'webtoons.com/' in url:return r.fulfill(body='<html></html>')
   if 'duckduckgo.com' in url:
    return r.fulfill(body='<a class="result__a" href="https://manga.test/manga/historia">Historia</a>')
   if 'bing.com/search?' in url:
    return r.fulfill(body='<rss><channel><item><title>Sample - Wikipedia</title><link>https://en.wikipedia.org/wiki/Sample</link></item><item><title>Sample online</title><link>https://store.example.com/product/sample</link></item><item><title>Serie distinta</title><link>https://comic.test/manga/otra</link></item>'+''.join('<item><title>Historia</title><link>https://'+host+'/serie</link></item>' for host in ['example.org','comic.test','other.test'])+'</channel></rss>')
-  if url.endswith('/serie'):return r.fulfill(body='<html lang="en"><title>Historia</title><meta property="og:description" content="Sinopsis de '+urllib.parse.urlsplit(url).hostname+'"><meta property="og:image" content="/cover.webp"><a href="/chapter-1">Chapter 1</a><a href="/chapter-2">Chapter 2</a><a href="javascript:alert(1)">Chapter 3</a>')
+  if url.endswith(('/serie','/manga/historia')):return r.fulfill(body='<html lang="en"><title>Historia</title><meta property="og:description" content="Sinopsis de '+urllib.parse.urlsplit(url).hostname+'"><meta property="og:image" content="/cover.webp"><a href="/chapter-1">Chapter 1</a><a href="/chapter-2">Chapter 2</a><a href="javascript:alert(1)">Chapter 3</a>')
   if url.endswith('/chapter-1'):return r.fulfill(body='<div class="reading-content"><img src="/3.webp"><img src="/4.webp"><img src="/5.webp"></div>')
   if url.endswith('/chapter-2'):return r.fulfill(body='<script>throw Error()</script><div class="reading-content"><img data-src="/1.webp"><img src="/2.webp"><img src="http://localhost/private"></div>')
   if r.request.resource_type=='image' or '/data/' in url or 'low-res/' in url or url.endswith('.webp'):
@@ -124,3 +134,27 @@ with sync_playwright() as p:
  expect(t.locator('#title')).to_contain_text('Chapter 2')
  assert not errors,errors
  print('PASS · avance con rueda y gesto táctil, sin repetir la primera imagen')
+ click('#back')
+ t.fill('#query','Orion')
+ expect(t.locator('.netHit')).to_have_count(1)
+ expect(t.locator('.netHit')).to_have_attribute('data-host','english.test')
+ if not t.locator('#homeLang').is_visible():click('#filters')
+ select('#homeLang','both')
+ expect(t.locator('.netHit')).to_have_count(3)
+ select('#homeLang','es')
+ expect(t.locator('.netHit')).to_have_count(1)
+ expect(t.locator('.netHit')).to_have_attribute('data-host','castellano.test')
+ click('.netHit');click('.episode b:has-text("Chapter 3")')
+ expect(t.locator('#total')).to_have_text('de 2')
+ expect(t.locator('.strip img').last).to_have_js_property('naturalWidth',650)
+ assert 'https://images.test/dir/first.webp' in requests and 'https://images.test/dir/second.webp' in requests
+ click('#chapters');click('.episode b:has-text("Chapter 4")')
+ check('#details button:has-text("Reintentar")')
+ expect(t.locator('#title')).to_contain_text('Chapter 3')
+ broken=False;exact('Reintentar')
+ expect(t.locator('#title')).to_contain_text('Chapter 4')
+ click('#chapters');exact('Buscar otra fuente')
+ expect(t.locator('#query')).to_have_value('Orion')
+ expect(t.locator('#domains')).to_have_value('')
+ assert not errors,errors
+ print('PASS · idioma confirmado, ambos, imágenes diferidas, base redirigida, fallo sin perder progreso, reintento y otra fuente')

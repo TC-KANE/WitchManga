@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/http"
 	"net/netip"
 	"net/url"
 	"testing"
@@ -35,6 +36,28 @@ func TestWeb(t *testing.T) {
 	for _, s := range []string{"::1", "::ffff:192.168.1.1", "127.0.0.1", "10.0.0.1", "169.254.169.254", "100.72.2.1", "fc00::a"} {
 		if routable(netip.MustParseAddr(s)) {
 			t.Fatal(s)
+		}
+	}
+}
+
+func TestRedirects(t *testing.T) {
+	for _, tc := range []struct {
+		client *http.Client
+		dest   string
+		hops   int
+		allow  bool
+	}{
+		{webClient, "https://cdn.example.org/p.jpg", 3, true},
+		{webClient, "https://cdn.example.org/p.jpg", 4, false},
+		{webClient, "http://cdn.example.org/p.jpg", 1, false},
+		{webClient, "https://127.0.0.1/p.jpg", 1, false},
+		{sourceClient, "https://cdn.example.org/p.jpg", 1, false},
+		{sourceClient, "https://uploads.mangadex.org/p.jpg", 1, true},
+	} {
+		r, _ := http.NewRequest("GET", tc.dest, nil)
+		r.Header.Set("Referer", "https://original.example/")
+		if (tc.client.CheckRedirect(r, make([]*http.Request, tc.hops)) == nil) != tc.allow || tc.allow && r.Referer() != "" {
+			t.Fatal(tc.dest, tc.hops)
 		}
 	}
 }

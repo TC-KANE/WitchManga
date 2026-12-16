@@ -15,7 +15,17 @@ export function externalSearch(term,lang,adult,site=''){
  if(!adult)u.searchParams.set('safe','active')
  return u.href
 }
-const chapter=/(?:chapter|cap[ií]tulo|episode|episodio|entrega|ch|cap|ep|issue)[\s._:#/-]*([0-9]+(?:[.,][0-9]+)?)/i
+// An edition in the URL takes priority over the site's interface language.
+export function editionLanguage(html,url){
+ const u=new URL(url)
+ const locale=u.searchParams.get('lang')||u.searchParams.get('language')||
+  u.pathname.match(/^\/(es|en|fr|pt|de|ja|ko|ru|zh|it|id|tr)(?:[-_][a-z]{2,4})?(?:\/|$)/i)?.[1]||
+  u.hostname.match(/^(en|es)\./i)?.[1]
+ const code=locale||html.match(/<html\b[^>]*\slang\s*=\s*["']?([a-z]{2,3})\b/i)?.[1]||
+  html.match(/<meta\b[^>]*(?:property|name)=["'](?:og:locale|language)["'][^>]*content=["']([a-z]{2})/i)?.[1]
+ return code?.toLowerCase().split(/[-_]/)[0]
+}
+const chapter=/(?:chapter|cap[ií]tulo|episode|episodio|entrega|ch|cap|ep|issue)[\s._:#/-]*([0-9]+(?:[.,][0-9]+)?)(?![a-z0-9])/i
 export function parseSite(html,url,lang,allow){
  const template=document.createElement('template')
  template.innerHTML=html
@@ -24,30 +34,62 @@ export function parseSite(html,url,lang,allow){
  const title=(meta('og:title')||root.querySelector('h1,title')?.textContent||host).trim().slice(0,180)
  const adult=/adult|mature|restricted|rta-5042|nsfw|18\+|\+18/i.test(meta('rating')+' '+meta('contentRating')+' '+title)
  if(adult&&!allow)throw Error('Contenido restringido.')
- const edition=(meta('og:locale')||html.match(/<html\b[^>]*\blang=["']([a-z]+)/i)?.[1]||'').slice(0,2).toLowerCase()
- const language=['en','es'].includes(edition)?edition:lang==='en'?'en':'es'
+ const language=editionLanguage(html,url)||'und'
+ const externalViewer=/^(?:www\.)?(?:tumanga\.org|komiwa\.net)$/.test(host)
  const rows=new Map(),pages=new Set()
  for(const a of root.querySelectorAll('a[href]')){
   const id=publicLink(a.getAttribute('href'),url)
   if(!id||id===url||rows.has(id)||new URL(id).hostname!==host)continue
   const label=(a.textContent.trim()||a.title||'').replace(/\s+/g,' ').slice(0,120)
-  const m=label.match(chapter)||new URL(id).pathname.match(chapter)
+  const m=label.match(chapter)||new URL(id).pathname.match(chapter)||
+   (a.closest('.chapters,.chapter-list,.wp-manga-chapter,.chapter-link')&&label.match(/^#?(\d+(?:[.,]\d+)?)$/))
   if(!m||rows.size>=2000)continue
-  rows.set(id,{id,label:label||'Cap. '+m[1],lang:language,credit:host,number:Number(m[1].replace(',','.'))})
+  const nav=a.getAttribute('rel')
+  const decimal=host==='www.moarmanga.com'&&id.match(/-capitulo-(\d+)-(\d+)\.html$/)
+  const n=decimal?Number(decimal[1]+'.'+decimal[2]):Number(m[1].replace(',','.'))
+  rows.set(id,{id,nav,external:externalViewer?id:undefined,label:nav==='next'||nav==='prev'?'Cap. '+n:label||'Cap. '+m[1],lang:editionLanguage('',id)||language,credit:host,number:n})
  }
- const reader='.reading-content, #readerarea, .chapter-content, .page-break, .reader, #comic, .comic-page, [class*="reader-page"], [id*="chapter-reader"]'
+ const reader='.reading-content,#readerarea,.chapter-content,.page-break,.reader,#comic,.comic-page,[class*="reader-page"],[id*="chapter-reader"],#chapter-images,.manga-reader,.chapter-images,#image-container,.webtoon-viewer,#_imageList,.entry-content .wp-block-image'
+ const clean=raw=>{
+  const src=publicLink(raw,url)
+  return src&&!/(?:^|[./_-])(?:avatar|banner|logo|icon|pixel|placeholder|spinner|loader|loading|covers?|thumb(?:nail)?s?|ads|portada)(?:[./_?-]|$)|\.svg\b/i.test(new URL(src).pathname)?src:''
+ }
+ const fallback=new Set()
  for(const img of root.querySelectorAll('img')){
+  if(img.closest('header,footer,nav,aside,.related,.comments,.recommendations,.cover,.thumbnail,.advertisement'))continue
   const attr=k=>img.getAttribute(k)
-  const src=publicLink(attr('data-src')||attr('data-lazy-src')||attr('data-original')||attr('data-url')||attr('srcset')?.split(/[,\s]/)[0]||attr('src'),url)
-  if(!src||/avatar|banner|logo|icon|pixel|\.svg\b|\/ads\//i.test(src)||img.closest('header,footer,nav,aside'))continue
-  if(['width','height'].some(k=>parseInt(attr(k))<100))continue
-  if(img.closest(reader)||img.matches('.wp-manga-chapter-img,.reader-image')||(!rows.size&&img.closest('article,main'))||/\/(?:pages?|chapters?|manga|comics?)\/|\/\d+\.(jpe?g|webp|png|avif)/i.test(src))pages.add('web:'+src)
+  if(/^(?:portada de |cover of )|cover image/i.test(attr('alt')||''))continue
+  const lazy=['data-src','data-lazy-src','data-original','data-url','data-original-src','data-lazy','data-cfsrc','data-image','data-echo'].map(attr).map(clean).find(Boolean)
+  const source=img.closest('picture')?.querySelector('source')
+  const set=attr('data-srcset')||attr('data-lazy-srcset')||source?.getAttribute('data-srcset')||source?.getAttribute('srcset')||attr('srcset')
+  const src=lazy||set?.split(',').reverse().map(x=>clean(x.trim().split(/\s/)[0])).find(Boolean)||clean(attr('src'))
+  if(!src||!lazy&&['width','height'].some(k=>parseInt(attr(k))<100))continue
+  if(img.closest(reader)||img.matches('.wp-manga-chapter-img,.reader-image,.page-image,._images')||/\b(?:page|página|pagina)\s*#?\d+/i.test(attr('alt')||''))pages.add('web:'+src)
+  else if(/\/(?:pages?|chapters?|comics?)\/|\/\d+(?:[-_]\w+)?\.(jpe?g|webp|png|avif)/i.test(src)||chapter.test(url)&&img.closest('article,main'))fallback.add('web:'+src)
   if(pages.size>=500)break
  }
+ // Only explicit, inert JSON page lists. Never execute remote scripts.
+ if(!pages.size)for(const script of root.querySelectorAll('script[type="application/json"]')){
+  try{
+   const data=JSON.parse(script.textContent)
+   const item=data.chapter||data.props?.pageProps?.chapter||data
+   const list=item.pages||item.pageUrls||item.chapterImages
+   if(!Array.isArray(list))continue
+   for(const page of list.slice(0,500)){
+    const src=clean(typeof page==='string'?page:page?.url||page?.src||page?.image)
+    if(src)pages.add('web:'+src)
+   }
+   if(pages.size)break
+  }catch{}
+ }
+ if(!pages.size)for(const src of fallback){pages.add(src);if(pages.size>=500)break}
+ const expected=Number((meta('og:description')||meta('description')).match(/\b(\d+)\s+(?:páginas|pages)\b/i)?.[1])
+ const partial=expected>pages.size&&pages.size>0
+ if(partial)pages.clear()
  const chapters=[...rows.values()].sort((a,b)=>b.number-a.number)
- if(pages.size&&(!rows.size||chapter.test(url)||root.querySelector(reader)))chapters.unshift({id:url,label:title,lang:language,credit:host})
+ if((pages.size||partial||externalViewer&&chapter.test(url))&&(!rows.size||partial||chapter.test(url)||root.querySelector(reader)))chapters.unshift({id:url,external:partial||externalViewer?url:undefined,label:title,lang:language,credit:host})
  const description=(meta('og:description')||meta('description')||root.querySelector('[itemprop="description"],.summary__content,.synopsis,.description')?.textContent||'').trim().slice(0,4000)
  const img=root.querySelector('[itemprop="image"],.cover img,.summary_image img,.thumb img')
  const poster=publicLink(meta('og:image')||meta('twitter:image')||img?.getAttribute('data-src')||img?.getAttribute('src'),url)
- return {title,adult,language,chapters,pages:[...pages],poster,description}
+ return {title,adult,language,chapters,partial,pages:[...pages],poster,description}
 }

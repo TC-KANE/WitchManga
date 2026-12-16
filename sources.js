@@ -8,7 +8,12 @@ async function webData(url,lang,allow){
  const key=[lang,allow,url].join('|'),old=parsed.get(key)
  if(old&&old.until>Date.now())return old.value
  if(parsed.size>=8)parsed.delete(parsed.keys().next().value)
- const value=load('web:'+url,false).then(html=>parseSite(html,url,lang,allow))
+ let base=url
+ const value=load('web:'+url,false,final=>base=publicLink(final)||url).then(html=>{
+  const d=parseSite(html,base,lang,allow)
+  if(!d.pages.length&&!d.chapters.length)parsed.delete(key)
+  return d
+ })
  parsed.set(key,{value,until:Date.now()+30000})
  try{return await value}catch(e){parsed.delete(key);throw e}
 }
@@ -16,15 +21,22 @@ export async function webBook(raw,lang,allow,kind){
  const url=publicLink(raw)
  if(!url)throw Error('Usá una dirección HTTPS pública.')
  const host=new URL(url).hostname
+ const dex=/^(?:www\.)?mangadex\.org$/.test(host)&&new URL(url).pathname.match(/^\/title\/([a-f0-9-]{36})(?:\/|$)/i)
+ if(dex){
+  const data=await load(api+'/manga/'+dex[1]+'?'+params({includes:['cover_art','author']}))
+  const [book]=dexBooks([data.data],lang,allow)
+  if(!book)throw Error('Contenido restringido.')
+  return [book]
+ }
  const b={url,ref:url,source:'Web',title:host+' · '+new URL(url).pathname.slice(-60),kind:kind||'Manga',author:host}
  try{
   const d=await webData(url,lang,allow)
   Object.assign(b,{title:d.title,description:d.description,adult:d.adult,edition:d.language,poster:d.poster?'web:'+d.poster:''})
-  if(!kind)b.kind=({manhwa:'Manhwa',manhua:'Manhua',comic:'Cómic'})[(d.title+' '+url).toLowerCase().match(/manhwa|manhua|comic/)?.[0]]||'Manga'
-  return [b,langs(lang).includes(d.language)?d.chapters:[]]
+  if(!kind)b.kind=({manhwa:'Manhwa',manhua:'Manhua',comic:'Cómic'})[(d.description.slice(0,220)+' '+d.title+' '+url).toLowerCase().match(/manhwa|manhua|comic/)?.[0]]||'Manga'
+  return [b,d.chapters.filter(c=>acceptLanguage(lang,c.lang))]
  }catch(e){
   if(e.message==='Contenido restringido.')throw e
-  return [b,[]]
+  b.issue=e.message;return [b,[]]
  }
 }
 export async function visit(value){
@@ -36,14 +48,21 @@ export async function visit(value){
   if(!r.ok)throw Error('No se pudo abrir el navegador.')
  }else window.open(u.href,'_blank','noopener,noreferrer')
 }
-async function load(url,json=true){
+async function load(url,json=true,onURL){
  const c=new AbortController(),timer=setTimeout(()=>c.abort(),22000)
  try{
   const res=await fetch(via(url),{signal:c.signal})
+  onURL?.(res.headers.get('X-Reader-URL'))
+  if([401,403].includes(res.status))throw Error('El sitio restringió el acceso. Probá en su visor o elegí otra fuente.')
+  if(res.status===404||res.status===410)throw Error('El enlace ya no está disponible.')
+  if(res.status===429)throw Error('El sitio recibió demasiadas solicitudes. Esperá unos minutos.')
   if(!res.ok)throw Error('Fuente no disponible. Verificá la conexión o volvé a intentar.')
   const data=await res.text()
   if(data.length>8000000)throw Error('Respuesta demasiado grande.')
   return json?JSON.parse(data):data
+ }catch(e){
+  if(c.signal.aborted)throw Error('El sitio tardó demasiado en responder.')
+  throw e
  }finally{clearTimeout(timer)}
 }
 let registry={...defaults,...JSON.parse(localStorage.getItem('wm-links')||'{}')}
@@ -61,6 +80,7 @@ export function category(lang){
  return /^ja/.test(lang)?'Manga':/^ko/.test(lang)?'Manhwa':/^zh/.test(lang)?'Manhua':'Cómic'
 }
 export const langs=l=>l==='es'?['es','es-la']:l==='en'?['en']:['es','es-la','en']
+export const acceptLanguage=(lang,code)=>langs(lang).includes(code)||lang==='both'&&code==='und'
 const ratings=allow=>allow?['safe','suggestive','erotica','pornographic']:['safe']
 function params(ob){
  const p=new URLSearchParams()
@@ -69,7 +89,10 @@ function params(ob){
 }
 export async function searchDex(q,lang,allow,offset=0){
  const data=await load(api+'/manga?'+params({title:q||undefined,limit:20,offset,includes:['cover_art','author'],contentRating:ratings(allow),availableTranslatedLanguage:langs(lang),'order[followedCount]':q?undefined:'desc'}))
- return data.data.filter(x=>ratings(allow).includes(x.attributes.contentRating)).map(x=>{
+ return dexBooks(data.data.filter(x=>!Array.isArray(x.attributes.availableTranslatedLanguages)||x.attributes.availableTranslatedLanguages.some(l=>langs(lang).includes(l))),lang,allow)
+}
+function dexBooks(rows,lang,allow){
+ return rows.filter(x=>ratings(allow).includes(x.attributes.contentRating)).map(x=>{
   const a=x.attributes,language=a.originalLanguage||'',alt=a.altTitles||[]
   const title=a.title[lang]||a.title.en||Object.values(a.title)[0]
   const native=language.split('-')[0]
@@ -99,7 +122,7 @@ export async function episodes(b,lang,allow,offset=0,order="desc"){
   const d=await webData(b.url,lang,allow)
   b.description=d.description||b.description;b.edition=d.language
   if(d.poster&&!b.poster)b.poster='web:'+d.poster
-  return langs(lang).includes(d.language)?d.chapters:[]
+  return d.chapters.filter(c=>acceptLanguage(lang,c.lang))
  }
  if(b.source==='Olympus')return lang==='en'?[]:olympusEpisodes(b,allow)
  if(b.source==='WEBTOON'){
@@ -126,7 +149,7 @@ export async function episodes(b,lang,allow,offset=0,order="desc"){
   return rows
  }
  const data=await load(api+'/manga/'+b.ref+'/feed?'+params({limit:100,offset,translatedLanguage:langs(lang),includes:['scanlation_group'],contentRating:ratings(allow),'order[chapter]':order,'order[volume]':order}))
- const rows=data.data.filter(c=>!c.attributes.isUnavailable&&!c.relationships.some(g=>registry.excludedGroups.includes(g.id))).map(c=>{
+ const rows=data.data.filter(c=>langs(lang).includes(c.attributes.translatedLanguage)&&!c.attributes.isUnavailable&&!c.relationships.some(g=>registry.excludedGroups.includes(g.id))).map(c=>{
   const a=c.attributes
   return {id:c.id,label:['Cap. '+(a.chapter||'especial'),a.title].filter(Boolean).join(' · '),
    lang:a.translatedLanguage,external:a.externalUrl,
@@ -136,14 +159,31 @@ export async function episodes(b,lang,allow,offset=0,order="desc"){
  return rows
 }
 export async function images(b,c,allow){
- if(b.source==='Web')return (await webData(c.id,c.lang,allow)).pages
+ if(b.source==='Web'){
+  const d=await webData(c.id,c.lang,allow)
+  if(d.language!=='und'&&c.lang!=='und'&&d.language!==c.lang)throw Error('El capítulo está en otro idioma.')
+  if(!d.pages.length){
+   parsed.delete([c.lang,allow,c.id].join('|'))
+   throw Error(d.partial?'El sitio solo entrega una vista previa. Abrí el capítulo completo en su visor.':'El sitio no entregó páginas de lectura. Probá su visor u otra fuente.')
+  }
+  if(new URL(c.id).hostname==='www.moarmanga.com'){
+   for(const dir of ['next','prev']){
+    const adjacent=d.chapters.find(x=>x.nav===dir)
+    c[dir]=adjacent?{...adjacent,next:undefined,prev:undefined}:undefined
+   }
+  }
+  return d.pages
+ }
  if(b.source==='Olympus')return olympusPages(b,c,allow)
  if(b.source==='Pepper&Carrot'){
   const html=await load(c.id,false)
   return [...new Set([...html.matchAll(/src="(https:\/\/www\.peppercarrot\.com\/0_sources\/[^"]+\/low-res\/[^"]+\.(?:jpg|png|webp))"/g)].map(x=>x[1]))]
  }
  const r=await load(api+'/at-home/server/'+c.id+'?forcePort443=true')
- return r.chapter.data.map(name=>r.baseUrl+'/data/'+r.chapter.hash+'/'+encodeURIComponent(name))
+ const base=publicLink(r.baseUrl)
+ if(!base)throw Error('Servidor de imágenes no disponible.')
+ const prefix=/(^|\.)mangadex\.network$|^uploads\.mangadex\.org$/.test(new URL(base).hostname)?'':'web:'
+ return r.chapter.data.map(name=>prefix+base.replace(/\/$/,'')+'/data/'+r.chapter.hash+'/'+encodeURIComponent(name))
 }
 
 // Only metadata, public chapter links and image URLs. Never execute the site's scripts.
@@ -195,3 +235,4 @@ async function olympusPages(b,c,allow){
  b.start=unique([...b.start,...olyLinks(html,b.ref)])
  return [...new Set([...html.matchAll(/<img[^>]+src="(https:\/\/img\.imolbl1\.site\/comics\/[^"]+)"[^>]*>/g)].map(m=>m[1]))]
 }
+export function parsedRetry(c,allow){parsed.delete([c.lang,allow,c.id].join("|"))}

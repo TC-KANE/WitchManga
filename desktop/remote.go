@@ -28,7 +28,17 @@ func allowedURL(u *url.URL) bool {
 	return strings.HasSuffix(u.Host, ".mangadex.network")
 }
 
-var sourceClient = &http.Client{Timeout: 26 * time.Second, CheckRedirect: func(r *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}
+func redirects(valid func(*url.URL) bool) func(*http.Request, []*http.Request) error {
+	return func(r *http.Request, via []*http.Request) error {
+		if len(via) > 3 || !valid(r.URL) {
+			return http.ErrUseLastResponse
+		}
+		r.Header.Del("Referer")
+		return nil
+	}
+}
+
+var sourceClient = &http.Client{Timeout: 26 * time.Second, CheckRedirect: redirects(allowedURL)}
 
 func remote(w http.ResponseWriter, r *http.Request) {
 	u, err := url.Parse(r.URL.Query().Get("url"))
@@ -53,10 +63,15 @@ func remote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer res.Body.Close()
+	if res.StatusCode >= 400 && res.StatusCode <= 599 {
+		http.Error(w, "Unavailable", res.StatusCode)
+		return
+	}
 	if res.StatusCode != 200 {
 		http.Error(w, "Unavailable", 502)
 		return
 	}
+	w.Header().Set("X-Reader-URL", res.Request.URL.String())
 	mime := res.Header.Get("Content-Type")
 	if !strings.HasPrefix(mime, "image/") || strings.Contains(mime, "svg") {
 		mime = "text/plain; charset=utf-8"
@@ -104,4 +119,4 @@ func dialWeb(ctx context.Context, network, address string) (net.Conn, error) {
 	return nil, errors.New("unavailable destination")
 }
 
-var webClient = &http.Client{Timeout: sourceClient.Timeout, CheckRedirect: sourceClient.CheckRedirect, Transport: &http.Transport{DialContext: dialWeb, MaxConnsPerHost: 6, IdleConnTimeout: 30 * time.Second}}
+var webClient = &http.Client{Timeout: sourceClient.Timeout, CheckRedirect: redirects(publicWeb), Transport: &http.Transport{DialContext: dialWeb, MaxConnsPerHost: 6, IdleConnTimeout: 30 * time.Second}}

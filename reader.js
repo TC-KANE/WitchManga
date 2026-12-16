@@ -1,7 +1,7 @@
-import {webSearch,splitQuery,rankCatalog,ranked,siteSearch,webtoonSearch,domainsOf,matchDomain} from './discovery'
+import {languageGate,spanishSeries,webSearch,splitQuery,rankCatalog,ranked,siteSearch,webtoonSearch,domainsOf,matchDomain} from './discovery'
 import {pageMotion} from './motion'
 import {publicLink,externalSearch} from "./openweb"
-import {webBook,via,visit,updateLinks,olympusTitle,searchDex,pepper,webtoon,episodes,images,langs} from './sources'
+import {acceptLanguage,parsedRetry,webBook,via,visit,updateLinks,olympusTitle,searchDex,pepper,webtoon,episodes,images} from './sources'
 import {zipSync} from 'fflate'
 import {createIcons,Bookmark,RefreshCw,Pause,Plus,CircleCheck,Library,BookOpen,GraduationCap,ArrowLeft,Settings,ChevronRight,ChevronLeft,NotebookPen,X,ShieldCheck,Search,SlidersHorizontal,CircleQuestionMark} from 'lucide'
 import * as disk from './storage'
@@ -119,7 +119,7 @@ function adultDialog(){
 ondragover=ondrop=e=>e.preventDefault()
 async function openBook(b){
  if(b.adult&&!prefs.adult)return
- if(b.source)return b.chapter&&!b.chapter.external&&langs(prefs.lang).includes(b.chapter.lang)?readChapter(b,b.chapter):chapterList(b)
+ if(b.source)return b.chapter&&!b.chapter.external&&acceptLanguage(prefs.lang,b.chapter.lang)?readChapter(b,b.chapter):chapterList(b)
  if(busy)return
  busy=true;modal.close()
  try{
@@ -630,7 +630,7 @@ for(const button of document.querySelectorAll('button[title]'))button.setAttribu
 init().then(()=>{if(prefs.updates)refresh(false)})
 
 const editions={es:'Español',en:'Inglés',both:'Ambos'}
-const ln=l=>l==='en'?'EN':l==='es-la'?'ES-LA':'ES'
+const ln=l=>l==='und'?'Idioma sin confirmar':l==='en'?'EN':l==='es-la'?'ES-LA':'ES'
 const sessionChapters=new Map()
 let refreshing=false,stripObserver,stripUrls=[],stripTick
 function languageField(fn){
@@ -702,7 +702,7 @@ function scheduleSearch(now=false){
   if(id!==netID)return
   if(rendered.has(hit))return rendered.get(hit)
   const url=hit.url,host=new URL(url).hostname,button=action('',async()=>{
-   if(hit.source)return chapterList(hit)
+   if(hit.source)return chapterList({...hit,searchTerm:term})
    button.disabled=true
    const loading=el('p','Consultando la obra…')
    dialog(el('h2',hit.title),el('small',host),loading)
@@ -718,7 +718,8 @@ function scheduleSearch(now=false){
     if(!b)[b,rows]=await webBook(url,lang,prefs.adult,kind)
     if(!b.edition&&hit.title&&!direct&&b.source==='Web')b.title=hit.title
     if(kind)b.kind=kind
-    if(!kind&&b.source==='Web'&&!direct&&/manhwa|manhua|manga|comic|cómic|webtoon/i.test(hit.title))b.kind=guessKind(hit.title)
+    if(!kind&&b.source==='Web'&&b.kind==='Manga'&&!direct&&/manhwa|manhua|manga|comic|cómic|webtoon/i.test(hit.title))b.kind=guessKind(hit.title)
+    if(!direct)b.searchTerm=term
     if(hit.adult)b.adult=true
     if(id===netID&&loading.isConnected&&modal.open&&!active)await chapterList(b,rows)
     if(id===netID)statusNet.textContent=net.children.length+(net.children.length===1?' resultado':' resultados')
@@ -744,10 +745,17 @@ function scheduleSearch(now=false){
   if(!$('searchFilters').hidden)siteButtons()
   if(rows.length)statusNet.textContent=rows.length+' · buscando más…'
  }
+ let queuedDisplay=false
+ function queueDisplay(){
+  if(queuedDisplay)return
+  queuedDisplay=true
+  queueMicrotask(()=>{queuedDisplay=false;if(id===netID)display()})
+ }
  if(found.length)display()
  netTimer=setTimeout(async()=>{
   const ctx={term,domains:hosts,lang,kind,adult:prefs.adult,signal:controller.signal}
   const tasks=[webSearch(ctx,'duck'),webSearch(ctx,'bing')]
+  if(lang!=='en'&&matchDomain('www.moarmanga.com',hosts))tasks.push(spanishSeries(ctx))
   if(matchDomain('mangadex.org',hosts))tasks.push(searchDex(term,lang,prefs.adult).then(rows=>rankCatalog(rows,term,kind)))
   if(matchDomain('www.webtoons.com',hosts)&&(!kind||kind==='Manhwa'||kind==='Cómic')){
    for(const language of lang==='both'?['es','en']:[lang])tasks.push(webtoonSearch(ctx,language))
@@ -756,10 +764,13 @@ function scheduleSearch(now=false){
    if(hosts.length&&site.url.includes('{q}')&&matchDomain(new URL(site.url).hostname,hosts))tasks.push(siteSearch(ctx,site.url))
   }
   if(matchDomain('www.peppercarrot.com',hosts))tasks.push(Promise.resolve(rankCatalog([pepper],term,kind)))
+  const verified=languageGate(ctx)
   const completed=await Promise.allSettled(tasks.map(async task=>{
    const rows=await task
    if(id!==netID||!rows.length)return
-   found.push(...rows);display()
+   await Promise.all(ranked(rows).map(async hit=>{
+    if(await verified(hit)&&id===netID){found.push(hit);queueDisplay()}
+   }))
   }))
   if(id!==netID)return
   const n=net.children.length
@@ -777,10 +788,20 @@ function noteLatest(b,rows,lang,seen=false){
  if(seen)b.fresh=false
  b.latest[lang]=rows[0].id
 }
+function alternative(b){
+ return action('Buscar otra fuente',()=>{
+  modal.close()
+  if(active){$('reader').classList.remove('focus');back()}
+  domains.value='';$('filter').value=''
+  query.value=b.searchTerm||b.title.split(/\s+[|–—-]\s+/)[0].replace(/^(?:read|leer)\s+/i,'').replace(/\s+(?:ES |EN )?(?:manga )?online.*$/i,'')
+  scheduleSearch(true);window.scrollTo(0,0)
+ })
+}
 async function chapterList(entry,provided){
  if(entry.adult&&!prefs.adult)return
  const id=entry.id||await digest(entry.source+':'+entry.ref)
  const b=books.get(id)||{...entry,id,notes:[],type:'Serie',zoom:1,page:1,count:1,offset:0,time:Date.now(),state:'wish'}
+ if(entry.searchTerm)b.searchTerm=entry.searchTerm
  if(entry.description)b.description=entry.description
  if(entry.poster)b.poster=entry.poster
  const status=el('small'),items=el('div','','episodeList'),search=el('input'),head=el('div','','seriesHead')
@@ -819,7 +840,7 @@ async function chapterList(entry,provided){
  const profile=el('div','','profile')
  const more=action('Leer más',()=>{synopsis.classList.toggle('expanded');more.textContent=synopsis.classList.contains('expanded')?'Ver menos':'Leer más'},'moreText')
  more.hidden=(b.description||'').length<=140
- profile.append(head,synopsis,more,row,action('Abrir en '+new URL(b.url).hostname,()=>visit(b.url)))
+ profile.append(head,synopsis,more,row,alternative(b),action('Abrir en '+new URL(b.url).hostname,()=>visit(b.url)))
  const chapterPane=el('div','','chapterPane'),controls=el('div','','chapterControls')
  const order=select({desc:'Desde el último',asc:'Desde el primero'},localStorage.wmOrder||'desc',value=>{
   localStorage.wmOrder=value
@@ -829,10 +850,23 @@ async function chapterList(entry,provided){
  order.setAttribute('aria-label','Orden de capítulos')
  controls.append(languageField(()=>chapterList(b)),order)
  chapterPane.append(el('h3','Capítulos'),controls,search,status,items)
+ const moar=b.url.match(/^https:\/\/www\.moarmanga\.com\/es\/manga\/([a-z0-9-]+)\.html$/)
+ if(moar&&lang!=='en'){
+  const jump=action('Abrir por número',()=>{
+   const n=search.value.trim().replace(',','.')
+   if(!/^\d{1,5}(?:\.\d{1,3})?$/.test(n)){status.textContent='Escribí el número de capítulo en el filtro.';search.focus();return}
+   const slug=moar[1],number=Number(n)
+   const id='https://www.moarmanga.com/es/'+slug+'/'+slug+'-capitulo-'+String(number).replace('.','-')+'.html'
+   readChapter(b,{id,number,label:'Cap. '+number,lang:'es',credit:'www.moarmanga.com'})
+  })
+  search.placeholder='Filtrar o escribir un número, por ejemplo 1'
+  search.onkeydown=e=>{if(e.key==='Enter')jump.click()}
+  status.before(jump)
+ }
  dialog(profile,chapterPane);modal.classList.add('series')
  modal.scrollTop=0
  let lastRows,sequence=0
- const cached=Object.values(b.offline||{}).filter(d=>langs(lang).includes(d.chapter.lang)).map(d=>d.chapter)
+ const cached=Object.values(b.offline||{}).filter(d=>acceptLanguage(lang,d.chapter.lang)).map(d=>d.chapter)
  function draw(rows,offset=0){
   if(!items.isConnected||!modal.open)return
   const code=latestKey(b,lang)
@@ -842,7 +876,7 @@ async function chapterList(entry,provided){
   const old=offset?sessionChapters.get(code)||[]:[]
   const merged=serverAsc?[...page,...old]:[...old,...page]
   const ids=new Set(merged.map(c=>c.id))
-  const shown=[...merged,...cached.filter(c=>!ids.has(c.id))]
+  const shown=[...merged.map(c=>b.offline?.[c.id]?.chapter||c),...cached.filter(c=>!ids.has(c.id))]
   const num=c=>c.number??c.num??Number(c.label.match(/\d+(?:\.\d+)?/)?.[0])
   if(shown.every(c=>Number.isFinite(num(c)))&&b.source!=='MangaDex')shown.sort((a,b)=>num(b)-num(a))
   if(!merged.length)shown.sort((a,b)=>num(b)-num(a))
@@ -854,14 +888,13 @@ async function chapterList(entry,provided){
   for(const c of shown){
    const line=el('div','','episode')
    const open=action('',async()=>{
-    if(!saveTitle())return
     if(c.external){
-     if(!active){b.chapter=c;b.started=true;b.state='current';b.time=Date.now();saveTitle()}
-     return visit(c.external)
+     try{await visit(c.external)}catch(e){status.textContent=e.message}
+     return
     }
     await readChapter(b,c)
    })
-   open.append(el('b',(b.chapter?.id===c.id?'▶ ':'')+c.label),el('span',[ln(c.lang),c.credit,c.external?'Sitio oficial':''].filter(Boolean).join(' · ')))
+   open.append(el('b',(b.chapter?.id===c.id?'▶ ':'')+c.label),el('span',[ln(c.lang),c.credit,c.external?'Visor del sitio ↗':''].filter(Boolean).join(' · ')))
    line.append(open)
    if(!c.external){
     const dl=action(b.offline?.[c.id]?'✓':'↓',async()=>{
@@ -894,7 +927,7 @@ async function chapterList(entry,provided){
     if(books.has(id))saveTitle()
    }
    draw(rows,offset)
-   status.textContent=rows.length?items.querySelectorAll('.episode').length+' capítulos · '+b.source:b.source==='Web'?'Sin capítulos compatibles en este idioma. Podés guardar la ficha y abrir el sitio en el navegador.':'Sin capítulos en este idioma. Probá con Ambos.'
+   status.textContent=rows.length?items.querySelectorAll('.episode').length+(moar?' capítulos recientes · ':' capítulos · ')+(rows.every(c=>c.external)?'Visor del sitio ↗':b.source):entry.issue|| (b.source==='Web'?'Sin capítulos compatibles en este idioma. Podés guardar la ficha y abrir el sitio en el navegador.':'Sin capítulos en este idioma. Probá con Ambos.')
   }catch(e){
    if(current!==sequence)return
    if(!offset)draw(cached)
@@ -981,10 +1014,16 @@ $('chapters').onclick=()=>chapterList(active)
 function neighboring(dir){
  if(!active?.chapter)return
  const rows=active.source==='Olympus'?active.start:sessionChapters.get(latestKey(active,prefs.lang))||[]
+ if(active.chapter.next||active.chapter.prev){
+  const linked=dir>0?active.chapter.next:active.chapter.prev
+  return linked?.lang===active.chapter.lang?linked:undefined
+ }
  const at=rows.findIndex(c=>c.id===active.chapter.id)
  if(at<0)return
- const candidates=dir>0?rows.slice(0,at).reverse():rows.slice(at+1)
- return candidates.find(c=>c.lang===active.chapter.lang&&c.label!==active.chapter.label)
+ for(let i=at-dir;i>=0&&i<rows.length;i-=dir){
+  const c=rows[i]
+  if(c.lang===active.chapter.lang&&c.label!==active.chapter.label)return c
+ }
 }
 function hasAdjacent(dir){return !!neighboring(dir)}
 function adjacent(dir){
@@ -1045,6 +1084,22 @@ view.addEventListener('keydown',e=>{
  }
 })
 
+// Decode before committing progress. Reuse the same element for display.
+async function firstPanel(src,warm){
+ const url=via(src)
+ const img=warm||new Image()
+ img.fetchPriority='high';img.decoding='async'
+ if(!warm)img.src=url
+ let timer
+ try{
+  await Promise.race([img.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tiempo agotado')),24000)})])
+  if(!img.naturalWidth)throw Error()
+  return img
+ }catch{
+  if(warm)return firstPanel(src)
+  throw Error('No se pudo cargar la imagen de lectura. Tu progreso sigue intacto.')
+ }finally{clearTimeout(timer)}
+}
 async function readChapter(b,c,location,continuous=false){
  if(busy||b.adult&&!prefs.adult)return
  busy=true
@@ -1059,7 +1114,14 @@ async function readChapter(b,c,location,continuous=false){
   const panels=local?archive(await disk.read(local.hash),b.title).panels:ready?.panels||await images(b,c,prefs.adult)
   if(!panels.length)throw Error('El capítulo no tiene páginas disponibles.')
   if(continuous?(previous!==book||active!==b||modal.open):(!modal.open||!status.isConnected))return
-  carry=ready?.image&&page===1?ready.image:null
+  const index=Math.min(panels.length,Math.max(1,Math.round(page)||1))-1
+  const initial=typeof panels[index]==='string'?await firstPanel(panels[index],index===0?ready?.image:null):null
+  if(continuous?(previous!==book||active!==b||modal.open):(!modal.open||!status.isConnected))return
+  carry=initial
+  if(!books.has(b.id)){
+   books.set(b.id,b)
+   if(b.poster)cacheCover(b)
+  }
   upcoming=null
   if(b.chapter){
    b.positions||={};b.positions[b.chapter.id]={page:b.page,offset:b.offset}
@@ -1077,21 +1139,28 @@ async function readChapter(b,c,location,continuous=false){
  }catch(e){
   if(continuous&&previous===book)toast('No se pudo cargar el capítulo siguiente. Volvé a deslizar para reintentar.')
   if(status.isConnected){
-   status.textContent='No se pudo abrir el capítulo. Revisá la conexión o elegí otra edición.'
+   status.textContent=e.message||'No se pudo abrir el capítulo.'
+   parsedRetry(c,prefs.adult)
+   details.append(action('Reintentar',()=>readChapter(b,c,location)),alternative(b))
    if(b.source==='Web')details.append(action('Abrir capítulo en el navegador',()=>visit(c.id)))
    details.append(action('Ver capítulos',()=>chapterList(b)))
   }
  }finally{busy=false}
 }
 function panelImage(item,page,urls){
- const img=page===1&&carry&&carry.getAttribute('src')===via(item)?carry:new Image()
- carry=null
+ const img=carry&&typeof item==='string'&&carry.getAttribute('src')===via(item)?carry:new Image()
+ if(img===carry)carry=null
  img.fetchPriority=page===active.page?'high':'auto';img.decoding='async'
  img.className='panelImage';img.alt='Página '+page;img.draggable=false
  let url
  if(typeof item==='string')url=via(item)
  else{url=URL.createObjectURL(new Blob([item]));urls.push(url)}
- img.onerror=()=>{img.alt='Página '+page+' no disponible · Tocá para reintentar';img.classList.add('failed')}
+ let retried=false
+ img.onerror=()=>{
+  if(!retried&&typeof item==='string'){
+   retried=true;setTimeout(()=>{if(img.isConnected)img.src=url},500);return
+  }
+  img.alt='Página '+page+' no disponible · Tocá para reintentar';img.classList.add('failed')}
  img.onclick=e=>{if(img.classList.contains('failed')){e.stopPropagation();img.classList.remove('failed');img.src=url}}
  if(!img.getAttribute('src')||img.complete&&!img.naturalWidth)img.src=url
  return img
