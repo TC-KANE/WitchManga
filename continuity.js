@@ -1,5 +1,5 @@
 import {episodes,webBook,searchDex,images} from './sources'
-import {spanishSeries} from './discovery'
+import {catalogTasks,spanishSeries} from './discovery'
 export async function wifi(){
  try{
   if(window.DeviceBooks?.wifi)return DeviceBooks.wifi()===true
@@ -11,7 +11,7 @@ export async function wifi(){
  }catch{return false}
 }
 export function titleKey(s){
- return (s||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().split(/\s+[|–—]\s+/)[0]
+ return (s||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/ - leer manhwa en espanol.*$/,'').split(/\s+[|–—]\s+/)[0]
  .replace(/^(?:read|leer)\s+/,'').replace(/\s+(?:en espanol|es|en|english|manga online|online|manhwa|manga)(?:\s+(?:manga )?online)?$/,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
 }
 const language=l=>l==='es-la'?'es':l
@@ -54,6 +54,7 @@ export async function recover({b,c,rows,candidates,allow,valid,decode}){
  if(known||!valid()||tried.size>=5)return known
  const signal=AbortSignal.timeout(10000)
  const pending=[searchDex(name,lang,allow)]
+ if(lang==='es'&&allow)pending.push(...catalogTasks({term:name,lang,adult:allow,domains:['leermanhwas.com'],signal}))
  if(lang==='es')pending.push(spanishSeries({term:name,lang,adult:allow,domains:[],signal}))
  return tryBooks((await Promise.allSettled(pending)).flatMap(r=>r.value||[]))
 }

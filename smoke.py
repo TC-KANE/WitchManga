@@ -58,7 +58,21 @@ with sync_playwright() as p:
  def check(s):expect(t.locator(s).first).to_be_visible()
  assert t.locator('input[type=file]').count()==0
  assert t.locator('#explore').count()==0
- click('#filters');select('#homeLang','en');click('#filters')
+ click('#filters')
+ select('#homeLang','es')
+ options=t.locator('#siteOptions')
+ expect(options).to_contain_text('Olympus')
+ expect(options).to_contain_text('ManhwaWeb')
+ expect(options).not_to_contain_text('LeerManhwas')
+ exact('Olympus')
+ expect(t.locator('#domains')).to_have_value('olympusxyz.com')
+ select('#homeLang','en')
+ expect(t.locator('#domains')).to_have_value('')
+ expect(options).not_to_contain_text('Olympus')
+ expect(options).not_to_contain_text('Manhwa18')
+ expect(options).to_contain_text('GlobalComix')
+ assert t.evaluate('document.body.scrollWidth')<=390
+ click('#filters')
  t.fill('#query','Historia')
  expect(t.locator('.netHit')).to_have_count(4)
  assert set(t.locator('.netHit').evaluate_all('els=>els.map(el=>el.dataset.host)'))=={'example.org','comic.test','other.test','manga.test'}

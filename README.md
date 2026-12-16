@@ -1,6 +1,6 @@
 # WitchManga　魔女
 
-Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión 0.4.0 de THE COVENANT · En pruebas.
+Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión 0.4.1 de THE COVENANT · En pruebas.
 
 **[Descargar para Android](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.apk)** · **[Descargar para Windows x64](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.exe)** · [Todas las versiones](https://github.com/TC-KANE/WitchManga/releases)
 
@@ -15,6 +15,12 @@ En Inicio, escribí un título. Después de una pausa breve aparecen coincidenci
 - **Buscar en un sitio** está debajo del buscador. Elegí un dominio de los resultados o de tu biblioteca, o escribí uno nuevo. Tocá **Toda la web** para quitar la restricción. Si el sitio todavía no aparece en los buscadores, podés pegar el enlace público de la obra directamente en Inicio.
 - **Ficha de la obra** muestra el título, el dominio, la portada, la descripción y el idioma cuando están disponibles. Si hay varias ediciones, tocá el resultado del sitio que quieras leer. Cada fuente tiene su propia ficha y progreso.
 - **Capítulos** permite filtrar, desplazarte por la lista y elegir Desde el primero o Desde el último. La app recuerda el orden.
+
+### Fuentes directas
+
+Tocá el nombre para buscar dentro de ese dominio o ↗ para abrir su visor en el navegador. El selector se adapta al idioma. Incluye Olympus, ManhwaWeb, LectorTMO (alternativa independiente al antiguo TMO), WEBTOON, MANGA Plus, MangaDex, MoarManga, Pepper & Carrot, Asura Scans, MangaToon, Tapas y GlobalComix. LeerManhwas en español y Manhwa18 en inglés requieren habilitar +18 en Ajustes.
+
+La búsqueda combina resultados web y catálogos públicos. Algunas fuentes solo muestran títulos recientes, requieren iniciar sesión o limitan las consultas externas. En esos casos usá la flecha. En Olympus, «Por confirmar» señala números intermedios deducidos del total y los extremos publicados. También podés escribir el número en la ficha para intentar abrirlo directamente.
 
 ## Tu biblioteca
 

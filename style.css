@@ -334,3 +334,8 @@ body:has(.series[open]){overflow:hidden}
 .weekly i{display:block;background:var(--accent);border-radius:6px;margin:0 auto 9px;width:min(60%,40px)}
 .weekly small{font-size:10px}
 #details input[placeholder="Nueva colección"],#details input[placeholder="Nombre de la saga"],#details input[placeholder="Orden"]{display:block;width:100%;margin:8px 0}
+#siteOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));width:100%}
+#siteOptions button{white-space:normal;min-height:42px;min-width:0;padding:6px 8px;line-height:1.4;font-size:12px}
+.sitePair{display:grid;grid-template-columns:minmax(0,1fr) 42px}
+.sitePair button:first-child{border-radius:10px 0 0 10px;text-align:left}
+#siteOptions .sitePair button+button{border-radius:0 10px 10px 0;border-left:0;font-size:17px;color:var(--accent)}

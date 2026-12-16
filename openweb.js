@@ -1,3 +1,4 @@
+import {adultHost} from './catalog'
 // Parse inert fragments only. Never attach a provider's markup to the reader.
 export function publicLink(raw,base){
  try{
@@ -31,8 +32,10 @@ export function parseSite(html,url,lang,allow){
  template.innerHTML=html
  const root=template.content,host=new URL(url).hostname
  const meta=name=>root.querySelector('meta[property="'+name+'"],meta[name="'+name+'"]')?.content||''
- const title=(meta('og:title')||root.querySelector('h1,title')?.textContent||host).trim().slice(0,180)
- const adult=/adult|mature|restricted|rta-5042|nsfw|18\+|\+18/i.test(meta('rating')+' '+meta('contentRating')+' '+title)
+ const lm=/^(www\.)?leermanhwas\.com$/.test(host)
+ const series=new URL(url).pathname.match(/^\/manhwa\/[\w-]+\//)?.[0]
+ const title=(meta('og:title')||root.querySelector('h1,title')?.textContent||host).trim().replace(/\s+- Leer Manhwa en Español Online.*$/i,'').slice(0,180)
+ const adult=adultHost(host)||/adult|mature|restricted|rta-5042|nsfw|18\+|\+18/i.test(meta('rating')+' '+meta('contentRating')+' '+title)
  if(adult&&!allow)throw Error('Contenido restringido.')
  const language=editionLanguage(html,url)||'und'
  const externalViewer=/^(?:www\.)?(?:tumanga\.org|komiwa\.net)$/.test(host)
@@ -40,7 +43,8 @@ export function parseSite(html,url,lang,allow){
  for(const a of root.querySelectorAll('a[href]')){
   const id=publicLink(a.getAttribute('href'),url)
   if(!id||id===url||rows.has(id)||new URL(id).hostname!==host)continue
-  const label=(a.textContent.trim()||a.title||'').replace(/\s+/g,' ').slice(0,120)
+  if(lm&&(!series||!new URL(id).pathname.startsWith(series+'capitulo-')))continue
+  const label=(a.querySelector('.chapter-name')?.textContent||a.textContent.trim()||a.title||'').replace(/\s+/g,' ').slice(0,120)
   const m=label.match(chapter)||new URL(id).pathname.match(chapter)||
    (a.closest('.chapters,.chapter-list,.wp-manga-chapter,.chapter-link')&&label.match(/^#?(\d+(?:[.,]\d+)?)$/))
   if(!m||rows.size>=2000)continue
@@ -63,6 +67,7 @@ export function parseSite(html,url,lang,allow){
   const source=img.closest('picture')?.querySelector('source')
   const set=attr('data-srcset')||attr('data-lazy-srcset')||source?.getAttribute('data-srcset')||source?.getAttribute('srcset')||attr('srcset')
   const src=lazy||set?.split(',').reverse().map(x=>clean(x.trim().split(/\s/)[0])).find(Boolean)||clean(attr('src'))
+  if(lm&&(!src||!new URL(src).pathname.startsWith('/online/')||!/\bPage \d+/i.test(attr('alt'))))continue
   if(!src||!lazy&&['width','height'].some(k=>parseInt(attr(k))<100))continue
   if(img.closest(reader)||img.matches('.wp-manga-chapter-img,.reader-image,.page-image,._images')||/\b(?:page|página|pagina)\s*#?\d+/i.test(attr('alt')||''))pages.add('web:'+src)
   else if(/\/(?:pages?|chapters?|comics?)\/|\/\d+(?:[-_]\w+)?\.(jpe?g|webp|png|avif)/i.test(src)||chapter.test(url)&&img.closest('article,main'))fallback.add('web:'+src)

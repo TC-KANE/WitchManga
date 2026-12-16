@@ -68,7 +68,7 @@ export function candidate(title,link,context,explicit=false){
  const url=publicLink(link)
  if(!title||!url)return
  const u=new URL(url),host=u.hostname,path=u.pathname.toLowerCase()
- if(!matchDomain(host,domains)||irrelevant.test(host)||!path.slice(1)||notSeries.test(path)||/^(?:www\.)?webnovel.com$/.test(host)&&!path.includes('/comic/'))return
+ if(!enabled(siteFor(host),context)||!matchDomain(host,domains)||irrelevant.test(host)||!path.slice(1)||notSeries.test(path)||/^(?:www\.)?webnovel.com$/.test(host)&&!path.includes('/comic/'))return
  if(lang==='es'&&/^\/en(?:\/|$)/.test(path)||lang==='en'&&/^\/es(?:\/|$)/.test(path))return
  const declared=editionLanguage('',url)
  if(declared&&declared!=='es'&&declared!=='en'||declared&&lang!=='both'&&declared!==lang)return
@@ -84,7 +84,7 @@ export function candidate(title,link,context,explicit=false){
  const niche=seriesHost.test(host)
  if(!strong&&!official&&!explicit&&!(niche&&(reading||match>=85))&&!(domains.length&&reading))return
 
- const flagged=/18\+|\+18|hentai|porn|nsfw|adult|erotica|sexcomic/i.test(title+' '+url)
+ const flagged=adultHost(host)||/18\+|\+18|hentai|porn|nsfw|adult|erotica|sexcomic/i.test(title+' '+url)
  if(flagged&&!adult)return
  const type=name.match(/\b(manhwa|manwha|manhua|comic|manga)\b/)?.[1]?.replace('manwha','manhwa')
  const requested=clean(kind)
@@ -205,6 +205,7 @@ export function languageGate({lang,signal}){
  }
  return hit=>{
   if(lang==='both'||hit.source)return true
+  if(hit.edition)return hit.edition===lang
   const {url}=hit,code=editionLanguage('',url)
   if(code)return code===lang
   const cached=languages.get(url)
@@ -212,4 +213,51 @@ export function languageGate({lang,signal}){
   if(!pending.has(url))pending.set(url,new Promise(resolve=>{queue.push({url,resolve});pump()}))
   return pending.get(url)
  }
+}
+
+import {adultHost,siteFor,enabled,directSites,catalogURL} from './catalog'
+const indexes=new Map()
+async function indexSite(site,lang,ctx){
+ const url=catalogURL(site,lang,ctx.term)
+ const cached=indexes.get(url)
+ if(cached?.until>Date.now())return cached.links
+ const root=document.createElement('template')
+ root.innerHTML=await request(url,ctx.signal)
+ const links=new Map()
+ for(const a of root.content.querySelectorAll('a[href]')){
+  const link=publicLink(a.getAttribute('href'),url)
+  if(!link||links.has(link))continue
+  const u=new URL(link)
+  if(siteFor(u.hostname)?.domain!==site.domain||!site.pattern.test(u.pathname))continue
+  let title=a.title||a.getAttribute('aria-label')||a.querySelector('img')?.alt||a.textContent
+  if(site.domain==='mangatoon.mobi'){
+   if(!u.searchParams.has('content_id'))continue
+   title=u.pathname.split('/').pop().replaceAll('-',' ')
+  }
+  title=title.replace(/#\/?_h_i_g_h_L_i_g_h_t_#|^Read /gi,'').replace(/\s+/g,' ').trim()
+  if(title&&title.length<=180)links.set(link,title)
+ }
+ if(indexes.size>=12)indexes.delete(indexes.keys().next().value)
+ indexes.set(url,{links,until:Date.now()+180000})
+ return links
+}
+export function catalogTasks(ctx){
+ const tasks=[]
+ const sources=[...directSites]
+ if(ctx.domains.includes('olympusxyz.com'))sources.push({...siteFor('olympusxyz.com'),path:'/series'})
+ for(const s of sources){
+  if(!s.pattern||!enabled(s,ctx)||!matchDomain(s.host,ctx.domains))continue
+  if(!ctx.domains.length&&!s.path.includes('{q}')&&s.name!=='Olympus'&&s.name!=='Asura Scans')continue
+  for(const lang of s.lang!=='both'?[s.lang]:ctx.lang==='both'?['es','en']:[ctx.lang]){
+   tasks.push(indexSite(s,lang,ctx).then(links=>{
+    const hits=[]
+    for(const [url,title] of links){
+     const hit=candidate(title,url,ctx,true)
+     if(hit)hits.push({...hit,score:hit.score+22,edition:lang})
+    }
+    return hits
+   }))
+  }
+ }
+ return tasks
 }

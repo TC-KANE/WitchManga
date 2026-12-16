@@ -1,3 +1,5 @@
+import {siteFor,enabled,adultHost,directSites,catalogURL} from './catalog'
+import {catalogTasks} from './discovery'
 import {recover,wifi} from './continuity'
 import {validate} from './restore'
 import {journal,grouping,saga} from './journal'
@@ -116,7 +118,7 @@ function info(b){
  },'primary'))))
 }
 function adultDialog(){
- const change=v=>{sessionChapters.clear();prefs.adult=v;localStorage.setItem('wr-options',JSON.stringify(prefs));clearNet();settings()}
+ const change=v=>{sessionChapters.clear();domains.value='';prefs.adult=v;localStorage.setItem('wr-options',JSON.stringify(prefs));clearNet();settings()}
  if(prefs.adult)return change(false)
  dialog(el('h2','Solo para mayores de 18 años'),el('p','La búsqueda puede incluir desnudez, contenido sexual explícito y violencia. Al continuar confirmás que tenés 18 años o más. Podés volver a ocultarlo desde Ajustes. El filtro depende de la clasificación de cada fuente y no controla sitios externos.'),action('Cancelar',settings),action('Tengo 18 años o más · Activar',()=>change(true),'primary'))
 }
@@ -422,6 +424,7 @@ async function init(){
  for(const k of Object.keys(localStorage).filter(k=>k.startsWith('witchmanga:'))){
  try{
  const b=JSON.parse(localStorage.getItem(k))
+ if(b.url&&adultHost(new URL(b.url).hostname))b.adult=true
  if(b.finished==null)b.finished=!!b.started&&b.count>1&&b.page===b.count
 
  books.set(b.id,b)
@@ -653,7 +656,7 @@ const sessionChapters=new Map()
 let refreshing=false,stripObserver,stripUrls=[],stripTick
 function languageField(fn){
  const field=select(editions,prefs.lang,l=>{
-  prefs.lang=l;clearNet();localStorage.setItem('wr-options',JSON.stringify(prefs));fn()
+  domains.value='';prefs.lang=l;clearNet();localStorage.setItem('wr-options',JSON.stringify(prefs));fn()
  })
  field.setAttribute('aria-label','Idioma de los capítulos')
  return field
@@ -675,12 +678,22 @@ function siteButtons(){
  try{selected=domainsOf(domains.value)}catch{}
  const hosts=new Set([...selected,...discovered,...sites.map(s=>new URL(s.url).hostname.replace(/^www\./,'')),...[...books.values()].filter(b=>b.url&&(!b.adult||prefs.adult)&&b.state!=='drop').map(b=>new URL(b.url).hostname.replace(/^www\./,''))])
  if(selected.length)box.append(action('Toda la web',()=>{domains.value='';scheduleSearch();siteButtons()}))
+ for(const s of directSites)hosts.add(s.domain)
  for(const host of hosts){
-  const btn=action(host,()=>{
+  const site=siteFor(host)
+  if(!enabled(site,prefs)||adultHost(host)&&!prefs.adult)continue
+  const name=site?.domain===host?site.name+(site.adult?' +18':''):host
+  const btn=action(name,()=>{
    domains.value=selected.length===1&&selected[0]===host?'':host
    scheduleSearch();siteButtons()
   })
-  btn.setAttribute('aria-pressed',selected.includes(host));box.append(btn)
+  btn.setAttribute('aria-pressed',selected.includes(host));btn.title=host
+  if(site?.domain!==host){box.append(btn);continue}
+  const pair=el('div','','sitePair')
+  const open=action('↗',()=>visit(catalogURL(site,prefs.lang,query.value.trim())).catch(e=>toast(e.message)))
+  open.title='Abrir '+name+' en el navegador'
+  open.setAttribute('aria-label',open.title)
+  pair.append(btn,open);box.append(pair)
  }
 }
 $('filters').onclick=()=>{
@@ -690,7 +703,7 @@ $('filters').onclick=()=>{
 }
 $('resetSites').onclick=()=>{domains.value=$('filter').value='';scheduleSearch();siteButtons()}
 $('homeLang').value=prefs.lang
-$('homeLang').onchange=()=>{prefs.lang=$('homeLang').value;localStorage.setItem('wr-options',JSON.stringify(prefs));scheduleSearch()}
+$('homeLang').onchange=()=>{domains.value='';prefs.lang=$('homeLang').value;localStorage.setItem('wr-options',JSON.stringify(prefs));scheduleSearch()}
 $('closeNet').onclick=clearNet
 query.oninput=domains.oninput=$('filter').onchange=()=>scheduleSearch()
 query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();scheduleSearch(true);query.blur()}}
@@ -710,6 +723,7 @@ function scheduleSearch(now=false){
  try{hosts=domainsOf(domains.value)}catch(e){statusNet.textContent=e.message;return}
  if(!$('searchFilters').hidden)siteButtons()
  $('chooseSite').textContent=hosts.length?'Cambiar sitio':'Buscar en un sitio'
+ if(hosts.some(h=>!enabled(siteFor(h),prefs)||adultHost(h)&&!prefs.adult)){statusNet.textContent='El sitio no está disponible con estos filtros.';return}
  if(!term)return
  if(term.length<2&&!now){statusNet.textContent='Escribí otra letra o presioná Enter.';return}
  const direct=/^https?:/i.test(term)
@@ -750,6 +764,7 @@ function scheduleSearch(now=false){
  }
  if(direct){
   const url=publicLink(term)
+  if(url&&!enabled(siteFor(new URL(url).hostname),prefs)){statusNet.textContent='El sitio no está disponible con estos filtros.';return}
   if(url)net.append(render({url,title:new URL(url).hostname+' · Abrir enlace'}))
   else statusNet.textContent='Pegá un enlace HTTPS público.'
   return
@@ -772,14 +787,14 @@ function scheduleSearch(now=false){
  if(found.length)display()
  netTimer=setTimeout(async()=>{
   const ctx={term,domains:hosts,lang,kind,adult:prefs.adult,signal:controller.signal}
-  const tasks=[webSearch(ctx,'duck'),webSearch(ctx,'bing')]
+  const tasks=[...catalogTasks(ctx),webSearch(ctx,'duck'),webSearch(ctx,'bing')]
   if(lang!=='en'&&matchDomain('www.moarmanga.com',hosts))tasks.push(spanishSeries(ctx))
   if(matchDomain('mangadex.org',hosts))tasks.push(searchDex(term,lang,prefs.adult).then(rows=>rankCatalog(rows,term,kind)))
   if(matchDomain('www.webtoons.com',hosts)&&(!kind||kind==='Manhwa'||kind==='Cómic')){
    for(const language of lang==='both'?['es','en']:[lang])tasks.push(webtoonSearch(ctx,language))
   }
   for(const site of sites){
-   if(hosts.length&&site.url.includes('{q}')&&matchDomain(new URL(site.url).hostname,hosts))tasks.push(siteSearch(ctx,site.url))
+   if(enabled(siteFor(new URL(site.url).hostname),prefs)&&hosts.length&&site.url.includes('{q}')&&matchDomain(new URL(site.url).hostname,hosts))tasks.push(siteSearch(ctx,site.url))
   }
   if(matchDomain('www.peppercarrot.com',hosts))tasks.push(Promise.resolve(rankCatalog([pepper],term,kind)))
   const verified=languageGate(ctx)
@@ -873,11 +888,13 @@ async function chapterList(entry,provided){
  controls.append(languageField(()=>chapterList(b)),order)
  chapterPane.append(el('h3','Capítulos'),controls,search,status,items)
  const moar=b.url.match(/^https:\/\/www\.moarmanga\.com\/es\/manga\/([a-z0-9-]+)\.html$/)
- if(moar&&lang!=='en'){
+ if((moar||b.source==='Olympus')&&lang!=='en'){
   const jump=action('Abrir por número',()=>{
    const n=search.value.trim().replace(',','.')
    if(!/^\d{1,5}(?:\.\d{1,3})?$/.test(n)){status.textContent='Escribí el número de capítulo en el filtro.';search.focus();return}
-   const slug=moar[1],number=Number(n)
+   const number=Number(n)
+   if(!moar)return readChapter(b,{id:b.ref+'/capitulo/'+number,number,label:'Cap. '+number,lang:'es',credit:'Olympus'})
+   const slug=moar[1]
    const id='https://www.moarmanga.com/es/'+slug+'/'+slug+'-capitulo-'+String(number).replace('.','-')+'.html'
    readChapter(b,{id,number,label:'Cap. '+number,lang:'es',credit:'www.moarmanga.com'})
   })
@@ -916,7 +933,7 @@ async function chapterList(entry,provided){
     }
     await readChapter(b,c)
    })
-   open.append(el('b',(b.chapter?.id===c.id?'▶ ':b.history?.[c.id]?.done?'✓ ':'')+c.label),el('span',[ln(c.lang),c.credit,c.external?'Visor del sitio ↗':''].filter(Boolean).join(' · ')))
+   open.append(el('b',(b.chapter?.id===c.id?'▶ ':b.history?.[c.id]?.done?'✓ ':'')+c.label),el('span',[ln(c.lang),c.credit,c.inferred?'Por confirmar':'',c.external?'Visor del sitio ↗':''].filter(Boolean).join(' · ')))
    line.append(open)
    if(!c.external){
     const dl=action(b.offline?.[c.id]?'✓':'↓',async()=>{
@@ -1044,7 +1061,9 @@ function neighboring(dir){
  if(at<0)return
  for(let i=at-dir;i>=0&&i<rows.length;i-=dir){
   const c=rows[i]
-  if(c.lang===active.chapter.lang&&c.label!==active.chapter.label)return c
+  if(c.lang!==active.chapter.lang||c.label===active.chapter.label)continue
+  if(active.source==='Olympus'&&Math.abs(Number(c.id.split('/').pop())-Number(active.chapter.id.split('/').pop()))>1)return
+  return c
  }
 }
 function hasAdjacent(dir){return !!neighboring(dir)}
@@ -1186,6 +1205,7 @@ async function readChapter(b,c,location,continuous=false){
    status.textContent=e.message||'No se pudo abrir el capítulo.'
    parsedRetry(c,prefs.adult)
    details.append(action('Reintentar',()=>readChapter(b,c,location)),alternative(b))
+   if(b.source==='Olympus')details.append(action('Abrir capítulo en el navegador',()=>visit(new URL(c.id,b.url).href)))
    if(b.source==='Web')details.append(action('Abrir capítulo en el navegador',()=>visit(c.id)))
    details.append(action('Ver capítulos',()=>chapterList(b)))
   }
@@ -1319,7 +1339,7 @@ function restore(){
      for(const [k,v] of before)if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)
      return toast('No hay espacio suficiente.')
     }
-    for(const b of records.values())books.set(b.id,b)
+    for(const b of records.values()){if(b.url&&adultHost(new URL(b.url).hostname))b.adult=true;books.set(b.id,b)}
     sessionChapters.clear();modal.close();list();toast('Copia restaurada.')
    },'primary'))
   }catch{toast('Elegí una copia JSON válida de WitchManga.')}
