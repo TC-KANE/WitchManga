@@ -1,0 +1,162 @@
+import defaults from './sources.json'
+const api='https://api.mangadex.org'
+const pc='https://www.peppercarrot.com'
+export const via=url=>'/remote?url='+encodeURIComponent(url)
+export async function visit(value){
+ const u=new URL(value)
+ if(u.protocol!=='https:'||u.username||u.password)throw Error('Enlace no válido')
+ if(window.DeviceBooks)return DeviceBooks.visit(u.href)
+ if(window.readerScanKey){
+  const r=await fetch('/visit?url='+encodeURIComponent(u.href),{method:'POST',headers:{'X-Reader':window.readerScanKey}})
+  if(!r.ok)throw Error('No se pudo abrir el navegador.')
+ }else window.open(u.href,'_blank','noopener,noreferrer')
+}
+async function load(url,json=true){
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),22000)
+ try{
+  const res=await fetch(via(url),{signal:c.signal})
+  if(!res.ok)throw Error('Fuente no disponible. Verificá la conexión o volvé a intentar.')
+  const data=await res.text()
+  if(data.length>8000000)throw Error('Respuesta demasiado grande.')
+  return json?JSON.parse(data):data
+ }finally{clearTimeout(timer)}
+}
+let registry={...defaults,...JSON.parse(localStorage.getItem('wm-links')||'{}')}
+export async function updateLinks(){
+ const links=await load('https://raw.githubusercontent.com/TC-KANE/WitchManga/main/sources.json')
+ for(const k of ['WEBTOON','Olympus','ManhwaWeb']){
+  const u=new URL(links[k])
+  if(u.protocol!=='https:'||u.username||u.password||u.port)throw Error()
+ }
+ if(!Array.isArray(links.excludedGroups))throw Error()
+ registry=links;localStorage.setItem('wm-links',JSON.stringify(links))
+}
+export const sourceLink=(k,lang,q)=>registry[k].replace('/es/search',lang==='en'?'/en/search':'/es/search').replace('{q}',encodeURIComponent(q))
+export function category(lang){
+ return /^ja/.test(lang)?'Manga':/^ko/.test(lang)?'Manhwa':/^zh/.test(lang)?'Manhua':'Cómic'
+}
+export const langs=l=>l==='es'?['es','es-la']:l==='en'?['en']:['es','es-la','en']
+const ratings=allow=>allow?['safe','suggestive','erotica','pornographic']:['safe']
+function params(ob){
+ const p=new URLSearchParams()
+ for(const [k,v] of Object.entries(ob))if(Array.isArray(v))v.forEach(x=>p.append(k+'[]',x));else if(v!==undefined)p.set(k,v)
+ return p
+}
+export async function searchDex(q,lang,allow,offset=0){
+ const data=await load(api+'/manga?'+params({title:q||undefined,limit:20,offset,includes:['cover_art','author'],contentRating:ratings(allow),availableTranslatedLanguage:langs(lang),'order[followedCount]':q?undefined:'desc'}))
+ return data.data.filter(x=>ratings(allow).includes(x.attributes.contentRating)).map(x=>{
+  const a=x.attributes,language=a.originalLanguage||'',alt=a.altTitles||[]
+  const title=a.title[lang]||a.title.en||Object.values(a.title)[0]
+  const native=language.split('-')[0]
+  const original=alt.find(t=>t[native])?.[native]||a.title[language]||alt.find(t=>t[language])?.[language]||title
+  const cover=x.relationships.find(i=>i.type==='cover_art')?.attributes?.fileName
+  return {source:'MangaDex',ref:x.id,kind:category(language),title,original,language,
+   author:x.relationships.filter(i=>i.type==='author').map(i=>i.attributes?.name).join(', '),
+   adult:a.contentRating!=='safe',genres:a.tags.map(t=>t.attributes.name.en),
+   poster:cover?'https://uploads.mangadex.org/covers/'+x.id+'/'+cover+'.256.jpg':'',
+   url:'https://mangadex.org/title/'+x.id}
+ })
+}
+export const pepper={source:'Pepper&Carrot',title:'Pepper & Carrot',original:'Pepper & Carrot',author:'David Revoy · CC BY 4.0',kind:'Cómic',ref:'pepper',url:pc,poster:pc+'/cache/gfx_Pepper-and-Carrot_by-David-Revoy_E39_480x399px_89q_330229.jpg'}
+const xml=s=>new DOMParser().parseFromString(s,'application/xml')
+const value=(n,s)=>n.querySelector(s)?.textContent.trim()
+export function webtoon(href){
+ const u=new URL(href)
+ const m=u.pathname.match(/^\/(es|en)\/[\w-]+\/[\w-]+\/(?:list|rss|[^/]+\/viewer)\/?$/)
+ const no=u.searchParams.get('title_no')
+ if(!['www.webtoons.com','m.webtoons.com'].includes(u.hostname)||!m||!/^\d+$/.test(no))throw Error('Pegá el enlace de una serie de WEBTOON en español o inglés.')
+ const base='https://www.webtoons.com/'+u.pathname.split('/').slice(1,4).join('/')
+ return {source:'WEBTOON',kind:'Manhwa',ref:base+'/rss?title_no='+no,url:base+'/list?title_no='+no,edition:m[1]}
+}
+export async function episodes(b,lang,allow,offset=0){
+ if(b.adult&&!allow)throw Error('Contenido restringido.')
+ if(b.source==='Olympus')return lang==='en'?[]:olympusEpisodes(b,allow)
+ if(b.source==='WEBTOON'){
+  if(!langs(lang).includes(b.edition))return []
+  const doc=xml(await load(b.ref,false))
+  b.title=value(doc,'channel > title')||b.title
+  const rows=[...doc.querySelectorAll('item')].map(item=>{
+   const link=value(item,'link')
+   return {id:link,external:link,label:value(item,'title'),lang:b.edition,credit:'WEBTOON'}
+  }).filter(c=>c.external?.startsWith('https://www.webtoons.com/'))
+  if(!rows.length)throw Error('Esta serie no ofrece un feed público disponible.')
+  return rows
+ }
+ if(b.source==='Pepper&Carrot'){
+  const lists=await Promise.allSettled((lang==='both'?['es','en']:[lang]).map(async l=>{
+   const html=await load(pc+'/'+l+'/webcomics/'+(l==='en'?'peppercarrot':'index')+'.html',false)
+   return [...html.matchAll(/href="(https:\/\/www\.peppercarrot\.com\/(?:es|en)\/webcomic\/ep(\d+)_[^"]+\.html)">([^<]+)<\/a>/g)].map(([,id,num,label])=>({id,num:Number(num),label,lang:l,credit:b.author}))
+  }))
+  const rows=lists.flatMap(x=>x.value||[]).sort((a,b)=>b.num-a.num)
+  if(!rows.length)throw Error('No se pudo consultar Pepper & Carrot.')
+  return rows
+ }
+ const data=await load(api+'/manga/'+b.ref+'/feed?'+params({limit:100,offset,translatedLanguage:langs(lang),includes:['scanlation_group'],contentRating:ratings(allow),'order[chapter]':'desc','order[volume]':'desc'}))
+ const rows=data.data.filter(c=>!c.attributes.isUnavailable&&!c.relationships.some(g=>registry.excludedGroups.includes(g.id))).map(c=>{
+  const a=c.attributes
+  return {id:c.id,label:['Cap. '+(a.chapter||'especial'),a.title].filter(Boolean).join(' · '),
+   lang:a.translatedLanguage,external:a.externalUrl,
+   credit:c.relationships.filter(g=>g.type==='scanlation_group').map(g=>g.attributes?.name||g.id).join(', ')||'MangaDex'}
+ })
+ rows.more=offset+100<Math.min(data.total,10000)
+ return rows
+}
+export async function images(b,c,allow){
+ if(b.source==='Olympus')return olympusPages(b,c,allow)
+ if(b.source==='Pepper&Carrot'){
+  const html=await load(c.id,false)
+  return [...new Set([...html.matchAll(/src="(https:\/\/www\.peppercarrot\.com\/0_sources\/[^"]+\/low-res\/[^"]+\.(?:jpg|png|webp))"/g)].map(x=>x[1]))]
+ }
+ const r=await load(api+'/at-home/server/'+c.id+'?forcePort443=true')
+ return r.chapter.data.map(name=>r.baseUrl+'/data/'+r.chapter.hash+'/'+encodeURIComponent(name))
+}
+
+// Only metadata, public chapter links and image URLs. Never execute the site's scripts.
+function olympusData(html){
+ const s=html.match(/<script[^>]+id="__NUXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)
+ if(!s)throw Error('El formato de Olympus cambió.')
+ const rows=JSON.parse(s[1]),info=rows.find(r=>r&&typeof r==='object'&&'is_mature' in r)
+ if(!info||typeof rows[info.is_mature]!=='boolean')throw Error('No se pudo verificar la clasificación.')
+ return {adult:rows[info.is_mature],title:rows[info.name],count:rows[info.chapter_count]}
+}
+const olympus='https://olympusxyz.com'
+const chapterRef=id=>({id,label:'Cap. '+id.split('/').pop(),credit:'Olympus Scanlation',lang:'es'})
+function olyLinks(html,path){
+ const prefix=path+'/capitulo/'
+ return [...new Set([...html.matchAll(/href="(\/series\/[\w-]+\/capitulo\/[\d.-]+)"/g)].map(m=>m[1]).filter(p=>p.startsWith(prefix)))].map(chapterRef)
+}
+export async function olympusTitle(url,allow){
+ const u=new URL(url),path=u.pathname.match(/^\/series\/[\w-]+/)?.[0]
+ if(!path||!['olympusxyz.com','olympusbiblioteca.com'].includes(u.hostname))throw Error('Revisá el enlace de Olympus.')
+ const html=await load(olympus+path,false)
+ const meta=olympusData(html)
+ if(meta.adult&&!allow)throw Error('Título restringido por los ajustes de contenido.')
+ const links=olyLinks(html,path)
+ const selected=olyLinks('href="'+u.pathname+'"',path)
+ return {source:'Olympus',ref:path,title:meta.title,author:'Olympus Scanlation',kind:'Manhwa',url:olympus+path,adult:meta.adult,edition:'es',start:[...selected,...links],poster:html.match(/property="og:image" content="(https:\/\/olympusxyz.com\/img\/[^"]+)"/)?.[1]}
+}
+export async function recentOlympus(term,allow){
+ const html=await load(olympus+'/',false)
+ const matches=[...html.matchAll(/<a href="(\/series\/[\w-]+)" class="chcard-title">([^<]+)<\/a>/g)].filter(m=>m[2].toLowerCase().includes(term.toLowerCase()))
+ const out=[]
+ for(const m of matches.slice(0,4)){
+  try{
+   const row=await olympusTitle(olympus+m[1],allow)
+   row.start=unique([...olyLinks(html,m[1]),...row.start]);out.push(row)
+  }catch{}
+ }
+ return out
+}
+const unique=rows=>[...new Map(rows.map(c=>[c.id,c])).values()].sort((a,b)=>parseFloat(b.id.split('/').pop())-parseFloat(a.id.split('/').pop()))
+async function olympusEpisodes(b,allow){
+ const html=await load(olympus+'/',false)
+ const fresh=await olympusTitle(b.url,allow)
+ b.start=unique([...olyLinks(html,b.ref),...fresh.start,...b.start])
+ return b.start
+}
+async function olympusPages(b,c,allow){
+ const html=await load(olympus+c.id,false)
+ if(olympusData(html).adult&&!allow)throw Error('Contenido restringido.')
+ b.start=unique([...b.start,...olyLinks(html,b.ref)])
+ return [...new Set([...html.matchAll(/<img[^>]+src="(https:\/\/img\.imolbl1\.site\/comics\/[^"]+)"[^>]*>/g)].map(m=>m[1]))]
+}

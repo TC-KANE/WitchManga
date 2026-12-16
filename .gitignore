@@ -1,0 +1,17 @@
+node_modules/
+dist/
+*.apk
+*.idsig
+*.jks
+*.keystore
+.env
+
+*.p12
+*.pass
+*.pem
+desktop/WitchManga.html
+desktop/notices.txt
+*.exe
+*.syso
+desktop/icon.png
+node_modules

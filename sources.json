@@ -1,0 +1,6 @@
+{
+  "WEBTOON": "https://www.webtoons.com/es/search?keyword={q}",
+  "Olympus": "https://olympusxyz.com/",
+  "ManhwaWeb": "https://manhwaweb.com/",
+  "excludedGroups": []
+}
