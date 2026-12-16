@@ -75,7 +75,7 @@ export async function searchDex(q,lang,allow,offset=0){
   const native=language.split('-')[0]
   const original=alt.find(t=>t[native])?.[native]||a.title[language]||alt.find(t=>t[language])?.[language]||title
   const cover=x.relationships.find(i=>i.type==='cover_art')?.attributes?.fileName
-  return {source:'MangaDex',ref:x.id,kind:category(language),title,original,language,description:(a.description?.[lang]||a.description?.es||a.description?.en||'').slice(0,4000),
+  return {aliases:[...Object.values(a.title),...alt.flatMap(t=>Object.values(t))],source:'MangaDex',ref:x.id,kind:category(language),title,original,language,description:(a.description?.[lang]||a.description?.es||a.description?.en||'').slice(0,4000),
    author:x.relationships.filter(i=>i.type==='author').map(i=>i.attributes?.name).join(', '),
    adult:a.contentRating!=='safe',genres:a.tags.map(t=>t.attributes.name.en),
    poster:cover?'https://uploads.mangadex.org/covers/'+x.id+'/'+cover+'.256.jpg':'',

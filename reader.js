@@ -1,7 +1,7 @@
-import {webSearch,domainsOf,matchDomain} from './discovery'
+import {webSearch,splitQuery,rankCatalog,ranked,siteSearch,webtoonSearch,domainsOf,matchDomain} from './discovery'
 import {pageMotion} from './motion'
 import {publicLink,externalSearch} from "./openweb"
-import {webBook,via,visit,updateLinks,sourceLink,olympusTitle,recentOlympus,searchDex,pepper,webtoon,episodes,images,langs} from './sources'
+import {webBook,via,visit,updateLinks,olympusTitle,searchDex,pepper,webtoon,episodes,images,langs} from './sources'
 import {zipSync} from 'fflate'
 import {createIcons,Bookmark,RefreshCw,Pause,Plus,CircleCheck,Library,BookOpen,GraduationCap,ArrowLeft,Settings,ChevronRight,ChevronLeft,NotebookPen,X,ShieldCheck,Search,SlidersHorizontal,CircleQuestionMark} from 'lucide'
 import * as disk from './storage'
@@ -61,6 +61,9 @@ function list(){
  for(const b of [...books.values()].sort((a,b)=>b.time-a.time)){
   if(b.adult&&!prefs.adult)continue
   if(section==='all'?statusOf(b)==='drop':section!==statusOf(b))continue
+  if($('domains').value.trim()&&$('query').value.trim()){
+   try{if(!b.url||!matchDomain(new URL(b.url).hostname,domainsOf($('domains').value)))continue}catch{continue}
+  }
   if($('filter').value&&$('filter').value!==b.kind||!norm([b.title,b.author,b.original,...(b.genres||[])].join(' ')).includes(norm($('query').value)))continue
   const card=el('div','','card');card.tabIndex=0;card.setAttribute('role','button')
   wireCard(card,b)
@@ -628,7 +631,6 @@ init().then(()=>{if(prefs.updates)refresh(false)})
 
 const editions={es:'Español',en:'Inglés',both:'Ambos'}
 const ln=l=>l==='en'?'EN':l==='es-la'?'ES-LA':'ES'
-const categoryOptions={'':'Todas',...Object.fromEntries(kinds.map(k=>[k,k]))}
 const sessionChapters=new Map()
 let refreshing=false,stripObserver,stripUrls=[],stripTick
 function languageField(fn){
@@ -639,158 +641,28 @@ function languageField(fn){
  return field
 }
 const sites=JSON.parse(localStorage.getItem('wm-sites')||'[]')
-function manageSites(term,site){
- const input=el('input'),error=el('small'),list=el('div','','choice')
- input.type='url';input.placeholder='https://sitio.com';input.value=site?.url||''
- const lang=select(editions,site?.lang||prefs.lang,()=>{})
- const persist=()=>{localStorage.setItem('wm-sites',JSON.stringify(sites));explore(term)}
- const save=action('Guardar sitio',()=>{
-  const url=input.value.trim().replace(/^([a-z0-9.-]+[.][a-z]+)(\/|$)/i,'https://$1$2')
-  if(!publicLink(url)||url.split('/')[2].includes('{q}')){error.textContent='Ingresá una URL HTTPS pública válida.';return}
-  const prior=sites.find(x=>x.url===url)
-  if(prior&&prior!==site){error.textContent='Ese sitio ya está guardado.';return}
-  const entry={url,lang:lang.value}
-  if(site)Object.assign(site,entry)
-  else sites.push(entry)
-  persist()
- },'primary')
- for(const item of sites)list.append(action(new URL(item.url).hostname+' · '+editions[item.lang],()=>manageSites(term,item)))
- dialog(el('h2',site?'Editar sitio':'Añadir sitio'),el('small','Pegá la dirección del sitio. Si conocés su buscador, usá {q} en lugar del título. Por ejemplo, https://sitio.com/buscar?q={q}'),input,lang,error,save)
- if(site)details.append(action('Eliminar sitio',()=>{sites.splice(sites.indexOf(site),1);persist()}))
- if(sites.length)details.append(el('h3','Editar mis sitios'),list)
- details.append(action('Volver a Explorar',()=>explore(term)))
- input.focus()
-}
-function explore(initial=''){
- const q=el('input'),form=el('form','','finder'),msg=el('small'),results=el('div','','catalog')
- q.type='search';q.placeholder='Título o enlace';q.value=initial;q.maxLength=4096
- const submit=action('Buscar',null,'primary')
- form.append(q,submit)
- const row=el('div','','choice'),kind=select(categoryOptions,'',()=>paintHits())
- const lang=languageField(()=>{
-  if(source.value==='ol'&&prefs.lang==='en')source.value='dex'
-  limitSources();showSites();search()
- })
- const source=select({dex:'MangaDex',ol:'Olympus · novedades',pc:'Pepper & Carrot',wt:'WEBTOON · sitio oficial'},'dex',()=>search())
- source.setAttribute('aria-label','Fuente')
- function limitSources(){
-  const english=prefs.lang==='en'
-  source.querySelector('option[value=ol]').disabled=english
-  source.querySelector('option[value=ol]').hidden=english
-  for(const btn of external.children)btn.hidden=english&&btn.textContent!=='WEBTOON'
- }
- row.append(lang,kind)
- const external=el('div','','choice')
- const extra=el('details'),summary=el('summary','Más fuentes · navegador')
- extra.append(summary,el('small','Los sitios externos aplican sus propios filtros. Para seguir una serie de WEBTOON pegá su URL en el buscador de arriba.'),external)
- for(const site of ['WEBTOON','Olympus','ManhwaWeb']){
-  const btn=action(site,()=>{
-   const term=q.value.trim()
-   const link=sourceLink(site,prefs.lang,term)
-   if(!term||site==='WEBTOON')return visit(link)
-   visit('https://www.google.com/search?q='+encodeURIComponent('site:'+new URL(link).hostname+' '+term))
-  })
-  external.append(btn)
- }
- const custom=el('div','','choice')
- function showSites(){
-  custom.replaceChildren()
-  for(const site of sites){
-   if(prefs.lang!=='both'&&site.lang!=='both'&&site.lang!==prefs.lang)continue
-   custom.append(action(new URL(site.url).hostname,()=>{
-    const term=q.value.trim()
-    const lang=site.lang==='both'?prefs.lang:site.lang
-    visit(term?externalSearch(term,lang,prefs.adult,site.url):new URL(site.url).origin)
-   }))
-  }
- }
- const web=el('div','','choice')
- web.append(action('Buscar en toda la web',()=>{
-  const term=q.value.trim()
-  if(/^https?:/i.test(term))return search()
-  visit(externalSearch(term,prefs.lang,prefs.adult))
- }),action('Añadir sitio',()=>manageSites(q.value)))
- showSites();limitSources()
- function paintHits(){
-  results.replaceChildren()
-  for(const entry of hits){
-   if(kind.value&&entry.kind!==kind.value||entry.adult&&!prefs.adult)continue
-   const card=action('',()=>chapterList(entry),'catalogRow')
-   const caption=el('div')
-   caption.append(el('b',entry.title),el('small',[entry.kind,entry.source,entry.adult?'+18':''].filter(Boolean).join(' · ')))
-   if(entry.original&&entry.original!==entry.title)caption.append(el('span',entry.original))
-   card.append(cover(entry),caption);results.append(card)
-  }
-  if(!results.childElementCount)results.append(el('p','Sin coincidencias para estos filtros.'))
-  if(more)results.append(action('Mostrar más',()=>search(true)))
- }
- let hits=[pepper],run=0,more=false,offset=0
- dialog(el('h2','Explorar series'),form,row,web,custom,el('small','Buscá en el navegador y pegá el enlace de la serie o capítulo arriba. Los sitios externos aplican sus propios filtros.'),source,extra,msg,results)
- msg.textContent='Elegí un catálogo para buscar dentro de la app.'
- paintHits()
- async function search(append=false){
-  const term=q.value.trim(),id=++run
-  if(!append){offset=0;hits=[];more=false;results.replaceChildren()}
-  msg.textContent='Buscando…'
-  try{
-   if(/^https?:/i.test(term)){
-    const host=new URL(term).hostname
-    const ol=['olympusxyz.com','olympusbiblioteca.com'].includes(host)
-    if(!ol&&!['www.webtoons.com','m.webtoons.com'].includes(host)){
-     const [book,rows]=await webBook(term,prefs.lang,prefs.adult,kind.value)
-     if(id===run&&q.isConnected&&modal.open)chapterList(book,rows)
-     return
-    }
-    const b=ol?await olympusTitle(term,prefs.adult):webtoon(term)
-    if(!langs(prefs.lang).includes(b.edition))throw Error('Cambiá el idioma a '+editions[b.edition]+' o Ambos.')
-    const rows=await episodes(b,prefs.lang,prefs.adult)
-    if(id===run&&q.isConnected&&modal.open)chapterList(b,rows)
-    return
-   }
-   if(source.value==='wt'){
-    msg.textContent='Buscá en WEBTOON y pegá aquí la dirección de la serie para seguir sus episodios por RSS.'
-    for(const l of prefs.lang==='both'?['es','en']:[prefs.lang])results.append(action('Buscar en '+editions[l],()=>visit(sourceLink('WEBTOON',l,term))))
-    return
-   }
-   if(source.value==='ol'){
-    if(prefs.lang==='en')throw Error('Olympus solo ofrece capítulos en español. Elegí Español o Ambos.')
-    msg.textContent='Consultando las últimas publicaciones…'
-    const rows=await recentOlympus(term,prefs.adult)
-    if(id!==run)return
-    hits=rows;msg.textContent='Selección de novedades en español. También podés pegar el enlace a una serie o capítulo.';paintHits();return
-   }
-   if(source.value==='pc'){hits=[pepper];msg.textContent='Ediciones en español e inglés';paintHits();return}
-   if(!append&&norm(pepper.title).includes(norm(term)))hits.push(pepper)
-   const found=await searchDex(term,prefs.lang,prefs.adult,offset)
-   if(id!==run||!q.isConnected)return
-   hits.push(...found);more=found.length===20;offset+=20
-   msg.textContent='Ediciones en '+(prefs.lang==='both'?'español e inglés':editions[prefs.lang].toLowerCase())+' · '+hits.length+' resultados'
-  }catch(e){
-   if(id!==run)return
-   more=false;msg.textContent=e.message||'No se pudo consultar la fuente.'
-  }
-  paintHits()
- }
- form.onsubmit=e=>{e.preventDefault();search()}
- q.focus()
-}
-$('explore').onclick=()=>explore()
 let netTimer,netController,netID=0
 const query=$('query'),domains=$('domains'),net=$('netResults'),statusNet=$('netStatus')
 $('scope').textContent='Toda la web · '+editions[prefs.lang]
 function clearNet(){query.value='';scheduleSearch()}
+let discovered=new Set(),lastKey='',known=[]
+$('chooseSite').onclick=()=>{
+ if($('searchFilters').hidden)$('filters').click()
+ domains.focus();domains.select()
+}
 function siteButtons(){
  const box=$('siteOptions')
  box.replaceChildren()
- const hosts=new Set([...domains.value.split(/[\s,;]+/).filter(Boolean),...sites.map(s=>new URL(s.url).hostname),...[...net.querySelectorAll('[data-host]')].map(x=>x.dataset.host)])
- for(const name of hosts){
-  const host=name.replace(/^www\./,'')
+ let selected=[]
+ try{selected=domainsOf(domains.value)}catch{}
+ const hosts=new Set([...selected,...discovered,...sites.map(s=>new URL(s.url).hostname.replace(/^www\./,'')),...[...books.values()].filter(b=>b.url&&(!b.adult||prefs.adult)&&b.state!=='drop').map(b=>new URL(b.url).hostname.replace(/^www\./,''))])
+ if(selected.length)box.append(action('Toda la web',()=>{domains.value='';scheduleSearch();siteButtons()}))
+ for(const host of hosts){
   const btn=action(host,()=>{
-   const selected=new Set(domains.value.split(/[\s,;]+/).filter(Boolean))
-   if(selected.has(host))selected.delete(host);else selected.add(host)
-   domains.value=[...selected].join(', ');scheduleSearch();siteButtons()
+   domains.value=selected.length===1&&selected[0]===host?'':host
+   scheduleSearch();siteButtons()
   })
-  btn.setAttribute('aria-pressed',domains.value.split(/[\s,;]+/).includes(host));box.append(btn)
+  btn.setAttribute('aria-pressed',selected.includes(host));box.append(btn)
  }
 }
 $('filters').onclick=()=>{
@@ -805,7 +677,12 @@ $('closeNet').onclick=clearNet
 query.oninput=domains.oninput=$('filter').onchange=()=>scheduleSearch()
 query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();scheduleSearch(true);query.blur()}}
 function scheduleSearch(now=false){
- const id=++netID,term=query.value.trim(),kind=$('filter').value,lang=prefs.lang
+ const id=++netID,raw=query.value.trim(),lang=prefs.lang
+ const {term,kind}=splitQuery(raw,$('filter').value)
+ const scopeKey=JSON.stringify([raw,lang,kind,prefs.adult])
+ if(scopeKey!==lastKey){
+  discovered=new Set();known=[];lastKey=scopeKey
+ }
  clearTimeout(netTimer);netController?.abort()
  list();net.replaceChildren();$('netActions').replaceChildren()
  $('online').hidden=!term
@@ -813,13 +690,17 @@ function scheduleSearch(now=false){
  $('scope').textContent=[domains.value.trim()||'Toda la web',kind,editions[lang]].filter(Boolean).join(' · ')
  let hosts
  try{hosts=domainsOf(domains.value)}catch(e){statusNet.textContent=e.message;return}
+ if(!$('searchFilters').hidden)siteButtons()
+ $('chooseSite').textContent=hosts.length?'Cambiar sitio':'Buscar en un sitio'
  if(!term)return
  if(term.length<2&&!now){statusNet.textContent='Escribí otra letra o presioná Enter.';return}
  const direct=/^https?:/i.test(term)
  statusNet.textContent=direct?'Enlace de la obra':'Buscando en Internet…'
  const controller=netController=new AbortController()
+ const rendered=new Map()
  function render(hit){
   if(id!==netID)return
+  if(rendered.has(hit))return rendered.get(hit)
   const url=hit.url,host=new URL(url).hostname,button=action('',async()=>{
    if(hit.source)return chapterList(hit)
    button.disabled=true
@@ -836,35 +717,53 @@ function scheduleSearch(now=false){
     }
     if(!b)[b,rows]=await webBook(url,lang,prefs.adult,kind)
     if(!b.edition&&hit.title&&!direct&&b.source==='Web')b.title=hit.title
+    if(kind)b.kind=kind
     if(!kind&&b.source==='Web'&&!direct&&/manhwa|manhua|manga|comic|cómic|webtoon/i.test(hit.title))b.kind=guessKind(hit.title)
     if(hit.adult)b.adult=true
     if(id===netID&&loading.isConnected&&modal.open&&!active)await chapterList(b,rows)
-    if(id===netID)statusNet.textContent=net.children.length+' resultados'
+    if(id===netID)statusNet.textContent=net.children.length+(net.children.length===1?' resultado':' resultados')
    }catch(e){if(id===netID)loading.textContent=e.message}
    finally{button.disabled=false}
   },'netHit')
   const icon=el('span',host.replace(/^www\./,'')[0].toUpperCase(),'monogram'),caption=el('div')
   caption.append(el('b',hit.title),el('small',host+(hit.adult?' · +18':'')))
-  button.dataset.host=host;button.append(hit.poster?cover(hit):icon,caption,el('span','›'));net.append(button)
+  button.dataset.host=host;button.append(hit.poster?cover(hit):icon,caption,el('span','›'));rendered.set(hit,button);return button
  }
  if(direct){
   const url=publicLink(term)
-  if(url)render({url,title:new URL(url).hostname+' · Abrir enlace'})
+  if(url)net.append(render({url,title:new URL(url).hostname+' · Abrir enlace'}))
   else statusNet.textContent='Pegá un enlace HTTPS público.'
   return
  }
+ const found=known.filter(row=>matchDomain(new URL(row.url).hostname,hosts))
+ function display(){
+  const rows=ranked(found)
+  known=ranked([...rows,...known])
+  for(const row of rows)discovered.add(new URL(row.url).hostname.replace(/^www\./,''))
+  net.replaceChildren(...rows.map(render))
+  if(!$('searchFilters').hidden)siteButtons()
+  if(rows.length)statusNet.textContent=rows.length+' · buscando más…'
+ }
+ if(found.length)display()
  netTimer=setTimeout(async()=>{
-  const tasks=[webSearch(term,hosts,lang,kind,prefs.adult,controller.signal)]
-  if(matchDomain('mangadex.org',hosts))tasks.push(searchDex(term,lang,prefs.adult).then(rows=>rows.filter(b=>!kind||b.kind===kind).slice(0,5)))
-  await Promise.allSettled(tasks.map(async task=>{
+  const ctx={term,domains:hosts,lang,kind,adult:prefs.adult,signal:controller.signal}
+  const tasks=[webSearch(ctx,'duck'),webSearch(ctx,'bing')]
+  if(matchDomain('mangadex.org',hosts))tasks.push(searchDex(term,lang,prefs.adult).then(rows=>rankCatalog(rows,term,kind)))
+  if(matchDomain('www.webtoons.com',hosts)&&(!kind||kind==='Manhwa'||kind==='Cómic')){
+   for(const language of lang==='both'?['es','en']:[lang])tasks.push(webtoonSearch(ctx,language))
+  }
+  for(const site of sites){
+   if(hosts.length&&site.url.includes('{q}')&&matchDomain(new URL(site.url).hostname,hosts))tasks.push(siteSearch(ctx,site.url))
+  }
+  if(matchDomain('www.peppercarrot.com',hosts))tasks.push(Promise.resolve(rankCatalog([pepper],term,kind)))
+  const completed=await Promise.allSettled(tasks.map(async task=>{
    const rows=await task
-   if(id!==netID)return
-   rows.forEach(render)
-   if(net.children.length)statusNet.textContent=net.children.length+' resultados · buscando más…'
+   if(id!==netID||!rows.length)return
+   found.push(...rows);display()
   }))
   if(id!==netID)return
   const n=net.children.length
-  statusNet.textContent=n?n+' resultados':'Sin resultados disponibles. Revisá los filtros o la conexión.'
+  statusNet.textContent=n?n+(n===1?' resultado':' resultados'):completed.some(x=>x.status==='rejected')?'Sin coincidencias verificables. Algunas fuentes no respondieron.':'Sin coincidencias. Probá el título original o cambiá los filtros.'
   $('netActions').append(action('Buscar en el navegador',()=>visit(externalSearch([term,kind,hosts.length?'('+hosts.map(d=>'site:'+d).join(' OR ')+')':''].join(' '),lang,prefs.adult))))
   if(!$('searchFilters').hidden)siteButtons()
  },now?0:550)

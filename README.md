@@ -1,6 +1,6 @@
 # WitchManga　魔女
 
-Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión 0.3.0 de THE COVENANT · En pruebas.
+Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión 0.3.1 de THE COVENANT · En pruebas.
 
 **[Descargar para Android](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.apk)** · **[Descargar para Windows x64](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.exe)** · [Todas las versiones](https://github.com/TC-KANE/WitchManga/releases)
 
@@ -8,10 +8,10 @@ En Android instalá la APK firmada por THE COVENANT. En Windows abrí el ejecuta
 
 ## Buscar una obra
 
-En Inicio, escribí un título. Después de una pausa breve aparecen coincidencias de Internet y de tu lista. También podés pegar la dirección HTTPS de una obra. El buscador consulta Bing, usa DuckDuckGo como alternativa y combina resultados con el catálogo de MangaDex cuando corresponde. Podés buscar en sitios públicos que no estén en los catálogos integrados. La cobertura depende de lo que indexen los buscadores.
+En Inicio, escribí un título. Después de una pausa breve aparecen coincidencias de Internet y de tu lista. También podés pegar la dirección HTTPS de una obra. El buscador consulta en paralelo Bing, DuckDuckGo y, según los filtros, MangaDex y WEBTOON. Compara títulos, nombres alternativos y enlaces, prioriza fichas de lectura y descarta resultados ajenos a la consulta. Podés buscar en sitios públicos que no estén en los catálogos integrados. La cobertura depende de lo que indexen los buscadores.
 
 - **Filtros** permite elegir idioma, categoría y uno o más dominios separados por comas. También podés tocar un dominio de los resultados. Dejá el campo vacío para volver a buscar en toda la web.
-- **Explorar catálogos** permite consultar fuentes específicas y guardar accesos desde Añadir sitio.
+- **Buscar en un sitio** está debajo del buscador. Elegí un dominio de los resultados o de tu biblioteca, o escribí uno nuevo. Tocá **Toda la web** para quitar la restricción. Si el sitio todavía no aparece en los buscadores, podés pegar el enlace público de la obra directamente en Inicio.
 - **Ficha de la obra** muestra el título, el dominio, la portada, la descripción y el idioma cuando están disponibles. Si hay varias ediciones, tocá el resultado del sitio que quieras leer. Cada fuente tiene su propia ficha y progreso.
 - **Capítulos** permite filtrar, desplazarte por la lista y elegir Desde el primero o Desde el último. La app recuerda el orden.
 

@@ -13,11 +13,11 @@
 <div id="searchFilters" hidden>
 <select id="filter" aria-label="Categoría"><option value="">Todas las categorías</option><option>Manga</option><option>Manhwa</option><option>Manhua</option><option>Cómic</option></select>
 <select id="homeLang" aria-label="Idioma"><option value="es">Español</option><option value="en">Inglés</option><option value="both">Ambos idiomas</option></select>
-<input type="text" id="domains" aria-label="Filtrar por sitios" placeholder="Todos los sitios" maxlength="512" autocomplete="off" spellcheck="false">
+<input type="text" id="domains" aria-label="Filtrar por sitios" placeholder="Dominio o enlace del sitio" maxlength="512" autocomplete="off" spellcheck="false">
 <button id="resetSites">Limpiar filtros</button>
-<small>Separá los dominios con comas. Por ejemplo, webtoons.com, tappytoon.com</small><div id="siteOptions"></div>
+<small>Elegí un sitio de los resultados o escribí cualquier dominio. Podés separar varios con comas.</small><div id="siteOptions"></div>
 </div>
-<div id="browseBar"><small id="scope">Toda la web</small><button id="explore">Explorar catálogos</button></div>
+<div id="browseBar"><small id="scope">Toda la web</small><button id="chooseSite" aria-controls="searchFilters">Buscar en un sitio</button></div>
 <section id="online" hidden><div class="netHead"><h2>En Internet</h2><button id="closeNet">Limpiar</button></div><small id="netStatus" role="status"></small><div id="netResults"></div><div id="netActions"></div></section>
 <div class="row"><div><label>THE COVENANT</label><h1 id="sectionTitle">Mi biblioteca</h1></div></div>
 <section id="empty">
