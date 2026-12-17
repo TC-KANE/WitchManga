@@ -360,3 +360,5 @@ body:has(.series[open]){overflow:hidden}
 #collectionList button[aria-pressed=true]::after{content:'✓'}
 @media(max-width:455px){#activity{padding:0 9px;font-size:12px}.libraryActions{gap:5px}#sectionTitle{font-size:clamp(18px,5.65vw,24px);letter-spacing:-.8px}.row label{font-size:10px;letter-spacing:1.3px}}
 @media(max-width:350px){#activity{padding:0 6px;font-size:11px}}
+
+#profile{max-width:820px;margin:20px auto}#profile .journal{width:100%}#profile .metrics>*{min-width:0;overflow-wrap:anywhere}

@@ -1,6 +1,6 @@
 # WitchManga　魔女
 
-Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión 0.5.0 de THE COVENANT · En pruebas.
+Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión 0.5.1 de THE COVENANT · En pruebas.
 
 **[Descargar para Android](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.apk)** · **[Descargar para Windows x64](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.exe)** · [Todas las versiones](https://github.com/TC-KANE/WitchManga/releases)
 
@@ -24,7 +24,7 @@ La búsqueda combina resultados web y catálogos públicos. Algunas fuentes solo
 
 ## Tu biblioteca
 
-Tocá **＋ Pendiente** en la ficha para guardar una obra. Al empezar a leer pasará a **En lectura**. Para cambiar su estado, usá los tres puntos de la portada. La Biblioteca incluye Pendiente, En lectura y Terminadas. Una obra marcada como **Abandonado** aparece solo en **Abandonados** y deja de recibir actualizaciones mientras esté en esa lista.
+Tocá **＋ Pendiente** en la ficha para guardar una obra. Al empezar a leer pasará a **En lectura**. Para cambiar su estado, usá los tres puntos de la portada. La Biblioteca incluye Pendiente, En lectura y Terminadas. Una obra marcada como **Abandonado** aparece solo en **Etiquetas → Abandonados** y deja de recibir actualizaciones mientras esté en esa lista.
 
 ## Lectura y descargas
 
@@ -58,7 +58,7 @@ El ícono utiliza los caracteres 魔女 en Noto Serif CJK JP Bold. Bibliotecas y
 
 ## Mi actividad
 
-El historial permite volver a un capítulo y distingue los que llegaste a leer hasta el final. El panel muestra tiempo diario, semanal y anual desde la actualización, con pausa tras cinco minutos sin actividad. Los tres puntos de una obra permiten marcarla como favorita y organizarla en una o varias colecciones.
+El historial permite volver a un capítulo y distingue los que llegaste a leer hasta el final. **Mi perfil** muestra tiempo diario, semanal y anual desde la actualización, con pausa tras cinco minutos sin actividad. Los tres puntos de una obra permiten marcarla como favorita y organizarla en una o varias colecciones.
 
 En Ajustes podés configurar estas opciones.
 
@@ -81,3 +81,5 @@ En Ajustes → **Perfiles, copias y WitchLink** podés cambiar el color de acent
 Se guardan hasta siete copias diarias locales de datos de lectura mientras usás la app. La desinstalación borra esas copias. Los archivos de libros e imágenes no se transfieren. Importá los mismos libros en el otro equipo antes de combinar.
 
 WitchLink permite llevar los avances, las notas y los favoritos en un archivo cifrado. Conservá la clave por separado. Podés leer un QR desde una foto. En equipos compatibles podés intercambiar copias manualmente mediante una carpeta compartida. El enlace directo por Wi-Fi es experimental, necesita WebRTC y permiso de red. Verificá que los códigos coincidan en ambos dispositivos antes de enviar datos. Si la red impide la conexión, usá el archivo cifrado.
+
+En **Mi perfil** elegí una foto y revisá el recorte cuadrado antes de guardar. **Mi año de lectura** genera una imagen con estadísticas y un QR de descarga para Android. Podés compartirla con el enlace a la APK. El resumen omite tu nombre, tu foto y los títulos que leíste.

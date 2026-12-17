@@ -1,5 +1,10 @@
 package com.covenantdevs.witchmanga;
 import android.app.Activity;
+import android.graphics.ImageDecoder;
+import android.graphics.Bitmap;
+import android.view.ActionMode;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.os.Bundle;
 import android.content.Intent;
 import android.net.Uri;
@@ -17,7 +22,55 @@ public final class MainActivity extends Activity {
   super.onNewIntent(intent);setIntent(intent);
   if(consumeResume())web.evaluateJavascript("window.resumeWitch?.()",null);
  }
+ public static class YearProvider extends android.content.ContentProvider {
+  public boolean onCreate(){return true;}
+  public String getType(Uri uri){return "image/png";}
+  private File resolve(Uri uri){
+   String name=uri.getLastPathSegment();
+   if(name==null||!name.matches("year-[a-f0-9-]{36}[.]png"))throw new IllegalArgumentException();
+   return new File(getContext().getCacheDir(),name);
+  }
+  public android.os.ParcelFileDescriptor openFile(Uri uri,String mode)throws FileNotFoundException{
+   if(!"r".equals(mode))throw new FileNotFoundException();
+   return android.os.ParcelFileDescriptor.open(resolve(uri),android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+  }
+  public android.database.Cursor query(Uri uri,String[] cols,String sel,String[] args,String order){
+   File file=resolve(uri);
+   if(cols==null)cols=new String[]{"_display_name","_size"};
+   android.database.MatrixCursor cursor=new android.database.MatrixCursor(cols);
+   android.database.MatrixCursor.RowBuilder row=cursor.newRow();
+   for(String col:cols)row.add("_display_name".equals(col)?"Mi-lectura.png":"_size".equals(col)?Long.valueOf(file.length()):null);
+   return cursor;
+  }
+  public int delete(Uri uri,String s,String[] args){return 0;}
+  public int update(Uri uri,android.content.ContentValues v,String s,String[] args){return 0;}
+  public Uri insert(Uri uri,android.content.ContentValues v){return null;}
+ }
  public final class WitchDevice {
+  @JavascriptInterface public boolean pickAvatar(){
+   if(android.os.Build.VERSION.SDK_INT<28)return false;
+   runOnUiThread(()->{
+    try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),702);}
+    catch(Exception ex){web.evaluateJavascript("window.avatarReady?.(false)",null);}
+   });
+   return true;
+  }
+  @JavascriptInterface public boolean shareYear(String png,String text){
+   try{
+    if(png.length()>8000000||text.length()>1024)return false;
+    File dir=getCacheDir();
+    File[] stale=dir.listFiles((base,name)->name.startsWith("year-")&&name.endsWith(".png"));
+    if(stale!=null)for(File f:stale)if(f.lastModified()<System.currentTimeMillis()-86400000L)f.delete();
+    File image=new File(dir,"year-"+java.util.UUID.randomUUID()+".png");
+    try(FileOutputStream out=new FileOutputStream(image)){out.write(Base64.decode(png,Base64.DEFAULT));}
+    Uri uri=Uri.parse("content://"+getPackageName()+".year/"+image.getName());
+    Intent send=new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM,uri).putExtra(Intent.EXTRA_TEXT,text);
+    send.setClipData(android.content.ClipData.newUri(getContentResolver(),"Mi año de lectura",uri));
+    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    runOnUiThread(()->{try{startActivity(Intent.createChooser(send,"Compartir mi año de lectura"));}catch(Exception e){notifyUser("No se pudo compartir.");}});
+    return true;
+   }catch(Exception e){return false;}
+  }
   @JavascriptInterface public boolean resumeRequested(){return consumeResume();}
   @JavascriptInterface public void updates(){
    runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/TC-KANE/WitchManga/releases/latest")));}catch(Exception ignored){notifyUser("No hay navegador disponible.");}});
@@ -135,6 +188,26 @@ public final class MainActivity extends Activity {
  private void notifyUser(String text){android.widget.Toast.makeText(this,text,android.widget.Toast.LENGTH_LONG).show();}
  @Override protected void onActivityResult(int code,int result,Intent data){
   super.onActivityResult(code,result,data);
+  if(code==702){
+   Uri photo=result==RESULT_OK&&data!=null?data.getData():null;
+   if(photo==null||!"content".equals(photo.getScheme())){web.evaluateJavascript("window.avatarReady?.(null)",null);return;}
+   new Thread(()->{
+    String value="false";
+    try{
+     Bitmap bitmap=ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(),photo),(decoder,info,src)->{
+      int w=info.getSize().getWidth(),h=info.getSize().getHeight();
+      int sample=Math.max(1,Math.max(w,h)/2048);
+      decoder.setTargetSampleSize(sample);decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+     });
+     ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+     Bitmap thumb=android.media.ThumbnailUtils.extractThumbnail(bitmap,320,320);
+     thumb.compress(Bitmap.CompressFormat.PNG,100,bytes);
+     value="'data:image/png;base64,"+Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP)+"'";
+    }catch(Exception | OutOfMemoryError ignored){}
+    String js="window.avatarReady?.("+value+")";
+    runOnUiThread(()->web.evaluateJavascript(js,null));
+   }).start();return;
+  }
   if(code==701){if(result==RESULT_OK)web.evaluateJavascript("window.witchUnlock?.()",null);return;}
 
   if(code==12&&picker!=null){

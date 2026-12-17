@@ -37,12 +37,12 @@ export function journal({el,action,dialog,list,save,books,visible,reading,active
   toggle.setAttribute('aria-expanded','false')
  }
  function sorted(){
-  const source=all()
+  const source=all().filter(b=>(b.state==='drop')===(filter==='drop'))
   if(filter.startsWith('c')&&!tags(source).includes(filter.slice(1)))filter=''
   toggle.classList.toggle('filtered',!!filter)
-  toggle.title=filter?'Colecciones · '+(filter==='fav'?'Favoritos':filter.slice(1)):'Colecciones'
+  toggle.title=filter?'Colecciones · '+(filter==='drop'?'Abandonados':filter==='fav'?'Favoritos':filter.slice(1)):'Colecciones'
   toggle.setAttribute('aria-label',toggle.title)
-  return source.filter(b=>!filter||(filter==='fav'?b.favorite:b.groups?.includes(filter.slice(1)))).sort((a,b)=>b.time-a.time)
+  return source.filter(b=>filter==='drop'||!filter||(filter==='fav'?b.favorite:b.groups?.includes(filter.slice(1)))).sort((a,b)=>b.time-a.time)
  }
  toggle.onclick=()=>{
   if(!panel.hidden)return closeMenu()
@@ -59,7 +59,8 @@ export function journal({el,action,dialog,list,save,books,visible,reading,active
   }
   option('Todas las colecciones','')
   option('♥ Favoritos','fav')
-  const groups=tags(all())
+  option('Abandonados','drop')
+  const groups=tags(all().filter(b=>b.state!=='drop'))
   for(const tag of groups)option(tag,'c'+tag)
   if(!groups.length)panel.append(el('p','Mantené presionada una portada para crear tu primera colección.'))
   toggle.setAttribute('aria-expanded','true')
@@ -117,7 +118,7 @@ export function journal({el,action,dialog,list,save,books,visible,reading,active
   const box=el('div','','journal'),today=new Date(),start=new Date(today)
   start.setDate(start.getDate()-(start.getDay()+6)%7)
   const sum=from=>Object.entries(days).reduce((n,[d,v])=>n+(d>=from&&d<=day(today)?v:0),0)
-  const items=all(),metrics=el('div','','metrics')
+  const items=all().filter(b=>b.state!=='drop'),metrics=el('div','','metrics')
   for(const [name,value] of [['Hoy',duration(days[day(today)]||0)],['Esta semana',duration(sum(day(start)))],['Este año',duration(sum(today.getFullYear()+'-01-01'))],manga?['Capítulos leídos',items.reduce((n,b)=>n+Object.values(b.history||{}).filter(h=>h.done).length,0)]:['Libros terminados',items.filter(b=>!b.study&&b.finished).length]]){
    const tile=el('div');tile.append(el('small',name),el('strong',String(value)));metrics.append(tile)
   }
@@ -141,5 +142,5 @@ export function journal({el,action,dialog,list,save,books,visible,reading,active
   for(const [d,v] of Object.entries(data||{}))if(/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isInteger(v)&&v>=0&&v<=90000)next[d]=Math.max(next[d]||0,v)
   localStorage.setItem(key,JSON.stringify(next));Object.assign(days,next)
  }
- return {sorted,stats,organize,days,merge,tick,reset:()=>{filter='';closeMenu()}}
+ return {abandoned:()=>filter==='drop',sorted,stats,organize,days,merge,tick,reset:()=>{filter='';closeMenu()}}
 }

@@ -115,12 +115,15 @@ with sync_playwright() as p:
  exact('＋ Pendiente');click('#close');click('[data-tab=wish]');check('.card')
  click('.card');expect(t.locator('.episode b').first).to_have_text('Chapter 1')
  click('#close');click('.manage');select('#details select:first-of-type','drop');click('#close')
+ click('[data-tab=profile]');check('#profile .journal')
+ expect(t.locator('#discover')).to_be_hidden()
+ expect(t.locator('#collectionToggle')).to_be_hidden()
  click('[data-tab=all]');expect(t.locator('.card')).to_have_count(2)
- click('[data-tab=drop]');expect(t.locator('.card')).to_have_count(1)
+ click('#collectionToggle');click('#collectionList button:has-text("Abandonados")');expect(t.locator('.card')).to_have_count(1)
  click('.card');expect(t.locator('.series .sourceHost')).to_have_text('comic.test')
  t.set_viewport_size({'width':1280,'height':800})
  assert t.locator('#modal').bounding_box()['width']==1280
- t.reload();click('[data-tab=drop]');expect(t.locator('.card')).to_have_count(1)
+ t.reload();click('#collectionToggle');click('#collectionList button:has-text("Abandonados")');expect(t.locator('.card')).to_have_count(1)
  assert not errors,errors
  print('PASS · búsqueda automática, dos dominios, ficha elegida, orden, Pendiente y Abandonados')
  t.set_viewport_size({'width':390,'height':800})
