@@ -1,4 +1,5 @@
-import {adultHost} from './catalog'
+import {noteResponse,noteIssue,pageListOK} from './health'
+import {configureCatalog,adultHost} from './catalog'
 import defaults from './sources.json'
 const api='https://api.mangadex.org'
 const pc='https://www.peppercarrot.com'
@@ -51,9 +52,11 @@ export async function visit(value){
  }else window.open(u.href,'_blank','noopener,noreferrer')
 }
 async function load(url,json=true,onURL){
- const c=new AbortController(),timer=setTimeout(()=>c.abort(),22000)
+ const start=performance.now(),c=new AbortController(),timer=setTimeout(()=>c.abort(),16000)
+ let status=0
  try{
   const res=await fetch(via(url),{signal:c.signal})
+  status=res.status
   onURL?.(res.headers.get('X-Reader-URL'))
   if([401,403].includes(res.status))throw Error('El sitio restringió el acceso. Probá en su visor o elegí otra fuente.')
   if(res.status===404||res.status===410)throw Error('El enlace ya no está disponible.')
@@ -65,16 +68,18 @@ async function load(url,json=true,onURL){
  }catch(e){
   if(c.signal.aborted)throw Error('El sitio tardó demasiado en responder.')
   throw e
- }finally{clearTimeout(timer)}
+ }finally{clearTimeout(timer);noteResponse(url,c.signal.aborted?408:status,performance.now()-start)}
 }
 let registry={...defaults,...JSON.parse(localStorage.getItem('wm-links')||'{}')}
+try{configureCatalog(registry.routes)}catch{}
 export async function updateLinks(){
  const links=await load('https://raw.githubusercontent.com/TC-KANE/WitchManga/main/sources.json')
  for(const k of ['WEBTOON','Olympus','ManhwaWeb']){
   const u=new URL(links[k])
   if(u.protocol!=='https:'||u.username||u.password||u.port)throw Error()
  }
- if(!Array.isArray(links.excludedGroups))throw Error()
+ if(!Array.isArray(links.excludedGroups)||links.excludedGroups.length>5000||links.excludedGroups.some(x=>typeof x!=='string'))throw Error()
+ configureCatalog(links.routes)
  registry=links;localStorage.setItem('wm-links',JSON.stringify(links))
 }
 export const sourceLink=(k,lang,q)=>registry[k].replace('/es/search',lang==='en'?'/en/search':'/es/search').replace('{q}',encodeURIComponent(q))
@@ -101,6 +106,7 @@ function dexBooks(rows,lang,allow){
   const original=alt.find(t=>t[native])?.[native]||a.title[language]||alt.find(t=>t[language])?.[language]||title
   const cover=x.relationships.find(i=>i.type==='cover_art')?.attributes?.fileName
   return {aliases:[...Object.values(a.title),...alt.flatMap(t=>Object.values(t))],source:'MangaDex',ref:x.id,kind:category(language),title,original,language,description:(a.description?.[lang]||a.description?.es||a.description?.en||'').slice(0,4000),
+   publication:a.status,chapterTotal:Number(a.lastChapter)||null,year:a.year,
    author:x.relationships.filter(i=>i.type==='author').map(i=>i.attributes?.name).join(', '),
    adult:a.contentRating!=='safe',genres:a.tags.map(t=>t.attributes.name.en),
    poster:cover?'https://uploads.mangadex.org/covers/'+x.id+'/'+cover+'.256.jpg':'',
@@ -161,6 +167,15 @@ export async function episodes(b,lang,allow,offset=0,order="desc"){
  return rows
 }
 export async function images(b,c,allow){
+ try{
+  const panels=await getPanels(b,c,allow)
+  if(!panels.length)throw Error('No hay páginas disponibles.')
+  pageListOK(b.url)
+  return panels
+ }catch(e){noteIssue(b.url,e.message);throw e}
+}
+async function getPanels(b,c,allow){
+ if(b.adult&&!allow)throw Error('Contenido restringido.')
  if(b.source==='Web'){
   const d=await webData(c.id,c.lang,allow)
   if(d.language!=='und'&&c.lang!=='und'&&d.language!==c.lang)throw Error('El capítulo está en otro idioma.')
@@ -185,7 +200,8 @@ export async function images(b,c,allow){
  const base=publicLink(r.baseUrl)
  if(!base)throw Error('Servidor de imágenes no disponible.')
  const prefix=/(^|\.)mangadex\.network$|^uploads\.mangadex\.org$/.test(new URL(base).hostname)?'':'web:'
- const reduced=(JSON.parse(localStorage.getItem('wr-options')||'{}').saver||navigator.connection?.saveData)&&r.chapter.dataSaver?.length===r.chapter.data.length
+ const quality=JSON.parse(localStorage.getItem('wr-options')||'{}')
+ const reduced=(quality.reduced||quality.saver||navigator.connection?.saveData)&&r.chapter.dataSaver?.length===r.chapter.data.length
  return (reduced?r.chapter.dataSaver:r.chapter.data).map(name=>prefix+base.replace(/\/$/,'')+(reduced?'/data-saver/':'/data/')+r.chapter.hash+'/'+encodeURIComponent(name))
 }
 

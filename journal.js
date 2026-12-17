@@ -1,3 +1,4 @@
+import {profile} from './profile'
 const day=d=>[d.getFullYear(),d.getMonth()+1,d.getDate()].map(x=>String(x).padStart(2,'0')).join('-')
 const duration=s=>s>=3600?Math.floor(s/3600)+' h '+Math.floor(s%3600/60)+' min':s>=60?Math.floor(s/60)+' min':s+' s'
 const clean=s=>typeof s==='string'?s.trim().slice(0,90):''
@@ -8,10 +9,11 @@ export function saga(title){
 export function grouping(b){
  return {favorite:b.favorite===true,groups:Array.isArray(b.groups)?[...new Set(b.groups.map(clean).filter(Boolean))].slice(0,50):[],series:clean(b.series),volume:Number.isFinite(b.volume)?b.volume:0}
 }
-export function journal({el,action,dialog,list,save,books,visible,reading,manga=false}){
+export function journal({el,action,dialog,list,save,books,visible,reading,active=()=>null,manga=false}){
  const key=manga?'wm-days':'wr-days'
  const days=JSON.parse(localStorage.getItem(key)||'{}')
  let last=Date.now(),touch=last,pending=0
+ const insights=profile({el,action,active,reading,manga,day,duration,days,isIdle:()=>Date.now()-touch>300000})
  function tick(){
   const now=Date.now(),delta=now-last;last=now
   if(!reading()||document.hidden||now-touch>300000||delta<=0||delta>15000)return
@@ -26,27 +28,57 @@ export function journal({el,action,dialog,list,save,books,visible,reading,manga=
  }
  for(const event of ['pointerdown','keydown','wheel','touchmove','visibilitychange'])document.addEventListener(event,()=>{if(Date.now()-touch>300000||event==='visibilitychange')last=Date.now();touch=Date.now()},{passive:true})
  setInterval(tick,5000)
- const choices=el('select'),bar=el('div','','shelfBar')
- choices.setAttribute('aria-label','Colecciones')
- choices.onchange=list
- bar.append(choices)
- document.getElementById('grid').before(bar)
+ const toggle=document.getElementById('collectionToggle'),panel=document.getElementById('collectionList')
  const all=()=>[...books.values()].filter(visible)
  const tags=items=>[...new Set(items.flatMap(b=>b.groups||[]))].sort((a,b)=>a.localeCompare(b,'es'))
+ let filter=''
+ function closeMenu(){
+  panel.hidden=true
+  toggle.setAttribute('aria-expanded','false')
+ }
  function sorted(){
-  const selected=choices.value,source=all()
-  choices.replaceChildren(new Option('Todas las colecciones',''),new Option('♥ Favoritos','fav'))
-  for(const tag of tags(source))choices.add(new Option(tag,'c'+tag))
-  if(!manga){
-   const series=new Map()
-   for(const b of source)if(b.series)series.set(b.series.toLowerCase(),b.series)
-   for(const [k,v] of [...series].sort())choices.add(new Option('Saga · '+v,'s'+k))
+  const source=all()
+  if(filter.startsWith('c')&&!tags(source).includes(filter.slice(1)))filter=''
+  toggle.classList.toggle('filtered',!!filter)
+  toggle.title=filter?'Colecciones · '+(filter==='fav'?'Favoritos':filter.slice(1)):'Colecciones'
+  toggle.setAttribute('aria-label',toggle.title)
+  return source.filter(b=>!filter||(filter==='fav'?b.favorite:b.groups?.includes(filter.slice(1)))).sort((a,b)=>b.time-a.time)
+ }
+ toggle.onclick=()=>{
+  if(!panel.hidden)return closeMenu()
+  panel.replaceChildren(el('small','Colecciones'))
+  function option(label,value){
+   const button=action(label,()=>{
+    filter=value
+    closeMenu()
+    list()
+    toggle.focus({preventScroll:true})
+   })
+   button.setAttribute('aria-pressed',String(value===filter))
+   panel.append(button)
   }
-  choices.value=selected
-  if(choices.selectedIndex<0)choices.selectedIndex=0
-  const filter=choices.value
-  return source.filter(b=>!filter||(filter==='fav'?b.favorite:filter.startsWith('c')?b.groups?.includes(filter.slice(1)):b.series?.toLowerCase()===filter.slice(1)))
-   .sort((a,b)=>filter.startsWith('s')?(a.volume??Infinity)-(b.volume??Infinity)||a.title.localeCompare(b.title,'es',{numeric:true}):b.time-a.time)
+  option('Todas las colecciones','')
+  option('♥ Favoritos','fav')
+  const groups=tags(all())
+  for(const tag of groups)option(tag,'c'+tag)
+  if(!groups.length)panel.append(el('p','Mantené presionada una portada para crear tu primera colección.'))
+  toggle.setAttribute('aria-expanded','true')
+  panel.hidden=false
+  const box=toggle.getBoundingClientRect()
+  panel.classList.toggle('above',innerHeight-box.bottom<220&&box.top>innerHeight-box.bottom)
+  panel.style.maxHeight=Math.min(360,Math.max(116,(panel.classList.contains('above')?box.top:innerHeight-box.bottom)-24))+'px'
+  panel.querySelector('[aria-pressed=true]')?.focus()
+ }
+ for(const event of ['pointerdown','focusin'])document.addEventListener(event,e=>{
+  if(!panel.hidden&&!toggle.parentElement.contains(e.target))closeMenu()
+  if(e.target.id==='activity')closeMenu()
+ })
+ panel.onkeydown=e=>{
+  if(e.key==='Escape'){closeMenu();toggle.focus()}
+  if(!['ArrowDown','ArrowUp'].includes(e.key))return
+  e.preventDefault()
+  const buttons=[...panel.querySelectorAll('button')]
+  buttons[(buttons.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length].focus()
  }
  function organize(b){
   const favorite=action(b.favorite?'♥ Quitar de favoritos':'♡ Agregar a favoritos',()=>{
@@ -101,6 +133,7 @@ export function journal({el,action,dialog,list,save,books,visible,reading,manga=
    cell.title=duration(v);cell.setAttribute('aria-label',cell.textContent+' '+cell.title);weekly.append(cell)
   })
   box.append(weekly)
+  insights(box,items)
   return box
  }
  function merge(data){
@@ -108,5 +141,5 @@ export function journal({el,action,dialog,list,save,books,visible,reading,manga=
   for(const [d,v] of Object.entries(data||{}))if(/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isInteger(v)&&v>=0&&v<=90000)next[d]=Math.max(next[d]||0,v)
   localStorage.setItem(key,JSON.stringify(next));Object.assign(days,next)
  }
- return {bar,sorted,stats,organize,days,merge,tick,reset:()=>{choices.value=''}}
+ return {sorted,stats,organize,days,merge,tick,reset:()=>{filter='';closeMenu()}}
 }

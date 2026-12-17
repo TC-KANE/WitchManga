@@ -194,7 +194,11 @@ with sync_playwright() as p:
  t.locator('.card:has-text("primary.test") .manage').click()
  t.get_by_text('Agregar a favoritos',exact=False).click();exact('Organizar colecciones')
  t.fill('[placeholder="Nueva colección"]','Acción');exact('Guardar cambios')
- select('.shelfBar select','cAcción');expect(t.locator('.card')).to_have_count(1)
+ assert not t.locator('.shelfBar').count()
+ click('#collectionToggle');click('#collectionList button:has-text("Acción")')
+ expect(t.locator('#collectionList')).to_be_hidden()
+ expect(t.locator('#collectionToggle')).to_have_attribute('aria-label','Colecciones · Acción')
+ expect(t.locator('.card')).to_have_count(1)
  t.evaluate('window.testWifi=true')
  click('.card');exact('Continuar');check('.strip img')
  for i in range(25):

@@ -1,4 +1,5 @@
-import {episodes,webBook,searchDex,images} from './sources'
+import {priority} from './health'
+import {episodes,webBook,searchDex,images,olympusTitle} from './sources'
 import {catalogTasks,spanishSeries} from './discovery'
 export async function wifi(){
  try{
@@ -38,12 +39,12 @@ export async function recover({b,c,rows,candidates,allow,valid,decode}){
  const alternate=await attempt(b,rows)
  if(alternate)return alternate
  async function tryBooks(hits){
-  for(const hit of hits){
+  for(const hit of [...hits].sort((a,b)=>priority(b)-priority(a))){
    if(!valid()||tried.size>=5)return
    if(!hit.url||tried.has(hit.url)||hit.adult&&!allow||hit.state==='drop'||hit.source==='WEBTOON'||titleKey(hit.title)!==name)continue
    tried.add(hit.url)
    try{
-    const [book,chapters]=hit.source?[{...hit}]:await webBook(hit.url,lang,allow)
+    const [book,chapters]=hit.source?[{...hit}]:new URL(hit.url).hostname==='olympusxyz.com'?[await olympusTitle(hit.url,allow)]:await webBook(hit.url,lang,allow)
     if(titleKey(book.title)!==name||book.adult&&!allow)continue
     const result=await attempt(book,chapters||await episodes(book,lang,allow))
     if(result)return result
@@ -54,7 +55,7 @@ export async function recover({b,c,rows,candidates,allow,valid,decode}){
  if(known||!valid()||tried.size>=5)return known
  const signal=AbortSignal.timeout(10000)
  const pending=[searchDex(name,lang,allow)]
- if(lang==='es'&&allow)pending.push(...catalogTasks({term:name,lang,adult:allow,domains:['leermanhwas.com'],signal}))
+ if(lang==='es')pending.push(...catalogTasks({term:name,lang,adult:allow,domains:allow?['leermanhwas.com','olympusxyz.com']:['olympusxyz.com'],signal}))
  if(lang==='es')pending.push(spanishSeries({term:name,lang,adult:allow,domains:[],signal}))
  return tryBooks((await Promise.allSettled(pending)).flatMap(r=>r.value||[]))
 }

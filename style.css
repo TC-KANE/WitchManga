@@ -322,8 +322,7 @@ body:has(.series[open]){overflow:hidden}
  #tabs button:last-child{flex:1.22}
 }
 .loadingSeries #details{display:block;height:auto}.series #details .seriesHead h2{margin-top:8px}.seriesHead .sourceHost{overflow-wrap:anywhere}
-.shelfBar,.taglist{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 20px}
-.shelfBar select{flex:1;max-width:340px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.taglist{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 20px}
 #details .taglist button{width:auto;margin:0;overflow-wrap:anywhere}
 .taglist [aria-pressed=true]{background:var(--accent);color:white}
 .journal{padding-bottom:14px}.journal p{font-size:12px;color:var(--muted);line-height:1.6}
@@ -339,3 +338,25 @@ body:has(.series[open]){overflow:hidden}
 .sitePair{display:grid;grid-template-columns:minmax(0,1fr) 42px}
 .sitePair button:first-child{border-radius:10px 0 0 10px;text-align:left}
 #siteOptions .sitePair button+button{border-radius:0 10px 10px 0;border-left:0;font-size:17px;color:var(--accent)}
+.queueFields{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;text-align:left;margin:16px 0}
+#details .queueFields select{min-width:0;width:100%;margin:0}
+.queueList{max-height:32vh;overflow:auto;overscroll-behavior:contain}
+.queueList>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;text-align:left;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px;overflow-wrap:anywhere}
+#details .queueList button{width:auto;margin:0;padding-inline:10px;font-size:11px}
+#details .speedField{width:100%;accent-color:var(--accent);padding:0}
+#details .perSeries{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-block:12px}
+#details .perSeries button{flex:1 1 120px;margin:0;padding:7px;font-size:12px}
+#details .perSeries [aria-pressed=true]{background:var(--accent);color:white}
+.strip>div{min-height:1px}
+.libraryActions{display:flex;position:relative;flex:none;align-items:center;gap:7px}
+#collectionToggle{width:44px;padding:0;color:var(--pink)}
+#collectionToggle.filtered,#collectionToggle[aria-expanded=true]{background:var(--accent);color:white;border-color:var(--accent)}
+#collectionList{position:absolute;top:calc(100% + 7px);right:0;width:min(90vw,300px);z-index:12;background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:0 12px 30px #0005;padding:7px;overflow:auto;overscroll-behavior:contain}
+#collectionList.above{top:auto;bottom:calc(100% + 7px)}
+#collectionList small{display:block;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;padding:10px 12px;color:var(--pink)}
+#collectionList p{margin:8px 12px;font-size:12px}
+#collectionList button{border:0;text-align:left;justify-content:space-between;overflow-wrap:anywhere;padding:10px 12px;line-height:1.45;width:100%;background:transparent}
+#collectionList button:is(:hover,:focus-visible,[aria-pressed=true]){background:var(--surface);color:var(--pink)}
+#collectionList button[aria-pressed=true]::after{content:'✓'}
+@media(max-width:455px){#activity{padding:0 9px;font-size:12px}.libraryActions{gap:5px}#sectionTitle{font-size:clamp(18px,5.65vw,24px);letter-spacing:-.8px}.row label{font-size:10px;letter-spacing:1.3px}}
+@media(max-width:350px){#activity{padding:0 6px;font-size:11px}}

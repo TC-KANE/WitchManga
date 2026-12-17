@@ -2,5 +2,12 @@
   "WEBTOON": "https://www.webtoons.com/es/search?keyword={q}",
   "Olympus": "https://olympusxyz.com/",
   "ManhwaWeb": "https://manhwaweb.com/",
+  "routes": {
+    "tapas.io": "/search?q={q}",
+    "mangatoon.mobi": "/{lang}/",
+    "leermanhwas.com": "/search/?s={q}",
+    "olympusxyz.com": "/",
+    "manhwaweb.com": "/"
+  },
   "excludedGroups": []
 }

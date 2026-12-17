@@ -1,3 +1,4 @@
+import {noteResponse,priority} from './health'
 import {editionLanguage,publicLink} from './openweb'
 import {via} from './sources'
 
@@ -15,15 +16,20 @@ export const matchDomain=(host,domains)=>!domains.length||domains.some(d=>host==
 async function request(url,signal){
  const c=new AbortController(),cancel=()=>c.abort()
  if(signal.aborted)throw Error()
- const timer=setTimeout(cancel,9000)
+ const start=performance.now(),timer=setTimeout(cancel,9000)
+ let status=0
  signal.addEventListener('abort',cancel)
  try{
   const r=await fetch(via('web:'+url),{signal:c.signal})
+  status=r.status
   if(!r.ok)throw Error()
   const s=await r.text()
   if(s.length>2500000)throw Error()
   return s
- }finally{clearTimeout(timer);signal.removeEventListener('abort',cancel)}
+ }finally{
+  if(!signal.aborted)noteResponse(url,c.signal.aborted?408:status,performance.now()-start)
+  clearTimeout(timer);signal.removeEventListener('abort',cancel)
+ }
 }
 // Match whole words, including punctuation variants and accented Latin scripts.
 const clean=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/\p{M}+/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
@@ -145,7 +151,7 @@ export async function webtoonSearch(context,language){
 }
 export function ranked(hits){
  const kept=[],seen=new Set(),bySite=new Map()
- for(const hit of [...hits].sort((a,b)=>b.score-a.score)){
+ for(const hit of [...hits].sort((a,b)=>priority(b)-priority(a))){
   const u=new URL(hit.url),host=u.hostname.replace(/^www\./,'')
   const id=host+(host==='mangadex.org'?u.pathname.split('/').slice(0,3).join('/'):u.pathname.replace(/\/$/,'')+u.search)
   if(seen.has(id)||(bySite.get(host)||0)>=5)continue

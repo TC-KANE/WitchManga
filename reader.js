@@ -1,3 +1,5 @@
+import {browse,grouped,publication} from './picks'
+import {health} from './health'
 import {siteFor,enabled,adultHost,directSites,catalogURL} from './catalog'
 import {catalogTasks} from './discovery'
 import {recover,wifi} from './continuity'
@@ -7,6 +9,9 @@ import {languageGate,spanishSeries,webSearch,splitQuery,rankCatalog,ranked,siteS
 import {pageMotion} from './motion'
 import {publicLink,externalSearch} from "./openweb"
 import {acceptLanguage,parsedRetry,webBook,via,visit,updateLinks,olympusTitle,searchDex,pepper,webtoon,episodes,images} from './sources'
+import {noteIssue as panelIssue} from './health'
+import {chapterQueue} from './chapterQueue'
+import {autoReader,fitPanel} from './panelTools'
 import {zipSync} from 'fflate'
 import {createIcons,Bookmark,RefreshCw,Pause,Plus,CircleCheck,Library,BookOpen,GraduationCap,ArrowLeft,Settings,ChevronRight,ChevronLeft,NotebookPen,X,ShieldCheck,Search,SlidersHorizontal,CircleQuestionMark} from 'lucide'
 import * as disk from './storage'
@@ -33,7 +38,9 @@ function cover(b){
  }
  return wrap
 }
-const log=journal({el,action,dialog,save,list,books,reading:()=>!!active&&!modal.open,visible:b=>(!b.adult||prefs.adult)&&((b.state==='drop')===(section==='drop')),manga:true})
+import {extras} from './extras'
+const device=extras({el,dialog,action,toast,backup,books,active:()=>active,openBook,settings})
+const log=journal({active:()=>active,el,action,dialog,save,list,books,reading:()=>!!active&&!modal.open,visible:b=>(!b.adult||prefs.adult)&&((b.state==='drop')===(section==='drop')),manga:true})
 let section='all'
 for(const tab of document.querySelectorAll('#tabs button'))tab.onclick=()=>{
  log.reset();section=tab.dataset.tab
@@ -112,7 +119,7 @@ function info(b){
  dialog(cover(b),el('h2',b.title),el('p',[b.original!==b.title?b.original:'',b.author].filter(Boolean).join(' · ')),el('small',[b.source||b.type,b.chapter?.label,progress(b)].filter(Boolean).join(' · ')),el('h3','Lista'),status,el('h3','Categoría'),kind,action(b.started?'Continuar':'Leer',()=>openBook(b),'primary'))
  if(b.source)details.append(action('Ver capítulos',()=>chapterList(b)),action('Abrir en '+new URL(b.url).hostname,()=>visit(b.url)))
  details.append(...log.organize(b),action('Quitar de mi biblioteca',()=>dialog(el('h2','¿Quitar esta obra?'),el('p','También se borrarán las descargas, el avance y las notas.'),action('Cancelar',()=>info(b)),action('Quitar',async()=>{
-  localStorage.removeItem(key(b));books.delete(b.id);if(covers.has(b.id))URL.revokeObjectURL(covers.get(b.id));covers.delete(b.id)
+  downloads.drop(b);localStorage.removeItem(key(b));books.delete(b.id);if(covers.has(b.id))URL.revokeObjectURL(covers.get(b.id));covers.delete(b.id)
   modal.close();list()
   for(const hash of [b.id,b.id+'.jpg',...Object.values(b.offline||{}).map(x=>x.hash)])await disk.remove(hash)
  },'primary'))))
@@ -173,7 +180,7 @@ async function renderPage(source,page,zoom,width,urls){
  return content
 }
 const desktop=!window.DeviceBooks && !window.ReaderFiles
-const paired=()=>mode()!=='strip'&&desktop&&prefs.layout!=='single'&&view.clientWidth>=880&&active?.count>1
+const paired=()=>mode()!=='strip'&&desktop&&(active?.layout||prefs.layout)!=='single'&&view.clientWidth>=880&&active?.count>1
 const firstPage=(page,pair)=>pair?page-(page-1)%2:page
 const shownPair=()=>view.firstElementChild?.classList.contains('spread')
 function targetPage(dir){
@@ -227,7 +234,7 @@ function warmPages(b,direction){
   if(entry.width!==width||entry.zoom!==zoom||Math.abs(entry.page-b.page)>(large?0:1))discard(key)
  }
  const next=targetPage(direction||1)
- if(!prefs.saver&&!navigator.connection?.saveData&&!large&&next>0&&next<=b.count)warmTimer=setTimeout(()=>{
+ if(b.preload!==false&&!prefs.saver&&!navigator.connection?.saveData&&!large&&next>0&&next<=b.count)warmTimer=setTimeout(()=>{
   if(active===b&&!rendering&&!document.hidden)prepare(next).catch(()=>{})
  },125)
 }
@@ -303,7 +310,7 @@ function back(){
  if(modal.open){modal.close();return true}
  if(!active)return false
  if($('reader').classList.contains('focus')){toggleFocus();return true}
- save(active);upcoming=carry=null;edgeTouch=null;cancelAnimationFrame(stripTick);++epoch;rendering=false;clearPages();book?.doc?.destroy();active=book=null;view.replaceChildren()
+ glide.stop();save(active);upcoming=carry=null;edgeTouch=null;cancelAnimationFrame(stripTick);++epoch;rendering=false;clearPages();book?.doc?.destroy();active=book=null;view.replaceChildren()
  $('reader').hidden=$('cite').hidden=true;$('home').hidden=false;list();return true
 }
 window.readerBack=back;$('back').onclick=back
@@ -446,7 +453,9 @@ function backup(){
  modal.close()
 }
 // Preferences are shared by the library and the reading view of this profile.
-const prefs={wifi:false,saver:false,alerts:false,fallback:true,lang:'es',adult:false,updates:true,layout:'auto',mode:'night',font:'serif',leading:1.8,original:false,...JSON.parse(localStorage.getItem('wr-options')||'{}')}
+const prefs={wifi:false,ahead:1,prune:false,reduced:false,saver:false,alerts:false,fallback:true,lang:'es',adult:false,updates:true,layout:'auto',mode:'night',font:'serif',leading:1.8,original:false,...JSON.parse(localStorage.getItem('wr-options')||'{}')}
+const downloads=chapterQueue({books,transfer,prefs,el,action,dialog,toast,save,remove:disk.remove})
+const glide=autoReader({view,active:()=>active,canMove:()=>mode()==='strip'&&!modal.open&&!busy,atEnd:edgeReady,follow,toast})
 function applyPrefs(){
  document.documentElement.dataset.mode=prefs.mode
  $('stage').style.setProperty('--face',prefs.font==='serif'?'Lora,Georgia,serif':'system-ui,sans-serif')
@@ -455,7 +464,9 @@ function applyPrefs(){
 }
 applyPrefs()
 function settings(){
+ glide.stop()
  dialog(el('h2',active?'Ajustes de lectura':'Apariencia'))
+ if(!active)details.append(action('Perfiles, copias y WitchLink',device.menu))
  if(active){
   const scale=el('div','','choice'),value=el('b')
   const adjust=delta=>{
@@ -483,7 +494,7 @@ function settings(){
     applyPrefs();if(field==='lang')clearNet()
     if(field==='layout'&&active){clearPages();show(active.page,position)}
     if(active)highlight()
-    if(active)view.scrollTop=position*(view.scrollHeight-view.clientHeight)
+    if(active&&mode()!=='strip')view.scrollTop=position*(view.scrollHeight-view.clientHeight)
     try{localStorage.setItem('wr-options',JSON.stringify(prefs))}catch{toast('No se pudo guardar el ajuste.')}
     row.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
    })
@@ -492,12 +503,16 @@ function settings(){
   details.append(el('h3',label),row)
  }
  if(!active){
+  details.append(action('Descargas y almacenamiento',()=>downloads.manager(settings)))
   choices('Idioma de los capítulos','lang',[['es','Español'],['en','Inglés'],['both','Ambos']])
   choices('Revisar novedades con la app abierta','updates',[[true,'Cada 30 min'],[false,'Manual']])
   const toggles=[[true,'Sí'],[false,'No']]
   choices('Avisos del sistema al detectar capítulos','alerts',toggles)
   choices('Cambiar de fuente si falla el capítulo','fallback',toggles)
   choices('Descargar el próximo capítulo por Wi-Fi','wifi',toggles)
+  choices('Capítulos por adelantado en Wi-Fi','ahead',[[1,'Uno'],[3,'Tres'],[5,'Cinco']])
+  choices('Liberar descargas automáticas al terminar y cambiar de capítulo','prune',toggles)
+  choices('Imágenes en MangaDex','reduced',[[false,'Originales'],[true,'Ligeras']])
   choices('Ahorrar datos','saver',toggles)
   details.append(el('small','El ahorro de datos pausa las descargas automáticas y la precarga. Las novedades se revisan con la app abierta.'),el('h3','Copia local'),el('small','Incluye series, notas, colecciones, estadísticas y progreso. Las imágenes descargadas quedan en este dispositivo.'),action('Guardar copia JSON',backup),action('Restaurar copia JSON',restore))
   details.append(action(prefs.adult?'Ocultar contenido +18':'Contenido +18 · Desactivado',adultDialog))
@@ -509,8 +524,41 @@ function settings(){
    button.setAttribute('aria-pressed',String(mode()===id));options.append(button)
   }
   details.append(el('h3','Dirección de lectura'),options)
+  const extra=el('div','','perSeries')
+  const toggle=(label,field,redraw)=>{
+   const button=action('',()=>{
+    active[field]=!active[field];save(active);render()
+    if(redraw){clearPages();show(active.page,active.offset)}
+   })
+   function render(){button.textContent=label+(active[field]?' · Sí':' · No');button.setAttribute('aria-pressed',String(!!active[field]))}
+   render();extra.append(button)
+  }
+  toggle('Precargar','preload',true)
+  if(mode()==='strip')toggle('Recortar márgenes','trim',true)
+  extra.append(action('Ajustar al ancho',()=>{active.zoom=1;adjust(0);show(active.page,active.offset)}))
+  details.append(el('h3','Solo para esta obra'),extra,el('small','El ahorro de datos tiene prioridad sobre la precarga.'))
+  if(mode()==='strip'){
+   const speed=el('input','','speedField'),label=el('h3')
+   speed.type='range';speed.min=12;speed.max=180;speed.step=2;speed.value=active.speed||46
+   speed.setAttribute('aria-label','Velocidad de desplazamiento')
+   const refresh=()=>label.textContent='Desplazamiento · '+speed.value+' px/s'
+   speed.oninput=()=>{active.speed=Number(speed.value);refresh()}
+   speed.onchange=()=>save(active);refresh()
+   details.append(label,speed,action('Iniciar desplazamiento',()=>{
+    save(active);modal.close();glide.start();toast('Tocá la página para detenerlo.')
+   }))
+  }
+  const failed=[...view.querySelectorAll('img.failed')]
+  if(failed.length)details.append(action('Reintentar páginas pendientes · '+failed.length,()=>{modal.close();failed.forEach(img=>img.click())}))
+  details.append(action('Descargas y almacenamiento',()=>downloads.manager(settings)))
  }
- if(desktop)choices('Páginas en pantalla','layout',[['auto','Libro abierto'],['single','Una página']])
+ if(desktop&&active&&book.panels&&mode()!=='strip'){
+  const layout=select({'':'Según los ajustes generales',auto:'Libro abierto',single:'Una página'},active.layout||'',value=>{
+   active.layout=value;clearPages();show(active.page,active.offset)
+  })
+  layout.setAttribute('aria-label','Páginas para esta obra')
+  details.append(el('h3','Páginas para esta obra'),layout)
+ }else if(desktop&&!book?.panels)choices('Páginas en pantalla','layout',[['auto','Libro abierto'],['single','Una página']])
  choices('Tema','mode',[['day','Claro'],['warm','Sepia'],['night','Nocturno']])
  if(active&&book.doc)choices('Colores del PDF','original',[[false,'Según el tema'],[true,'Originales']])
  if(active&&!book.doc&&!book.panels){
@@ -648,7 +696,7 @@ function findText(){
 $('find').onclick=findText
 for(const button of document.querySelectorAll('button[title]'))button.setAttribute('aria-label',button.title)
 
-init().then(()=>{if(prefs.updates)refresh(false)})
+init().then(()=>{device.ready();if(prefs.updates)refresh(false)})
 
 const editions={es:'Español',en:'Inglés',both:'Ambos'}
 const ln=l=>l==='und'?'Idioma sin confirmar':l==='en'?'EN':l==='es-la'?'ES-LA':'ES'
@@ -671,6 +719,8 @@ $('chooseSite').onclick=()=>{
  if($('searchFilters').hidden)$('filters').click()
  domains.focus();domains.select()
 }
+browse({el,action,select,dialog,modal,prefs,books,chapterList,kind:()=>$('filter').value,updateLinks})
+let otherEditions=new Map()
 function siteButtons(){
  const box=$('siteOptions')
  box.replaceChildren()
@@ -679,7 +729,7 @@ function siteButtons(){
  const hosts=new Set([...selected,...discovered,...sites.map(s=>new URL(s.url).hostname.replace(/^www\./,'')),...[...books.values()].filter(b=>b.url&&(!b.adult||prefs.adult)&&b.state!=='drop').map(b=>new URL(b.url).hostname.replace(/^www\./,''))])
  if(selected.length)box.append(action('Toda la web',()=>{domains.value='';scheduleSearch();siteButtons()}))
  for(const s of directSites)hosts.add(s.domain)
- for(const host of hosts){
+ for(const host of [...hosts].sort((a,b)=>health(b).score-health(a).score)){
   const site=siteFor(host)
   if(!enabled(site,prefs)||adultHost(host)&&!prefs.adult)continue
   const name=site?.domain===host?site.name+(site.adult?' +18':''):host
@@ -687,7 +737,7 @@ function siteButtons(){
    domains.value=selected.length===1&&selected[0]===host?'':host
    scheduleSearch();siteButtons()
   })
-  btn.setAttribute('aria-pressed',selected.includes(host));btn.title=host
+  btn.setAttribute('aria-pressed',selected.includes(host));btn.title=host+' · '+health(host).label
   if(site?.domain!==host){box.append(btn);continue}
   const pair=el('div','','sitePair')
   const open=action('↗',()=>visit(catalogURL(site,prefs.lang,query.value.trim())).catch(e=>toast(e.message)))
@@ -708,6 +758,7 @@ $('closeNet').onclick=clearNet
 query.oninput=domains.oninput=$('filter').onchange=()=>scheduleSearch()
 query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();scheduleSearch(true);query.blur()}}
 function scheduleSearch(now=false){
+ otherEditions.clear()
  const id=++netID,raw=query.value.trim(),lang=prefs.lang
  const {term,kind}=splitQuery(raw,$('filter').value)
  const scopeKey=JSON.stringify([raw,lang,kind,prefs.adult])
@@ -759,7 +810,8 @@ function scheduleSearch(now=false){
    finally{button.disabled=false}
   },'netHit')
   const icon=el('span',host.replace(/^www\./,'')[0].toUpperCase(),'monogram'),caption=el('div')
-  caption.append(el('b',hit.title),el('small',host+(hit.adult?' · +18':'')))
+  const measured=health(host)
+  caption.append(el('b',hit.title),el('small',[host,hit.adult?'+18':'',publication(hit),measured.at?measured.label:''].filter(Boolean).join(' · ')))
   button.dataset.host=host;button.append(hit.poster?cover(hit):icon,caption,el('span','›'));rendered.set(hit,button);return button
  }
  if(direct){
@@ -774,9 +826,30 @@ function scheduleSearch(now=false){
   const rows=ranked(found)
   known=ranked([...rows,...known])
   for(const row of rows)discovered.add(new URL(row.url).hostname.replace(/^www\./,''))
-  net.replaceChildren(...rows.map(render))
+  const groups=grouped(rows)
+  const expanded=new Set([...net.querySelectorAll('.toggleSources[aria-expanded=true]')].map(btn=>btn.dataset.work))
+  otherEditions.clear()
+  net.replaceChildren(...groups.map(group=>{
+   const [main,...rest]=group
+   const block=el('div','','resultGroup')
+   block.append(render(main))
+   if(rest.length){
+    const options=el('div','','editions')
+    options.hidden=hosts.length<2&&!expanded.has(main.title)
+    options.append(...rest.map(render))
+    const toggle=action('',()=>{options.hidden=!options.hidden;label()},'toggleSources')
+    function label(){
+     toggle.textContent=options.hidden?'Ver '+rest.length+(rest.length===1?' alternativa':' alternativas'):'Ocultar alternativas'
+     toggle.setAttribute('aria-expanded',String(!options.hidden))
+    }
+    label();toggle.dataset.work=main.title
+    block.append(toggle,options)
+    for(const row of group)otherEditions.set(row.url,group.filter(x=>x!==row).map(x=>({url:x.url,open:()=>render(x)?.click()})))
+   }
+   return block
+  }))
   if(!$('searchFilters').hidden)siteButtons()
-  if(rows.length)statusNet.textContent=rows.length+' · buscando más…'
+  if(groups.length)statusNet.textContent=groups.length+' · buscando más…'
  }
  let queuedDisplay=false
  function queueDisplay(){
@@ -819,7 +892,10 @@ function noteLatest(b,rows,lang,seen=false){
  b.latest||={}
  if(b.latest[lang]&&b.latest[lang]!==rows[0].id&&!seen){
   const old=b.latestNum?.[lang],current=rows[0].number??rows[0].num
-  if(old==null||current==null||current>old){b.fresh=true;notifyChapter(b,rows[0])}
+  if(old==null||current==null||current>old){
+   b.fresh=true;notifyChapter(b,rows[0])
+   b.bulletins=[{time:Date.now(),label:rows[0].label,lang:rows[0].lang},...(Array.isArray(b.bulletins)?b.bulletins:[])].slice(0,24)
+  }
  }
  b.latestNum||={};b.latestNum[lang]=rows[0].number??rows[0].num
  if(seen)b.fresh=false
@@ -878,6 +954,18 @@ async function chapterList(entry,provided){
  const more=action('Leer más',()=>{synopsis.classList.toggle('expanded');more.textContent=synopsis.classList.contains('expanded')?'Ver menos':'Leer más'},'moreText')
  more.hidden=(b.description||'').length<=140
  profile.append(head,synopsis,more,row,alternative(b),action('Abrir en '+new URL(b.url).hostname,()=>visit(b.url)))
+ if(publication(b))caption.append(el('small',publication(b)))
+ const alternatives=otherEditions.get(entry.url)
+ if(!active&&alternatives?.length){
+  const choices=el('details','','otherSources')
+  choices.append(el('summary','Otras ediciones · '+alternatives.length))
+  for(const choice of alternatives){
+   const host=new URL(choice.url).hostname
+   choices.append(action(host+' · '+health(host).label,choice.open))
+  }
+  head.after(choices)
+ }
+ if(!b.adult)profile.append(action('Buscar anime o novela ↗',()=>visit(externalSearch(b.title+' anime novela',prefs.lang,false,'https://anilist.co/'))))
  const chapterPane=el('div','','chapterPane'),controls=el('div','','chapterControls')
  const order=select({desc:'Desde el último',asc:'Desde el primero'},localStorage.wmOrder||'desc',value=>{
   localStorage.wmOrder=value
@@ -886,7 +974,12 @@ async function chapterList(entry,provided){
  })
  order.setAttribute('aria-label','Orden de capítulos')
  controls.append(languageField(()=>chapterList(b)),order)
- chapterPane.append(el('h3','Capítulos'),controls,search,status,items)
+ const batch=action('Descargar varios',()=>{
+  const rows=sessionChapters.get(latestKey(b,lang))||[]
+  downloads.batch(b,[...rows].reverse(),saveTitle,()=>chapterList(b,rows))
+ })
+ batch.hidden=true
+ chapterPane.append(el('h3','Capítulos'),controls,search,batch,status,items)
  const moar=b.url.match(/^https:\/\/www\.moarmanga\.com\/es\/manga\/([a-z0-9-]+)\.html$/)
  if((moar||b.source==='Olympus')&&lang!=='en'){
   const jump=action('Abrir por número',()=>{
@@ -920,6 +1013,7 @@ async function chapterList(entry,provided){
   if(shown.every(c=>Number.isFinite(num(c)))&&b.source!=='MangaDex')shown.sort((a,b)=>num(b)-num(a))
   if(!merged.length)shown.sort((a,b)=>num(b)-num(a))
   sessionChapters.set(code,[...shown])
+  batch.hidden=!shown.some(c=>!c.external)
   if(ascending)shown.reverse()
   metadata(shown);more.hidden=(b.description||'').length<=140
   items.replaceChildren()
@@ -976,7 +1070,11 @@ async function chapterList(entry,provided){
  if(cached.length)draw(cached)
  await populate()
 }
-async function downloadChapter(b,c,btn){
+async function downloadChapter(b,c,btn,job){
+ const manual=!!btn||job?.manual
+ const permitted=async()=>books.get(b.id)===b&&(!b.adult||prefs.adult)&&
+  (job?job.valid():btn?btn.isConnected&&modal.open:active===b&&!document.hidden&&prefs.wifi&&!prefs.saver&&!navigator.connection?.saveData&&await wifi())
+ if(!await permitted())throw Error('Descarga cancelada.')
  const urls=await images(b,c,prefs.adult),data={}
  if(!urls.length)throw Error('No hay páginas disponibles.')
  let total=0,next=0,done=0
@@ -984,21 +1082,32 @@ async function downloadChapter(b,c,btn){
  async function worker(){
   while(next<urls.length&&!controller.signal.aborted){
    const i=next++
-   if(!books.has(b.id)||(btn?!btn.isConnected||!modal.open:active!==b||document.hidden||!prefs.wifi||prefs.saver||!await wifi()))throw Error('Descarga cancelada.')
+   if(!await permitted())throw Error('Descarga cancelada.')
    const r=await fetch(via(urls[i]),{signal:controller.signal})
    if(!r.ok||!r.headers.get('content-type')?.startsWith('image/'))throw Error('No se pudo guardar una página.')
    const bytes=new Uint8Array(await r.arrayBuffer())
    if((total+=bytes.length)>128*1024*1024)throw Error('Este capítulo supera 128 MB.')
+   if(!bytes.length||bytes.length>32*1024*1024)throw Error('La página está vacía o supera 32 MB.')
+   if(typeof createImageBitmap==='function'){
+    try{
+     const sample=await createImageBitmap(new Blob([bytes]),{resizeWidth:1,resizeHeight:1})
+     sample.close()
+    }catch{throw Error('La fuente envió una imagen dañada. Volvé a intentar la descarga.')}
+   }
    data[i+'.jpg']=bytes
-   if(btn)btn.textContent=Math.round(++done/urls.length*100)+'%'
+   const percent=Math.round(++done/urls.length*100)
+   if(btn)btn.textContent=percent+'%'
+   job?.progress(percent)
   }
  }
- try{await Promise.all(Array.from({length:Math.min(btn?3:1,urls.length)},worker))}
+ try{await Promise.all(Array.from({length:Math.min(manual?3:1,urls.length)},worker))}
  finally{controller.abort()}
  const hash=await digest(b.id+'|'+c.id)
- await disk.write(hash,zipSync(data,{level:0}))
- if(!books.has(b.id)){await disk.remove(hash);return}
- b.offline||={};b.offline[c.id]={hash,chapter:c}
+ if(!await permitted())throw Error('Descarga cancelada.')
+ const zipped=zipSync(data,{level:0})
+ try{await disk.write(hash,zipped)}catch{await disk.remove(hash);throw Error('No se pudo guardar el capítulo. Revisá el espacio libre.')}
+ if(books.get(b.id)!==b){await disk.remove(hash);throw Error('Descarga cancelada.')}
+ b.offline||={};b.offline[c.id]={hash,chapter:c,size:zipped.length,automatic:!manual}
  if(!save(b)){delete b.offline[c.id];await disk.remove(hash);throw Error('Sin espacio para guardar.')}
 }
 async function refresh(manual){
@@ -1043,6 +1152,7 @@ function sameChapter(note){return note.chapter?.id===active?.chapter?.id}
 const mode=()=>!book?.panels?'ltr':active.mode||({Manga:'rtl',Manhwa:'strip',Manhua:'strip'}[active.kind]||'ltr')
 const flow=()=>mode()==='rtl'?-1:1
 function configureBook(){
+ active.preload??=true
  $('reader').classList.toggle('reverse',flow()<0)
  $('reader').classList.toggle('stripMode',mode()==='strip')
  $('chapters').hidden=!active.source
@@ -1078,7 +1188,7 @@ function nearEnd(){
  return view.scrollHeight-view.clientHeight-view.scrollTop<2*view.clientHeight
 }
 function prepareFollowing(){
- if(!active?.source||!book?.panels||document.hidden||prefs.saver||prefs.wifi||navigator.connection?.saveData)return
+ if(!active?.source||!book?.panels||document.hidden||prefs.saver||active.preload===false||prefs.wifi||navigator.connection?.saveData)return
  const c=neighboring(1)
  if(!c||c.external||active.offline?.[c.id]||upcoming?.from===book&&upcoming.id===c.id)return
  const b=active,from=book
@@ -1091,7 +1201,7 @@ function prepareFollowing(){
  }).catch(()=>null)
 }
 function edgeReady(){
- if(!active?.chapter||busy||modal.open||rendering||performance.now()<edgeLock||!book?.panels)return false
+ if(!active?.chapter||busy||modal.open||view.querySelector('.failed')||rendering||performance.now()<edgeLock||!book?.panels)return false
  if(mode()!=='strip'&&targetPage(1)<=active.count)return false
  if(view.scrollHeight-view.clientHeight-view.scrollTop>4)return false
  const last=mode()==='strip'?view.querySelector('.strip>div:last-child img'):view.querySelector('.panelImage:last-of-type')
@@ -1143,6 +1253,7 @@ async function firstPanel(src,warm){
 }
 async function readChapter(b,c,location,continuous=false){
  if(busy||b.adult&&!prefs.adult)return
+ const continueGlide=continuous&&glide.running()
  const task=busy={}
  const cancel=()=>{if(busy===task)busy=false}
  if(!continuous)modal.addEventListener('close',cancel,{once:true})
@@ -1167,6 +1278,7 @@ async function readChapter(b,c,location,continuous=false){
    initial=await decode(panels,ready?.image)
   }catch(error){
    if(!valid())return
+   panelIssue(b.url,error.message)
    if(!prefs.fallback||local||/restringido/i.test(error.message)||!navigator.onLine)throw error
    status.textContent='Buscando el mismo capítulo en otra fuente…'
    const found=await recover({b,c,rows:sessionChapters.get(latestKey(b,prefs.lang))||[],candidates:[...books.values(),...known],allow:prefs.adult,valid,decode}).catch(()=>null)
@@ -1182,6 +1294,8 @@ async function readChapter(b,c,location,continuous=false){
   }
   upcoming=null
   if(b.chapter){
+   const previousId=b.chapter.id
+   if(prefs.prune&&previousId!==c.id&&b.offline?.[previousId]?.automatic&&b.history?.[previousId]?.done)downloads.erase(b,previousId)
    b.positions||={};b.positions[b.chapter.id]={page:b.page,offset:b.offset}
   }
   ++epoch;clearPages();active=b;book={panels,count:panels.length}
@@ -1194,12 +1308,13 @@ async function readChapter(b,c,location,continuous=false){
   if(credit!==c.credit)toast('Fuente alternativa · '+credit)
   requestAnimationFrame(markRead)
   wifiNext()
-  if(continuous)edgeLock=performance.now()+650
+  if(continuous){edgeLock=performance.now()+650;if(continueGlide&&mode()==='strip')glide.start()}
   if((!local||prefs.wifi)&&!sessionChapters.has(latestKey(b,prefs.lang))){
    const k=latestKey(b,prefs.lang)
    episodes(b,prefs.lang,prefs.adult).then(rows=>{sessionChapters.set(k,rows);if(active===b){syncPosition();wifiNext()}}).catch(()=>{})
   }
  }catch(e){
+  if(continuous)glide.stop()
   if(continuous&&previous===book)toast('No se pudo cargar el capítulo siguiente. Volvé a deslizar para reintentar.')
   if(status.isConnected){
    status.textContent=e.message||'No se pudo abrir el capítulo.'
@@ -1220,15 +1335,27 @@ function panelImage(item,page,urls){
  if(typeof item==='string')url=via(item)
  else{url=URL.createObjectURL(new Blob([item]));urls.push(url)}
  let retried=false
+ const source=active?.url
  img.onerror=()=>{
   if(!retried&&typeof item==='string'){
-   retried=true;setTimeout(()=>{if(img.isConnected)img.src=url},500);return
+   retried=true
+   if(img.isConnected){setTimeout(()=>{if(img.isConnected)img.src=url},500);return}
   }
+  if(img.isConnected&&source)panelIssue(source,'imagen')
   img.alt='Página '+page+' no disponible · Tocá para reintentar';img.classList.add('failed')}
  img.onclick=e=>{if(img.classList.contains('failed')){e.stopPropagation();img.classList.remove('failed');img.src=url}}
  if(!img.getAttribute('src')||img.complete&&!img.naturalWidth)img.src=url
  return img
 }
+// Double-click the point of interest to magnify or restore the strip.
+view.addEventListener('dblclick',e=>{
+ if(mode()!=='strip'||busy||modal.open||e.target.closest('.failed'))return
+ e.preventDefault()
+ const ratio=(view.scrollLeft+e.clientX-view.getBoundingClientRect().left)/Math.max(1,view.scrollWidth)
+ active.zoom=active.zoom>1?1:1.8
+ showStrip(active.page,active.offset)
+ view.scrollLeft=ratio*view.scrollWidth-view.clientWidth/2
+})
 function showStrip(page,offset){
  const desired=Math.max(1,Math.min(active.count,Math.round(page)||1))
  if(!stripObserver||view.firstElementChild?.className!=='strip'||view.firstElementChild.dataset.zoom!==String(active.zoom)||view.firstElementChild.source!==book){
@@ -1246,19 +1373,20 @@ function showStrip(page,offset){
     img.onload=()=>{
      if(!target.isConnected)return
      const anchor=column.children[active.page-1],y=anchor.offsetTop
-     target.style.aspectRatio=img.naturalWidth+'/'+img.naturalHeight
+     fitPanel(target,img,active.trim)
      view.scrollTop+=anchor.offsetTop-y
      if(anchor===target&&active.offset)view.scrollTop=anchor.offsetTop+active.offset*anchor.offsetHeight
     }
     target.append(img)
     if(img.complete&&img.naturalWidth)img.onload()
    }
-  },{root:view,rootMargin:prefs.saver||navigator.connection?.saveData?'40% 0px':'90% 0px 220% 0px'})
+  },{root:view,rootMargin:prefs.saver||active.preload===false||navigator.connection?.saveData?'40% 0px':'90% 0px 220% 0px'})
   src.panels.forEach((item,i)=>{
    const node=el('div');node.dataset.index=i;column.append(node);stripObserver.observe(node)
   })
   view.replaceChildren(column)
  }
+ view.classList.toggle('pan',view.scrollWidth>view.clientWidth+2)
  active.page=desired;active.started=true;active.offset=offset||0
  const target=view.firstChild.children[desired-1]
  view.scrollTop=target.offsetTop+active.offset*target.offsetHeight
@@ -1356,14 +1484,28 @@ function markRead(){
 view.addEventListener('load',()=>requestAnimationFrame(markRead),true)
 view.addEventListener('scroll',markRead,{passive:true})
 const transfers=new Map()
-function transfer(b,c,btn){
+function transfer(b,c,btn,job){
  const id=b.id+'|'+c.id
- if(!transfers.has(id))transfers.set(id,downloadChapter(b,c,btn).finally(()=>transfers.delete(id)))
+ if(!transfers.has(id))transfers.set(id,downloadChapter(b,c,btn,job).finally(()=>{transfers.delete(id);downloads.notify()}))
  return transfers.get(id)
 }
 async function wifiNext(){
- const b=active,c=neighboring(1)
- if(!prefs.wifi||prefs.saver||navigator.connection?.saveData||!b||!c||c.external||b.offline?.[c.id]||document.hidden||!await wifi()||b!==active)return
- try{await transfer(b,c);if(active===b)toast('Guardado por Wi-Fi · '+c.label)}
- catch(e){if(active===b&&prefs.wifi&&!document.hidden)toast('Descarga automática pausada.')}
+ const b=active,start=b?.chapter
+ if(!prefs.wifi||prefs.saver||navigator.connection?.saveData||!b||!start||document.hidden||!await wifi()||b!==active)return
+ const rows=b.source==='Olympus'?b.start:sessionChapters.get(latestKey(b,prefs.lang))||[]
+ let c=neighboring(1)
+ for(let n=0;n<(Number(prefs.ahead)||1)&&c&&!c.external;n++){
+  if(b!==active||b.chapter!==start||!prefs.wifi||document.hidden||prefs.saver||!await wifi())return
+  if(!b.offline?.[c.id]&&!b.history?.[c.id]?.done)try{
+   await transfer(b,c)
+   if(active===b&&n===0)toast('Guardado por Wi-Fi · '+c.label)
+  }catch{
+   if(active===b&&prefs.wifi&&!document.hidden)toast('Descarga automática pausada.')
+   break
+  }
+  const index=rows.findIndex(row=>row.id===c.id)
+  const next=c.next||rows.slice(0,Math.max(0,index)).reverse().find(row=>row.lang===c.lang&&row.label!==c.label)
+  if(!next||next.lang!==c.lang||next.id===c.id||b.source==='Olympus'&&Math.abs(Number(next.id.split('/').pop())-Number(c.id.split('/').pop()))>1)break
+  c=next
+ }
 }

@@ -61,6 +61,15 @@ func main() {
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
+		if r.URL.Path == "/updates" && r.Method == "POST" && r.Header.Get("X-Reader") == secret && r.Header.Get("Origin") == "http://"+address {
+			href, _ := windows.UTF16PtrFromString("https://github.com/TC-KANE/WitchManga/releases/latest")
+			if windows.ShellExecute(0, nil, href, nil, nil, 1) != nil {
+				w.WriteHeader(500)
+				return
+			}
+			w.WriteHeader(204)
+			return
+		}
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		if r.URL.Path == "/remote" || r.URL.Path == "/web" {

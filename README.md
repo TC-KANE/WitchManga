@@ -1,6 +1,6 @@
 # WitchManga　魔女
 
-Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión 0.4.1 de THE COVENANT · En pruebas.
+Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión 0.5.0 de THE COVENANT · En pruebas.
 
 **[Descargar para Android](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.apk)** · **[Descargar para Windows x64](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.exe)** · [Todas las versiones](https://github.com/TC-KANE/WitchManga/releases)
 
@@ -66,3 +66,18 @@ En Ajustes podés configurar estas opciones.
 - La descarga automática del capítulo siguiente empieza con la app abierta cuando se detecta Wi-Fi y se comprueba la red antes de solicitar cada imagen. Está desactivada de inicio. El ahorro de datos pausa las descargas automáticas y la precarga, y solicita imágenes más livianas en MangaDex cuando existen.
 - Las novedades se consultan al iniciar y cada media hora con la biblioteca visible o al tocar Actualizar. Mi actividad reúne los avisos. Para recibir avisos del sistema, activalos y permitilos en el dispositivo. El sistema operativo debe admitirlos. La app cerrada no revisa novedades.
 - Guardá una copia JSON de tus series, progreso, colecciones, notas, historial y estadísticas. La copia es local, sin cifrar, e incluye también las obras restringidas guardadas. Las imágenes descargadas permanecen en el dispositivo. Restaurar pide confirmación y conserva las series que no figuran en la copia.
+
+## Novedades de 0.5.0
+
+- El botón de etiquetas junto a **Mi actividad** filtra por colección o favoritos. Elegí **Todas las colecciones** para volver. Mantené presionada una portada para organizarla.
+- En **Filtros** encontrás el estado de las fuentes, novedades y sugerencias personalizadas. Los resultados compatibles se agrupan por título. Las rutas de catálogo se pueden actualizar dentro de los dominios admitidos. Algunos sitios requieren su propio visor.
+- El calendario indica cuándo detectamos un capítulo. Los datos sobre publicación, autor, género y capítulo final dependen de cada catálogo. La consulta de adaptaciones abre una búsqueda externa.
+- Hay desplazamiento automático, recorte de márgenes, ajustes por obra y cola de descargas por intervalo o volumen sobre capítulos cargados. Podés anticipar 1, 3 o 5 capítulos por Wi-Fi. La limpieza opcional solo afecta descargas automáticas leídas. Tras reiniciar, reanudá la cola manualmente.
+
+## Perfiles, copias y WitchLink
+
+En Ajustes → **Perfiles, copias y WitchLink** podés cambiar el color de acento, consultar la última versión en GitHub o crear otro perfil. La biblioteca previa permanece en Principal. El PIN es un bloqueo de pantalla del perfil. No cifra el almacenamiento. El desbloqueo del sistema depende de Android. El widget permite retomar la última lectura compatible. Usá Ctrl + K para buscar y Ctrl + coma para ajustes.
+
+Se guardan hasta siete copias diarias locales de datos de lectura mientras usás la app. La desinstalación borra esas copias. Los archivos de libros e imágenes no se transfieren. Importá los mismos libros en el otro equipo antes de combinar.
+
+WitchLink permite llevar los avances, las notas y los favoritos en un archivo cifrado. Conservá la clave por separado. Podés leer un QR desde una foto. En equipos compatibles podés intercambiar copias manualmente mediante una carpeta compartida. El enlace directo por Wi-Fi es experimental, necesita WebRTC y permiso de red. Verificá que los códigos coincidan en ambos dispositivos antes de enviar datos. Si la red impide la conexión, usá el archivo cifrado.

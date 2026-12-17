@@ -58,7 +58,8 @@ export function parseSite(html,url,lang,allow){
   const src=publicLink(raw,url)
   return src&&!/(?:^|[./_-])(?:avatar|banner|logo|icon|pixel|placeholder|spinner|loader|loading|covers?|thumb(?:nail)?s?|ads|portada)(?:[./_?-]|$)|\.svg\b/i.test(new URL(src).pathname)?src:''
  }
- const fallback=new Set()
+ const fallback=new Set(),ordinals=new Map()
+ let declaredPages=0
  for(const img of root.querySelectorAll('img')){
   if(img.closest('header,footer,nav,aside,.related,.comments,.recommendations,.cover,.thumbnail,.advertisement'))continue
   const attr=k=>img.getAttribute(k)
@@ -69,6 +70,8 @@ export function parseSite(html,url,lang,allow){
   const src=lazy||set?.split(',').reverse().map(x=>clean(x.trim().split(/\s/)[0])).find(Boolean)||clean(attr('src'))
   if(lm&&(!src||!new URL(src).pathname.startsWith('/online/')||!/\bPage \d+/i.test(attr('alt'))))continue
   if(!src||!lazy&&['width','height'].some(k=>parseInt(attr(k))<100))continue
+  const number=Number((attr('alt')||'').match(/\b(?:page|página|pagina)\s*#?\s*(\d+)\b/i)?.[1]||attr('data-page'))
+  if(Number.isInteger(number)&&number>0&&number<=500)ordinals.set('web:'+src,number)
   if(img.closest(reader)||img.matches('.wp-manga-chapter-img,.reader-image,.page-image,._images')||/\b(?:page|página|pagina)\s*#?\d+/i.test(attr('alt')||''))pages.add('web:'+src)
   else if(/\/(?:pages?|chapters?|comics?)\/|\/\d+(?:[-_]\w+)?\.(jpe?g|webp|png|avif)/i.test(src)||chapter.test(url)&&img.closest('article,main'))fallback.add('web:'+src)
   if(pages.size>=500)break
@@ -80,6 +83,7 @@ export function parseSite(html,url,lang,allow){
    const item=data.chapter||data.props?.pageProps?.chapter||data
    const list=item.pages||item.pageUrls||item.chapterImages
    if(!Array.isArray(list))continue
+   declaredPages=list.length
    for(const page of list.slice(0,500)){
     const src=clean(typeof page==='string'?page:page?.url||page?.src||page?.image)
     if(src)pages.add('web:'+src)
@@ -89,7 +93,17 @@ export function parseSite(html,url,lang,allow){
  }
  if(!pages.size)for(const src of fallback){pages.add(src);if(pages.size>=500)break}
  const expected=Number((meta('og:description')||meta('description')).match(/\b(\d+)\s+(?:páginas|pages)\b/i)?.[1])
- const partial=expected>pages.size&&pages.size>0
+ // If the publisher supplies one ordinal for every page, reject gaps instead
+ // of shifting the user's progress across a missing page.
+ const numbered=[...pages].every(src=>ordinals.has(src))&&pages.size>=2
+ const indices=numbered?[...pages].map(src=>ordinals.get(src)):[]
+ const ordered=numbered&&new Set(indices).size===pages.size&&Math.min(...indices)===1
+ const partial=(Math.max(expected,declaredPages)>pages.size||ordered&&Math.max(...indices)>pages.size)&&pages.size>0
+ if(ordered&&!partial){
+  const sorted=[...pages].sort((a,b)=>ordinals.get(a)-ordinals.get(b))
+  pages.clear()
+  for(const src of sorted)pages.add(src)
+ }
  if(partial)pages.clear()
  const chapters=[...rows.values()].sort((a,b)=>b.number-a.number)
  if((pages.size||partial||externalViewer&&chapter.test(url))&&(!rows.size||partial||chapter.test(url)||root.querySelector(reader)))chapters.unshift({id:url,external:partial||externalViewer?url:undefined,label:title,lang:language,credit:host})

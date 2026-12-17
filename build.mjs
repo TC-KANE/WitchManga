@@ -1,6 +1,6 @@
 import {build} from 'esbuild'
 import {readFileSync as read,writeFileSync,mkdirSync} from 'node:fs'
-const js=(await build({entryPoints:['reader.js'],bundle:true,write:false,minify:true,format:'iife',target:'chrome110',define:{'import.meta.url':'"file:///reader.js"'}})).outputFiles[0].text
+const js=(await build({entryPoints:['start.js'],inject:['./scoped.js'],bundle:true,write:false,minify:true,format:'iife',target:'chrome110',define:{'import.meta.url':'"file:///reader.js"'}})).outputFiles[0].text
 let fonts=''
 for(const [name,weight] of [['montserrat',500],['montserrat',700],['lora',400]]){
  const src=read('node_modules/@fontsource/'+name+'/files/'+name+'-latin-'+weight+'-normal.woff2','base64')

@@ -18,3 +18,16 @@ export const directSites=[
 export const enabled=(s,p)=>!s||(!s.adult||p.adult)&&(p.lang==='both'||s.lang==='both'||p.lang===s.lang)
 export const siteFor=h=>directSites.find(s=>h===s.domain||h.endsWith('.'+s.domain))
 export const catalogURL=(s,lang,q)=>'https://'+s.host+(s.path.includes('{q}')&&!q?'/':s.path.replace('{lang}',lang==='en'?'en':'es').replace('{q}',encodeURIComponent(q).replaceAll('%20','+')))
+
+// A registry update may change relative search routes only on shipped hosts.
+// Neither origin, language, mature rating nor parser code can be overridden.
+const original=new Map(directSites.map(s=>[s.domain,s.path]))
+export function configureCatalog(routes={}){
+ if(!routes||typeof routes!=='object'||Array.isArray(routes))throw Error('Catálogo inválido')
+ for(const [host,path] of Object.entries(routes)){
+  if(!original.has(host)||typeof path!=='string'||path.length>256||!/^\/(?!\/)[\w.%/=?&+-]*$/.test(path.replaceAll('{q}','Q').replaceAll('{lang}','es'))||path.includes('..'))throw Error('Ruta no permitida')
+  const u=new URL(path,'https://'+host)
+  if(u.hostname!==host||u.protocol!=='https:')throw Error('Dominio no permitido')
+ }
+ for(const site of directSites)site.path=routes[site.domain]??original.get(site.domain)
+}

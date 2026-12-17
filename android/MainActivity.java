@@ -9,6 +9,36 @@ import java.io.*;
 
 public final class MainActivity extends Activity {
  private WebView web;
+ private boolean consumeResume(){
+  boolean resume=getIntent().getBooleanExtra("resume",false);
+  getIntent().removeExtra("resume");return resume;
+ }
+ @Override protected void onNewIntent(Intent intent){
+  super.onNewIntent(intent);setIntent(intent);
+  if(consumeResume())web.evaluateJavascript("window.resumeWitch?.()",null);
+ }
+ public final class WitchDevice {
+  @JavascriptInterface public boolean resumeRequested(){return consumeResume();}
+  @JavascriptInterface public void updates(){
+   runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/TC-KANE/WitchManga/releases/latest")));}catch(Exception ignored){notifyUser("No hay navegador disponible.");}});
+  }
+  @JavascriptInterface public boolean canVerify(){return getSystemService(android.app.KeyguardManager.class).isDeviceSecure();}
+  @JavascriptInterface public void verify(){
+   runOnUiThread(()->{try{
+    Intent prompt=getSystemService(android.app.KeyguardManager.class).createConfirmDeviceCredentialIntent("WitchManga","Desbloquear perfil");
+    if(prompt!=null)startActivityForResult(prompt,701);
+   }catch(Exception ignored){notifyUser("Usá el PIN de tu perfil.");}});
+  }
+ }
+ public static class ResumeWidget extends android.appwidget.AppWidgetProvider {
+  @Override public void onUpdate(android.content.Context ctx,android.appwidget.AppWidgetManager manager,int[] ids){
+   android.widget.RemoteViews views=new android.widget.RemoteViews(ctx.getPackageName(),ctx.getResources().getIdentifier("resume_widget","layout",ctx.getPackageName()));
+   Intent intent=new Intent(ctx,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("resume",true);
+   views.setOnClickPendingIntent(android.R.id.text1,android.app.PendingIntent.getActivity(ctx,72,intent,android.app.PendingIntent.FLAG_IMMUTABLE|android.app.PendingIntent.FLAG_UPDATE_CURRENT));
+   manager.updateAppWidget(ids,views);
+  }
+ }
+
  private ValueCallback<Uri[]> picker;
 
  private final StringBuilder journal=new StringBuilder();
@@ -80,6 +110,7 @@ public final class MainActivity extends Activity {
   WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);
   s.setCacheMode(WebSettings.LOAD_NO_CACHE);
   web.addJavascriptInterface(new DeviceBooks(),"DeviceBooks");
+  web.addJavascriptInterface(new WitchDevice(),"WitchDevice");
   web.addJavascriptInterface(new ReaderFiles(),"ReaderFiles");
   web.setWebViewClient(new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest req){return true;}
@@ -94,7 +125,7 @@ public final class MainActivity extends Activity {
    @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> cb,FileChooserParams params){
     if(picker!=null)picker.onReceiveValue(null);
     picker=cb;
-    try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json"),12);}
+    try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(java.util.Arrays.toString(params.getAcceptTypes()).contains("image/")?"image/*":"application/json"),12);}
     catch(Exception ex){picker=null;cb.onReceiveValue(null);}
     return true;
    }
@@ -104,6 +135,8 @@ public final class MainActivity extends Activity {
  private void notifyUser(String text){android.widget.Toast.makeText(this,text,android.widget.Toast.LENGTH_LONG).show();}
  @Override protected void onActivityResult(int code,int result,Intent data){
   super.onActivityResult(code,result,data);
+  if(code==701){if(result==RESULT_OK)web.evaluateJavascript("window.witchUnlock?.()",null);return;}
+
   if(code==12&&picker!=null){
    Uri uri=result==RESULT_OK&&data!=null?data.getData():null;
    picker.onReceiveValue(uri!=null&&"content".equals(uri.getScheme())?new Uri[]{uri}:null);picker=null;return;
