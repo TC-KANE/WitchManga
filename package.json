@@ -1,6 +1,6 @@
 {
   "name": "witchmanga",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "",
   "scripts": {
     "build": "node build.mjs",

@@ -155,11 +155,15 @@ public final class MainActivity extends Activity {
  @Override public void onCreate(Bundle state){
   super.onCreate(state);web=new WebView(this);
   web.setBackgroundColor(0xff0a0908);
-  web.setOnApplyWindowInsetsListener((v,insets)->{
+  android.widget.FrameLayout frame=new android.widget.FrameLayout(this);
+  frame.setBackgroundColor(0xff0a0908);
+  frame.addView(web,new android.widget.FrameLayout.LayoutParams(-1,-1));
+  frame.setOnApplyWindowInsetsListener((v,insets)->{
    v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
    return insets.consumeSystemWindowInsets();
   });
-  setContentView(web);
+  setContentView(frame);
+  frame.requestApplyInsets();
   WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);
   s.setCacheMode(WebSettings.LOAD_NO_CACHE);
   web.addJavascriptInterface(new DeviceBooks(),"DeviceBooks");
