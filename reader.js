@@ -521,7 +521,35 @@ applyPrefs()
 function settings(){
  glide.stop()
  dialog(el('h2',active?'Ajustes de lectura':'Configuración'))
- if(!active)details.append(...feed.options(),el('h3','Biblioteca y cuenta'),action('Perfiles, copias y WitchLink',device.menu))
+ let destination=details
+ const groups=[]
+ function group(title){
+  const section=el('details','','prefSection')
+  section.open=!groups.length
+  section.append(el('summary',title))
+  destination=el('div','','prefBody')
+  section.append(destination);details.append(section);groups.push(section)
+ }
+ if(!active){
+  const search=el('input'),none=el('p','No hay ajustes que coincidan.')
+  search.type='search';search.placeholder='Buscar en configuración';search.setAttribute('aria-label',search.placeholder)
+  none.hidden=true
+  details.append(search,none)
+  const normalize=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+  let before
+  search.oninput=()=>{
+   const q=normalize(search.value.trim())
+   if(q&&!before)before=groups.map(g=>g.open)
+   groups.forEach((g,i)=>{
+    g.hidden=!!q&&!normalize(g.textContent).includes(q)
+    g.open=q?!g.hidden:before?.[i]??g.open
+   })
+   none.hidden=groups.some(g=>!g.hidden)
+   if(!q)before=null
+  }
+  group('Inicio y fuentes')
+  destination.append(...feed.options().slice(1))
+ }
  if(active){
   const scale=el('div','','choice'),value=el('b')
   const adjust=delta=>{
@@ -555,22 +583,27 @@ function settings(){
    })
    button.setAttribute('aria-pressed',String(prefs[field]===value));row.append(button)
   }
-  details.append(el('h3',label),row)
+  destination.append(el('h3',label),row)
  }
  if(!active){
-  details.append(action('Descargas y almacenamiento',()=>downloads.manager(settings)))
+  group('Idioma y novedades')
   choices('Idioma de los capítulos','lang',[['es','Español'],['en','Inglés'],['both','Ambos']])
   choices('Revisar novedades con la app abierta','updates',[[true,'Cada 30 min'],[false,'Manual']])
   const toggles=[[true,'Sí'],[false,'No']]
   choices('Avisos del sistema al detectar capítulos','alerts',toggles)
   choices('Cambiar de fuente si falla el capítulo','fallback',toggles)
+  group('Descargas y datos')
+  destination.append(action('Descargas y almacenamiento',()=>downloads.manager(settings)))
   choices('Descargar el próximo capítulo por Wi-Fi','wifi',toggles)
   choices('Capítulos por adelantado en Wi-Fi','ahead',[[1,'Uno'],[3,'Tres'],[5,'Cinco']])
   choices('Liberar descargas automáticas al terminar y cambiar de capítulo','prune',toggles)
   choices('Imágenes en MangaDex','reduced',[[false,'Originales'],[true,'Ligeras']])
   choices('Ahorrar datos','saver',toggles)
-  details.append(el('small','El ahorro de datos pausa las descargas automáticas y la precarga. Las novedades se revisan con la app abierta.'),el('h3','Copia local'),el('small','Incluye series, notas, colecciones, estadísticas y progreso. Las imágenes descargadas quedan en este dispositivo.'),action('Guardar copia JSON',backup),action('Restaurar copia JSON',restore))
-  details.append(action(prefs.adult?'Ocultar contenido +18':'Contenido +18 · Desactivado',adultDialog))
+  destination.append(el('small','El ahorro de datos pausa las descargas automáticas y la precarga. Las novedades se revisan con la app abierta.'))
+  group('Perfil y copias')
+  destination.append(action('Perfiles, copias y WitchLink',device.menu),el('h3','Copia local'),el('small','Incluye series, notas, colecciones, estadísticas y progreso. Las imágenes descargadas quedan en este dispositivo.'),action('Guardar copia JSON',backup),action('Restaurar copia JSON',restore))
+  group('Contenido y privacidad')
+  destination.append(action(prefs.adult?'Ocultar contenido +18':'Contenido +18 · Desactivado',adultDialog))
  }
  if(active&&book.panels){
   const options=el('div','','choice')
@@ -607,6 +640,7 @@ function settings(){
   if(failed.length)details.append(action('Reintentar páginas pendientes · '+failed.length,()=>{modal.close();failed.forEach(img=>img.click())}))
   details.append(action('Descargas y almacenamiento',()=>downloads.manager(settings)))
  }
+ if(!active)group('Apariencia')
  if(desktop&&active&&book.panels&&mode()!=='strip'){
   const layout=select({'':'Según los ajustes generales',auto:'Libro abierto',single:'Una página'},active.layout||'',value=>{
    active.layout=value;clearPages();show(active.page,active.offset)

@@ -492,3 +492,19 @@ body:has(.series[open]){overflow:hidden}
 @media(max-width:335px){
  #home #query::placeholder{font-size:11px}
 }
+
+/* Configuración */
+#details input[type=search]{min-height:46px;margin:6px 0 4px;padding:10px 14px}
+.prefSection{margin:10px 0;background:var(--surface);border:1px solid var(--border);border-radius:16px;text-align:left;overflow-wrap:anywhere}
+.prefSection summary{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;list-style:none;min-height:52px;padding:14px 16px;font-weight:700}
+.prefSection summary::-webkit-details-marker{display:none}
+.prefSection summary:after{content:'';flex:none;width:8px;height:8px;border:solid var(--pink);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.prefSection[open] summary:after{transform:rotate(225deg)}
+.prefSection[open] summary{color:var(--pink)}
+.prefBody{padding:0 14px 14px;display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+#details .prefBody h3{margin:10px 0 0;line-height:1.45}
+#details .prefBody small{margin:0;color:var(--muted);line-height:1.55}
+#details .prefBody :is(button,select){min-height:44px;margin:0;white-space:normal;height:auto;min-width:0;max-width:100%;background-color:var(--panel)}
+#details .prefBody button[aria-pressed=true]{background:#9d203c;color:white}
+#details .prefBody .choice{flex-wrap:wrap}
+#details .prefBody .choice button{flex:1 0 70px}

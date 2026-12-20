@@ -104,9 +104,9 @@ with sync_playwright() as p:
  assert 'availableTranslatedLanguage%5B%5D=en' in next(u for u in requests if 'manga?' in u)
  click('.netHit b:has-text("Sample safe")');check('.episode');t.locator('.download').first.click();check('button.download:has-text("✓")')
  t.locator('.episode button').first.click();check('#viewport .panelImage');click('#back')
- click('#appearance');exact('Contenido +18 · Desactivado');exact('Tengo 18 años o más · Activar');click('#close')
+ click('#appearance');exact('Contenido y privacidad');exact('Contenido +18 · Desactivado');exact('Tengo 18 años o más · Activar');click('#close')
  t.fill('#query','Sample');check('.netHit b:has-text("Sample erotica")')
- click('#appearance');exact('Ocultar contenido +18');click('#close')
+ click('#appearance');exact('Contenido y privacidad');exact('Ocultar contenido +18');click('#close')
  t.reload();click('[data-tab=all]');t.locator('.card').filter(has_text='Sample safe').click();exact('Continuar');check('#viewport .panelImage')
  assert t.locator('#viewport .panelImage').get_attribute('src').startswith('blob:')
  assert not errors,errors
@@ -238,11 +238,14 @@ with sync_playwright() as p:
  assert series_data()['offline']['https://primary.test/chapter-2']
  click('#back')
  click('#appearance')
+ t.fill('[aria-label="Buscar en configuración"]','copia')
+ expect(t.locator('.prefSection:visible')).to_have_count(1)
  with t.expect_download() as dl:exact('Guardar copia JSON')
  path=tmp.name+'/journal.json';dl.value.save_as(path)
  assert 'offline' not in json.loads(Path(path).read_text())['books'][0]
  t.evaluate("""()=>Object.keys(localStorage).filter(k=>k.startsWith('witchmanga:')).forEach(k=>localStorage.removeItem(k))""")
  t.reload();click('[data-tab=all]');t.wait_for_timeout(250);click('#appearance')
+ exact('Perfil y copias')
  with t.expect_file_chooser() as chooser:exact('Restaurar copia JSON')
  chooser.value.set_files(path);exact('Restaurar')
  expect(t.locator('.card')).to_have_count(2)
