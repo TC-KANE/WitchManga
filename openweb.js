@@ -107,8 +107,9 @@ export function parseSite(html,url,lang,allow){
   for(const src of sorted)pages.add(src)
  }
  if(partial)pages.clear()
+ const directXD=host==='lectorxd.com'&&/^\/(manga|manhwa|manhua|comic)\/[\w-]+\/leer\/\d+(?:\.\d+)?\/?$/.test(new URL(url).pathname)
  const chapters=[...rows.values()].sort((a,b)=>b.number-a.number)
- if((pages.size||partial||externalViewer&&chapter.test(url))&&(!rows.size||partial||chapter.test(url)||root.querySelector(reader)))chapters.unshift({id:url,external:partial||externalViewer?url:undefined,label:title,lang:language,credit:host})
+ if((pages.size||partial||externalViewer&&chapter.test(url))&&(directXD||!rows.size||partial||chapter.test(url)||root.querySelector(reader)))chapters.unshift({id:url,external:partial||externalViewer?url:undefined,label:title,lang:language,credit:host})
  const description=(meta('og:description')||meta('description')||root.querySelector('[itemprop="description"],.summary__content,.synopsis,.description')?.textContent||'').trim().slice(0,4000)
  const img=root.querySelector('[itemprop="image"],.cover img,.summary_image img,.thumb img')
  const poster=publicLink(meta('og:image')||meta('twitter:image')||img?.getAttribute('data-src')||img?.getAttribute('src'),url)

@@ -22,8 +22,3 @@ with concurrent.futures.ThreadPoolExecutor(4) as pool:
  report=list(pool.map(probe,hosts+['api.mangadex.org']))
 json.dump(report,open('report.json','w'))
 
-# Confirm which public HTML elements a reader can use, without retrieving any page images.
-for path in ['/catalogo','/manhwa/lector-omnisciente-99214996766','/manhwa/lector-omnisciente-99214996766/leer/99']:
- html=subprocess.run(['curl','--max-time','12','-s','https://lectorxd.com'+path],capture_output=True).stdout.decode('utf8','ignore')
- print('LXD',path,len(html),len(re.findall(r'/leer/[0-9]',html)),len(re.findall(r'Página [0-9]',html)),len(re.findall(r'href="[^"]*/(?:manhwa|manga)/',html)))
- print('elementos',list(dict.fromkeys(re.findall(r'(?:id|class)="([\w-]*(?:chapter|capitulo|serie|manga|card)[\w-]*)"',html,re.I)))[:35])

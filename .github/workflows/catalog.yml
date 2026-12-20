@@ -27,3 +27,4 @@ jobs:
           path: '*.png'
       - if: always()
         run: python3 check_catalog.py && cat report.json
+      - run: CHROMIUM=/usr/bin/google-chrome python3 probe_reader.py
