@@ -1,1 +1,11 @@
-<TextView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/text1" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:padding="8dp" android:textColor="#FFF3F5" android:textStyle="bold" android:textSize="14sp" android:background="#49111C" android:text="WitchManga&#10;Seguir leyendo"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:id="@android:id/text1" android:layout_width="match_parent" android:layout_height="match_parent"
+ android:background="@drawable/resume_back" android:orientation="horizontal" android:gravity="center_vertical"
+ android:paddingLeft="10dp" android:paddingRight="10dp" android:contentDescription="WitchManga · Seguir leyendo">
+ <ImageView android:layout_width="36dp" android:layout_height="36dp" android:src="@drawable/icon" android:importantForAccessibility="no"/>
+ <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginLeft="10dp" android:orientation="vertical">
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFA9BF" android:textSize="12sp" android:textStyle="bold" android:text="WitchManga" android:maxLines="1" android:ellipsize="end"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFF4F7" android:textSize="15sp" android:textStyle="bold" android:text="Seguir leyendo" android:maxLines="1" android:ellipsize="end"/>
+ </LinearLayout>
+ <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#FF7895" android:textSize="26sp" android:importantForAccessibility="no"/>
+</LinearLayout>

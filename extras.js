@@ -122,8 +122,13 @@ export function extras({el,dialog,action,toast,backup,books,active,openBook,sett
   const snap=()=>snapshot().catch(()=>{})
   setTimeout(snap,3000);setInterval(snap,600000)
   const resume=()=>{
-   const b=[...books.values()].filter(b=>b.started&&!b.finished&&!b.adult&&b.state!=='drop').sort((a,b)=>b.time-a.time)[0]
-   if(b&&!active()&&!document.querySelector('dialog[open]'))openBook(b)
+   const b=[...books.values()].filter(b=>b.started&&!b.finished&&!b.adult&&!['drop','done'].includes(b.state)).sort((a,b)=>b.time-a.time)[0]
+   if(active()||document.querySelector('dialog[open]'))return
+   if(b)openBook(b)
+   else{
+    document.querySelector('[data-tab="all"]')?.click()
+    toast('Todavía no hay una lectura para retomar.')
+   }
   }
   window.resumeWitch=resume
   if(window.WitchDevice?.resumeRequested())setTimeout(resume,0)

@@ -20,7 +20,7 @@ public final class MainActivity extends Activity {
  }
  @Override protected void onNewIntent(Intent intent){
   super.onNewIntent(intent);setIntent(intent);
-  if(consumeResume())web.evaluateJavascript("window.resumeWitch?.()",null);
+  if(intent.getBooleanExtra("resume",false))web.evaluateJavascript("if(window.resumeWitch&&WitchDevice.resumeRequested())window.resumeWitch()",null);
  }
  public static class YearProvider extends android.content.ContentProvider {
   public boolean onCreate(){return true;}
