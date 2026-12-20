@@ -58,7 +58,7 @@ jobs:
           cat > AndroidManifest.xml <<'XML'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.covenantdevs.widgettest">
            <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
-           <queries><intent><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent></queries>
+           <queries><package android:name="com.covenantdevs.witchmanga"/><intent><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent></queries>
            <application android:theme="@android:style/Theme.Material.NoActionBar"><activity android:name=".Test" android:exported="true"/></application></manifest>
           XML
           cat > Test.java <<'JAVA'
@@ -78,7 +78,7 @@ jobs:
               root.setBackgroundColor(0xff292533);
               setContentView(root);
               int n=0;
-              for(AppWidgetProviderInfo info:mgr.getInstalledProviders()){
+              for(AppWidgetProviderInfo info:mgr.getInstalledProvidersForPackage(getIntent().getStringExtra("target"),android.os.Process.myUserHandle())){
                 if(!info.provider.getPackageName().equals(getIntent().getStringExtra("target")))continue;
                 int id=host.allocateAppWidgetId();
                 if(!mgr.bindAppWidgetIdIfAllowed(id,info.provider))throw new IllegalStateException("bind");
