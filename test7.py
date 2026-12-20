@@ -58,6 +58,12 @@ with sync_playwright() as p:
  assert t.locator('#suggestions').is_visible()
  for w in [320,390,760,1200]:
   t.set_viewport_size(dict(width=w,height=800))
+  cards=t.locator('.suggestGrid article .cover')
+  if cards.count()>1:
+   boxes=cards.evaluate_all('els=>els.slice(0,2).map(el=>el.getBoundingClientRect())')
+   if boxes[0]['left']!=boxes[1]['left']:
+    assert abs(boxes[0]['top']-boxes[1]['top'])<=1 and abs(boxes[0]['width']-boxes[1]['width'])<=1
+  t.screenshot(path='grid'+str(w)+'.png')
   assert t.locator('#quick button').count()==3
   assert len(set(t.locator('#quick button').evaluate_all('bs=>bs.map(b=>b.offsetTop)')))==1
   assert t.evaluate('document.documentElement.scrollWidth<=innerWidth')
