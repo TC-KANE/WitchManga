@@ -16,12 +16,11 @@ jobs:
           node-version: 22
       - run: npm ci && npm run build
       - run: |
-          tar czf deps.tgz node_modules
+          echo Catalog
           python3 check_catalog.py
       - uses: actions/upload-artifact@v4
         with:
           name: check
           path: |
-            deps.tgz
             report.json
             dist/WitchManga.html
