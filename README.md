@@ -1,5 +1,9 @@
 # WitchManga　魔女
 
+En **Inicio**, elegí entre 14 géneros o mezclá todas las categorías. Usá **Sorprendeme** para abrir una ficha al azar y **Fuentes** para revisar qué sitios respondieron o recuperar títulos ocultos. Inicio respeta el idioma y los filtros de contenido. Omite obras guardadas y abandonadas. Si un sitio necesita JavaScript o no identifica el género, su catálogo puede quedar fuera de la selección.
+
+El diseño de la selección aleatoria y los filtros toma como referencia [Kotatsu](https://github.com/KotatsuApp/Kotatsu/tree/master/app/src/main/kotlin/org/koitharu/kotatsu/suggestions). La implementación de WitchManga es independiente.
+
 Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión 0.5.1 de THE COVENANT · En pruebas.
 
 **[Descargar para Android](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.apk)** · **[Descargar para Windows x64](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.exe)** · [Todas las versiones](https://github.com/TC-KANE/WitchManga/releases)
