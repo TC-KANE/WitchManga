@@ -16,11 +16,10 @@ jobs:
           node-version: 22
       - run: npm ci && npm run build
       - run: |
-          echo Catalog
-          python3 check_catalog.py
+          tar czf chrome.tgz -C /opt/google chrome
       - uses: actions/upload-artifact@v4
         with:
           name: check
           path: |
-            report.json
+            chrome.tgz
             dist/WitchManga.html

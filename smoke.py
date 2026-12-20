@@ -52,6 +52,9 @@ with sync_playwright() as p:
  t.wait_for_timeout(300)
  if errors:raise Exception(errors)
  t.screenshot(path=tmp.name+'/home.png')
+ assert t.locator('#suggestions').is_visible()
+ t.click('[data-tab=all]')
+ requests.clear()
  def click(s):t.click(s)
  def exact(s):t.get_by_text(s,exact=True).click()
  def select(s,v):t.locator(s).select_option(v)
@@ -89,7 +92,7 @@ with sync_playwright() as p:
  click('#appearance');exact('Contenido +18 · Desactivado');exact('Tengo 18 años o más · Activar');click('#close')
  t.fill('#query','Sample');check('.netHit b:has-text("Sample erotica")')
  click('#appearance');exact('Ocultar contenido +18');click('#close')
- t.reload();t.locator('.card').filter(has_text='Sample safe').click();exact('Continuar');check('#viewport .panelImage')
+ t.reload();click('[data-tab=all]');t.locator('.card').filter(has_text='Sample safe').click();exact('Continuar');check('#viewport .panelImage')
  assert t.locator('#viewport .panelImage').get_attribute('src').startswith('blob:')
  assert not errors,errors
  print('PASS · biblioteca, filtros, idioma, +18, descargas y reanudación')
@@ -123,7 +126,7 @@ with sync_playwright() as p:
  click('.card');expect(t.locator('.series .sourceHost')).to_have_text('comic.test')
  t.set_viewport_size({'width':1280,'height':800})
  assert t.locator('#modal').bounding_box()['width']==1280
- t.reload();click('#collectionToggle');click('#collectionList button:has-text("Abandonados")');expect(t.locator('.card')).to_have_count(1)
+ t.reload();click('[data-tab=all]');click('#collectionToggle');click('#collectionList button:has-text("Abandonados")');expect(t.locator('.card')).to_have_count(1)
  assert not errors,errors
  print('PASS · búsqueda automática, dos dominios, ficha elegida, orden, Pendiente y Abandonados')
  t.set_viewport_size({'width':390,'height':800})
@@ -180,7 +183,7 @@ with sync_playwright() as p:
  # Connectivity is simulated here. The native shells provide the same signal.
  t.evaluate("""()=>{localStorage.clear();localStorage.setItem('wr-options',JSON.stringify({lang:'en',wifi:true,updates:false,alerts:true}))}""")
  t.add_init_script("""window.testWifi=false;window.notices=[];window.DeviceBooks={wifi:()=>window.testWifi,chapter:(title,label)=>window.notices.push([title,label])}""")
- t.reload();t.wait_for_timeout(200)
+ t.reload();click('[data-tab=all]');t.wait_for_timeout(200)
  click('#filters');select('#filter','Manhwa');click('#filters')
  def series(host):
   t.fill('#query','https://'+host+'.test/serie');click('.netHit');check('.episode')
@@ -214,13 +217,13 @@ with sync_playwright() as p:
  path=tmp.name+'/journal.json';dl.value.save_as(path)
  assert 'offline' not in json.loads(Path(path).read_text())['books'][0]
  t.evaluate("""()=>Object.keys(localStorage).filter(k=>k.startsWith('witchmanga:')).forEach(k=>localStorage.removeItem(k))""")
- t.reload();t.wait_for_timeout(250);click('#appearance')
+ t.reload();click('[data-tab=all]');t.wait_for_timeout(250);click('#appearance')
  with t.expect_file_chooser() as chooser:exact('Restaurar copia JSON')
  chooser.value.set_files(path);exact('Restaurar')
  expect(t.locator('.card')).to_have_count(2)
  assert series_data()['favorite'] and series_data()['groups']==['Acción'] and series_data()['history']
  t.evaluate("""()=>{for(const k of Object.keys(localStorage).filter(k=>k.startsWith('witchmanga:'))){const b=JSON.parse(localStorage[k]);b.latest={en:'old'};b.latestNum={en:0};localStorage[k]=JSON.stringify(b)}}""")
- t.reload();t.wait_for_timeout(200);click('#refresh')
+ t.reload();click('[data-tab=all]');t.wait_for_timeout(200);click('#refresh')
  expect(t.locator('#activity')).to_contain_text('2')
  assert len(t.evaluate('window.notices'))==2
  click('#activity');check('#details h3:has-text("Capítulos nuevos")')

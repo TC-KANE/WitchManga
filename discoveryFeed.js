@@ -1,0 +1,139 @@
+import {directSites,enabled,siteFor,adultHost,catalogURL} from './catalog'
+import {publicLink} from './openweb'
+import {request,matchDomain,domainsOf} from './discovery'
+import {searchDex,pepper} from './sources'
+import {titleKey} from './continuity'
+import {grouped} from './picks'
+import {localStorage as db} from './space'
+
+const genres={all:'Todos los géneros',Action:'Acción',Adventure:'Aventura',Comedy:'Comedia',Drama:'Drama',Fantasy:'Fantasía',Horror:'Terror',Mystery:'Misterio',Romance:'Romance','Sci-Fi':'Ciencia ficción','Slice of Life':'Vida cotidiana',Sports:'Deportes',Thriller:'Suspenso',Supernatural:'Sobrenatural',Isekai:'Isekai'}
+const fold=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
+function hasGenre(row,g){
+ return g==='all'||(row.genres||[]).some(tag=>[g,genres[g]].some(x=>fold(tag)===fold(x)))
+}
+function shuffle(a){
+ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+ return a
+}
+function source(row){return new URL(row.url).hostname.replace(/^www\./,'')}
+export function mix(rows,genre,hidden){
+ const byHost=new Map()
+ for(const group of grouped(rows.filter(r=>hasGenre(r,genre)&&!hidden.has(titleKey(r.title))))){
+  const main=group[0],host=source(main)
+  if(!byHost.has(host))byHost.set(host,[])
+  byHost.get(host).push(group)
+ }
+ const pools=shuffle([...byHost.values()].map(shuffle)),result=[]
+ while(pools.some(a=>a.length)&&result.length<24)for(const a of pools)if(a.length&&result.length<24)result.push(a.pop())
+ return result
+}
+const categories={Action:'action',Adventure:'adventure',Comedy:'comedy',Drama:'drama',Fantasy:'fantasy',Horror:'horror',Romance:'romance',Sports:'sports',Thriller:'thriller',Supernatural:'supernatural','Sci-Fi':'sf','Slice of Life':'slice-of-life'}
+export function entries(html,site,lang,url,allow){
+ const root=document.createElement('template'),out=new Map()
+ root.innerHTML=html
+ for(const a of root.content.querySelectorAll('a[href]')){
+  const link=publicLink(a.getAttribute('href'),url)
+  if(!link||out.has(link))continue
+  const u=new URL(link),p=u.pathname
+  if(siteFor(u.hostname)?.domain!==site.domain)continue
+  if(site.domain==='webtoons.com'){
+   if(!p.startsWith('/'+lang+'/')||!/^\/(es|en)\/[\w-]+\/[\w-]+\/list\/?$/.test(p)||!/^\d+$/.test(u.searchParams.get('title_no')))continue
+  }else if(site.domain==='mangatoon.mobi'){
+   if(!p.startsWith('/'+lang+'/')||!u.searchParams.has('content_id'))continue
+  }else if(!(site.pattern||/^\/(?:series|manga|manhwa|obra|biblioteca\/manga)\/[\w-]+\/?$/).test(p))continue
+  const img=a.querySelector('img'),box=a.closest('li,article,.item,.card')||a
+  const title=(a.querySelector('.subj,.title,h3,h2')?.textContent||a.title||img?.alt||a.getAttribute('aria-label')||a.textContent||'').trim().replace(/\s+/g,' ')
+  if(!title||title.length>145||/^(?:chapter|capítulo|episode|episodio)\s*\d/i.test(title))continue
+  const adult=site.adult||/18\+|\+18|mature|nsfw|adulto|erotic|hentai/i.test(box.textContent+' '+p+' '+title)
+  if(adult&&!allow)continue
+  const poster=publicLink(img?.getAttribute('data-src')||img?.getAttribute('data-original')||img?.getAttribute('src'),url)
+  const tags=[p.split('/')[2],...Array.from(box.querySelectorAll('[data-genre],.genre,.tags a,[href*="/genre/"],.badge'),n=>n.dataset.genre||n.textContent)].filter(Boolean)
+  const kind=site.domain==='globalcomix.com'?'Cómic':/manhwa|olympus|webtoons/.test(site.domain)?'Manhwa':site.domain==='mangatoon.mobi'?'Manhua':''
+  out.set(link,{title,url:link,adult,edition:lang,poster:poster?'web:'+poster:'',genres:tags.flatMap(t=>t.split(/[,/·]/)),kind})
+ }
+ return [...out.values()]
+}
+export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
+ const by=id=>document.getElementById(id),panel=by('suggestions')
+ let genre=db.getItem('wm-genre')||'all',hidden=new Set(JSON.parse(db.getItem('wm-hidden')||'[]'))
+ if(!Object.hasOwn(genres,genre))genre='all'
+ let key='',ctrl,rows=[],order=[],busy=false,results=[],last=0
+ const filter=select(genres,genre,v=>{genre=v;db.setItem('wm-genre',v);refresh()})
+ filter.setAttribute('aria-label','Género de Inicio')
+ const status=el('small'),grid=el('div','','suggestGrid'),bar=el('div','','suggestBar')
+ status.setAttribute('role','status')
+ const dice=action('Sorprendeme',()=>{if(order.length)show(order[Math.floor(Math.random()*order.length)])},'primary')
+ const again=action('Mezclar',()=>{if(!rows.length&&!busy)refresh();else draw()})
+ const sources=action('Fuentes',()=>{
+  const reset=action('Volver a mostrar ocultos ('+hidden.size+')',()=>{hidden.clear();db.removeItem('wm-hidden');draw();reset.disabled=true;reset.textContent='Ocultos restaurados'})
+  dialog(el('h2','Fuentes de Inicio'),el('p','Resultados de la última consulta. La disponibilidad de capítulos se comprueba al abrir una obra.'),...results.map(s=>el('p',s.name+' · '+s.state)),action('Volver a consultar',()=>{by('close').click();refresh()}),reset)
+ })
+ bar.append(filter,dice,again,sources)
+ panel.append(bar,status,grid)
+ function show(group){
+  if(group.length===1)return open(group[0])
+  dialog(el('h2',group[0].title),...group.map(r=>action(source(r)+' · '+(r.edition||prefs.lang).toUpperCase(),()=>open(r))))
+ }
+ function draw(){
+  const blocked=new Set([...hidden,...[...books.values()].map(b=>titleKey(b.title))])
+  order=mix(rows.filter(r=>!by('filter').value||by('filter').value===r.kind),genre,blocked)
+  dice.disabled=!order.length
+  again.textContent=rows.length?'Mezclar':'Reintentar'
+  again.disabled=busy&&!rows.length
+  status.textContent=order.length?order.length+' sugerencias · '+(busy?'Buscando más…':results.filter(r=>r.ok).length+' fuentes con resultados'):busy?'Consultando catálogos…':'Sin coincidencias. Probá otro género o revisá Fuentes.'
+  grid.replaceChildren(...order.map(group=>{
+   const r=group[0],card=el('article'),btn=action('',()=>show(group)),hide=action('×',()=>{hidden.add(titleKey(r.title));db.setItem('wm-hidden',JSON.stringify([...hidden]));draw()},'hidePick')
+   hide.setAttribute('aria-label','Ocultar '+r.title)
+   btn.append(cover(prefs.saver?{...r,poster:''}:r),el('b',r.title),el('small',(r.adult?'+18 · ':'')+(group.length>1?group.length+' ediciones':source(r))))
+   card.append(btn,hide);return card
+  }))
+ }
+ async function refresh(){
+  ctrl?.abort()
+  const local=ctrl=new AbortController(),{lang,adult}=prefs
+  key=JSON.stringify([lang,adult,by('domains').value,genre]);last=Date.now()
+  rows=[];results=[];busy=true;draw()
+  let hosts
+  try{hosts=domainsOf(by('domains').value)}catch{busy=false;draw();status.textContent='Revisá el filtro de sitios.';return}
+  const jobs=[]
+  for(const site of directSites.filter(s=>enabled(s,prefs)&&matchDomain(s.host,hosts))){
+   const state={name:site.name,state:'En espera'};results.push(state)
+   jobs.push(async()=>{
+    if(site.domain==='mangadex.org')return searchDex('',lang,adult,0,genre)
+    if(site.domain==='peppercarrot.com')return [{...pepper,genres:['Fantasy','Comedy','Adventure']}]
+    const editions=site.lang==='both'?(lang==='both'?['es','en']:[lang]):[site.lang]
+    const data=[]
+    for(const l of editions){
+     if(local.signal.aborted)break
+     let url=catalogURL(site,l,'')
+     if(site.domain==='webtoons.com')url='https://www.webtoons.com/'+l+'/'+(categories[genre]?'genres/'+categories[genre]:'originals')
+     const html=await request(url,local.signal)
+     data.push(...entries(html,site,l,url,adult))
+    }
+    return data
+   })
+  }
+  let i=0,painted=false
+  async function worker(){
+   while(i<jobs.length&&!local.signal.aborted){
+    const j=i++,state=results[j]
+    try{
+     const data=await jobs[j]()
+     if(local.signal.aborted)return
+     state.ok=!!data.length;state.state=data.length?data.length+' obras':'Sin fichas reconocibles'
+     rows.push(...data)
+     if(!painted&&data.some(r=>hasGenre(r,genre))){draw();painted=!!order.length}
+    }catch(e){state.state=e.message||'Sin respuesta'}
+   }
+  }
+  await Promise.all(Array.from({length:prefs.saver?2:4},worker))
+  if(local.signal.aborted)return
+  busy=false;draw()
+ }
+ return visible=>{
+  panel.hidden=!visible
+  if(!visible){if(busy){ctrl.abort();key='';busy=false}return}
+  if(key!==JSON.stringify([prefs.lang,prefs.adult,by('domains').value,genre])||Date.now()-last>300000)refresh()
+  else if(!busy)draw()
+ }
+}

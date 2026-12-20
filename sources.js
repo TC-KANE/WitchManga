@@ -94,8 +94,9 @@ function params(ob){
  for(const [k,v] of Object.entries(ob))if(Array.isArray(v))v.forEach(x=>p.append(k+'[]',x));else if(v!==undefined)p.set(k,v)
  return p
 }
-export async function searchDex(q,lang,allow,offset=0){
- const data=await load(api+'/manga?'+params({title:q||undefined,limit:20,offset,includes:['cover_art','author'],contentRating:ratings(allow),availableTranslatedLanguage:langs(lang),'order[followedCount]':q?undefined:'desc'}))
+export async function searchDex(q,lang,allow,offset=0,genre){
+ const includedTags=await genreId(genre)
+ const data=await load(api+'/manga?'+params({includedTags,title:q||undefined,limit:20,offset,includes:['cover_art','author'],contentRating:ratings(allow),availableTranslatedLanguage:langs(lang),'order[followedCount]':q?undefined:'desc'}))
  return dexBooks(data.data.filter(x=>!Array.isArray(x.attributes.availableTranslatedLanguages)||x.attributes.availableTranslatedLanguages.some(l=>langs(lang).includes(l))),lang,allow)
 }
 function dexBooks(rows,lang,allow){
@@ -135,7 +136,7 @@ export async function episodes(b,lang,allow,offset=0,order="desc"){
  if(b.source==='Olympus')return lang==='en'?[]:olympusEpisodes(b,allow)
  if(b.source==='WEBTOON'){
   if(!langs(lang).includes(b.edition))return []
-  const doc=xml(await load(b.ref,false))
+  const doc=xml(await load(b.ref,false).catch(()=>'<rss/>'))
   b.title=value(doc,'channel > title')||b.title
   b.description=value(doc,'channel > description')?.slice(0,4000)||b.description
   const poster=publicLink(value(doc,'channel > image > url'),b.url)
@@ -144,13 +145,34 @@ export async function episodes(b,lang,allow,offset=0,order="desc"){
    const link=value(item,'link')
    return {id:link,external:link,label:value(item,'title'),lang:b.edition,credit:'WEBTOON'}
   }).filter(c=>c.external?.startsWith('https://www.webtoons.com/'))
-  if(!rows.length)throw Error('Esta serie no ofrece un feed público disponible.')
+  if(!rows.length){
+   const root=document.createElement('template')
+   root.innerHTML=await load('web:'+b.url,false)
+   const id=new URL(b.url).searchParams.get('title_no'),seen=new Set()
+   for(const a of root.content.querySelectorAll('a[href]')){
+    const link=publicLink(a.getAttribute('href'),b.url)
+    if(!link)continue
+    const u=new URL(link),num=u.searchParams.get('episode_no')
+    if(u.hostname!=='www.webtoons.com'||!u.pathname.startsWith('/'+b.edition+'/')||!u.pathname.endsWith('/viewer')||u.searchParams.get('title_no')!==id||!/^\d+$/.test(num)||seen.has(num))continue
+    seen.add(num)
+    rows.push({id:link,external:link,label:a.querySelector('.subj')?.textContent.trim()||'Episodio '+num,lang:b.edition,credit:'WEBTOON'})
+   }
+   if(!rows.length)throw Error('No encontramos capítulos públicos en esta ficha.')
+  }
   return rows
  }
  if(b.source==='Pepper&Carrot'){
   const lists=await Promise.allSettled((lang==='both'?['es','en']:[lang]).map(async l=>{
-   const html=await load(pc+'/'+l+'/webcomics/'+(l==='en'?'peppercarrot':'index')+'.html',false)
-   return [...html.matchAll(/href="(https:\/\/www\.peppercarrot\.com\/(?:es|en)\/webcomic\/ep(\d+)_[^"]+\.html)">([^<]+)<\/a>/g)].map(([,id,num,label])=>({id,num:Number(num),label,lang:l,credit:b.author}))
+   const url=pc+'/'+l+'/webcomics/peppercarrot.html'
+   const root=document.createElement('template'),found=new Map()
+   root.innerHTML=await load(url,false)
+   for(const a of root.content.querySelectorAll('a[href]')){
+    const id=publicLink(a.getAttribute('href'),url)
+    if(!id||!id.startsWith(pc+'/'+l+'/webcomic/'))continue
+    const m=new URL(id).pathname.match(/\/ep(\d+)_[^/]+\.html$/)
+    if(m)found.set(id,{id,num:Number(m[1]),label:a.textContent.trim()||a.title||'Ep. '+m[1],lang:l,credit:b.author})
+   }
+   return [...found.values()]
   }))
   const rows=lists.flatMap(x=>x.value||[]).sort((a,b)=>b.num-a.num)
   if(!rows.length)throw Error('No se pudo consultar Pepper & Carrot.')
@@ -273,3 +295,12 @@ async function olympusPages(b,c,allow){
  return Array.from({length:ordered.size},(_,i)=>ordered.get(i+1))
 }
 export function parsedRetry(c,allow){parsed.delete([c.lang,allow,c.id].join("|"))}
+
+let tagMap
+async function genreId(name){
+ if(!name||name==='all')return undefined
+ if(!tagMap)tagMap=new Map((await load(api+'/manga/tag')).data.map(x=>[x.attributes.name.en,x.id]))
+ const id=tagMap.get(name)
+ if(!id)throw Error('Género no disponible')
+ return [id]
+}

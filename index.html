@@ -22,7 +22,7 @@
 <div class="row"><div><label>THE COVENANT</label><h1 id="sectionTitle">Mi biblioteca</h1></div><div class="libraryActions"><button id="activity">Mi actividad</button>
 <button id="collectionToggle" aria-label="Colecciones" title="Colecciones" aria-controls="collectionList" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4a1 1 0 0 1 1-1h7l10 10a1.5 1.5 0 0 1 0 2l-6 6a1.5 1.5 0 0 1-2 0L3 11Z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg></button>
 <div id="collectionList" hidden role="group" aria-label="Filtrar por colección"></div></div></div>
-<section id="empty">
+<section id="suggestions" hidden></section><section id="empty">
 <svg class="art" viewBox="0 0 360 190" fill="none" stroke="#ec7991" stroke-linejoin="round" aria-hidden="true">
 <defs><linearGradient id="page" x2="0" y2="1"><stop stop-color="#8e2942"/><stop offset="1" stop-color="#250d18"/></linearGradient><path id="star" fill="#ffc9d4" stroke="none" d="M0 -14Q1 -1 10 0Q1 1 0 14Q-1 1 -10 0Q-1 -1 0 -14"/></defs>
 <g opacity=".5"><circle cx="180" cy="99" r="80"/><circle cx="180" cy="99" r="71" stroke-dasharray="1 5"/><path d="M40 98H320M180 0V120M89 44L275 147M270 44L85 147"/></g>
@@ -35,7 +35,8 @@
 <section id="profile" hidden></section><div id="shelf" hidden><div id="grid"></div></div>
 <footer><i data-lucide="shield-check"></i> Series y anotaciones guardados en este dispositivo.</footer>
 </main><nav id="tabs" aria-label="Biblioteca">
-<button data-tab="all" aria-current="page"><i data-lucide="library"></i>Biblioteca</button>
+<button data-tab="home" aria-current="page"><i data-lucide="house"></i>Inicio</button>
+<button data-tab="all"><i data-lucide="library"></i>Biblioteca</button>
 <button data-tab="current"><i data-lucide="book-open"></i>En lectura</button>
 <button data-tab="wish"><i data-lucide="bookmark"></i>Pendiente</button>
 <button data-tab="done"><i data-lucide="circle-check"></i>Terminadas</button>

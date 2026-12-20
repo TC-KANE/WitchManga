@@ -13,10 +13,10 @@ import {noteIssue as panelIssue} from './health'
 import {chapterQueue} from './chapterQueue'
 import {autoReader,fitPanel} from './panelTools'
 import {zipSync} from 'fflate'
-import {createIcons,Bookmark,RefreshCw,UserRound,Plus,CircleCheck,Library,BookOpen,GraduationCap,ArrowLeft,Settings,ChevronRight,ChevronLeft,NotebookPen,X,ShieldCheck,Search,SlidersHorizontal,CircleQuestionMark} from 'lucide'
+import {createIcons,House,Bookmark,RefreshCw,UserRound,Plus,CircleCheck,Library,BookOpen,GraduationCap,ArrowLeft,Settings,ChevronRight,ChevronLeft,NotebookPen,X,ShieldCheck,Search,SlidersHorizontal,CircleQuestionMark} from 'lucide'
 import * as disk from './storage'
 import {pdf,epub,paint,archive} from './formats'
-createIcons({icons:{Bookmark,RefreshCw,UserRound,Plus,CircleCheck,Library,BookOpen,GraduationCap,ArrowLeft,Settings,ChevronRight,ChevronLeft,NotebookPen,X,ShieldCheck,Search,SlidersHorizontal,CircleQuestionMark}})
+createIcons({icons:{House,Bookmark,RefreshCw,UserRound,Plus,CircleCheck,Library,BookOpen,GraduationCap,ArrowLeft,Settings,ChevronRight,ChevronLeft,NotebookPen,X,ShieldCheck,Search,SlidersHorizontal,CircleQuestionMark}})
 const $=id=>document.getElementById(id),view=$('viewport'),modal=$('modal'),details=$('details')
 function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text||'';if(cls)e.className=cls;return e}
 function action(label,fn,cls){const b=el('button',label,cls);b.onclick=fn;return b}
@@ -41,7 +41,22 @@ function cover(b){
 import {extras} from './extras'
 const device=extras({el,dialog,action,toast,backup,books,active:()=>active,openBook,settings})
 const log=journal({active:()=>active,el,action,dialog,save,list,books,reading:()=>!!active&&!modal.open,visible:b=>(!b.adult||prefs.adult),manga:true})
-let section='all'
+import {discoveryFeed} from './discoveryFeed'
+let section='home'
+async function openPick(hit){
+ if(hit.source)return chapterList({...hit,searchTerm:hit.title})
+ const loading=el('p','Consultando capítulos…')
+ dialog(el('h2',hit.title),loading)
+ try{
+  let b,rows
+  const host=new URL(hit.url).hostname
+  if(host==='www.webtoons.com')b={...hit,...webtoon(hit.url)}
+  else if(host==='olympusxyz.com')b=await olympusTitle(hit.url,prefs.adult)
+  else [b,rows]=await webBook(hit.url,prefs.lang,prefs.adult,hit.kind)
+  if(!loading.isConnected||!modal.open)return
+  await chapterList({...b,searchTerm:hit.title,genres:hit.genres,poster:b.poster||hit.poster},rows)
+ }catch(e){loading.textContent=e.message}
+}
 for(const tab of document.querySelectorAll('#tabs button'))tab.onclick=()=>{
  log.reset();section=tab.dataset.tab
  for(const item of document.querySelectorAll('#tabs button'))item.removeAttribute('aria-current')
@@ -68,9 +83,17 @@ function wireCard(card,b){
 }
 function list(){
  badge()
- const profile=section==='profile'
+ const profile=section==='profile',home=section==='home'
+ feed(home&&!$('query').value.trim())
+ $('sectionTitle').parentElement.parentElement.hidden=home&&!!$('query').value.trim()
  for(const node of [$('discover'),$('browseBar'),document.querySelector('.libraryActions')])node.hidden=profile
  $('profile').hidden=!profile
+ if(home){
+  document.querySelector('.libraryActions').hidden=true
+  $('empty').hidden=$('shelf').hidden=true
+  $('sectionTitle').textContent='Para descubrir'
+  return
+ }
  if(profile){
   $('empty').hidden=$('shelf').hidden=$('online').hidden=true
   $('grid').replaceChildren()
@@ -707,6 +730,7 @@ function findText(){
 $('find').onclick=findText
 for(const button of document.querySelectorAll('button[title]'))button.setAttribute('aria-label',button.title)
 
+const feed=discoveryFeed({el,action,select,cover,prefs,books,open:openPick,dialog})
 init().then(()=>{device.ready();if(prefs.updates)refresh(false)})
 
 const editions={es:'Español',en:'Inglés',both:'Ambos'}

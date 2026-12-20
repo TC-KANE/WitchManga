@@ -13,7 +13,7 @@ export function domainsOf(text){
 }
 export const matchDomain=(host,domains)=>!domains.length||domains.some(d=>host===d||host.endsWith('.'+d))
 
-async function request(url,signal){
+export async function request(url,signal){
  const c=new AbortController(),cancel=()=>c.abort()
  if(signal.aborted)throw Error()
  const start=performance.now(),timer=setTimeout(cancel,9000)
@@ -22,7 +22,7 @@ async function request(url,signal){
  try{
   const r=await fetch(via('web:'+url),{signal:c.signal})
   status=r.status
-  if(!r.ok)throw Error()
+  if(!r.ok)throw Error([401,403].includes(status)?'Acceso restringido':status===429?'Demasiadas consultas':'HTTP '+status)
   const s=await r.text()
   if(s.length>2500000)throw Error()
   return s
