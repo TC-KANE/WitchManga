@@ -31,18 +31,19 @@ export function journal({el,action,dialog,list,save,books,visible,reading,active
  const toggle=document.getElementById('collectionToggle'),panel=document.getElementById('collectionList')
  const all=()=>[...books.values()].filter(visible)
  const tags=items=>[...new Set(items.flatMap(b=>b.groups||[]))].sort((a,b)=>a.localeCompare(b,'es'))
+ const finished=b=>b.state!=='drop'&&(b.finished||b.state==='done')
  let filter=''
  function closeMenu(){
   panel.hidden=true
   toggle.setAttribute('aria-expanded','false')
  }
  function sorted(){
-  const source=all().filter(b=>(b.state==='drop')===(filter==='drop'))
+  const source=all().filter(b=>filter==='done'?finished(b):filter==='drop'?b.state==='drop':b.state!=='drop'&&!finished(b))
   if(filter.startsWith('c')&&!tags(source).includes(filter.slice(1)))filter=''
   toggle.classList.toggle('filtered',!!filter)
-  toggle.title=filter?'Colecciones · '+(filter==='drop'?'Abandonados':filter==='fav'?'Favoritos':filter.slice(1)):'Colecciones'
+  toggle.title=filter?'Colecciones · '+(filter==='done'?'Terminadas':filter==='drop'?'Abandonados':filter==='fav'?'Favoritos':filter.slice(1)):'Colecciones'
   toggle.setAttribute('aria-label',toggle.title)
-  return source.filter(b=>filter==='drop'||!filter||(filter==='fav'?b.favorite:b.groups?.includes(filter.slice(1)))).sort((a,b)=>b.time-a.time)
+  return source.filter(b=>filter==='drop'||filter==='done'||!filter||(filter==='fav'?b.favorite:b.groups?.includes(filter.slice(1)))).sort((a,b)=>b.time-a.time)
  }
  toggle.onclick=()=>{
   if(!panel.hidden)return closeMenu()
@@ -59,8 +60,9 @@ export function journal({el,action,dialog,list,save,books,visible,reading,active
   }
   option('Todas las colecciones','')
   option('♥ Favoritos','fav')
+  option('Terminadas','done')
   option('Abandonados','drop')
-  const groups=tags(all().filter(b=>b.state!=='drop'))
+  const groups=tags(all().filter(b=>b.state!=='drop'&&!finished(b)))
   for(const tag of groups)option(tag,'c'+tag)
   if(!groups.length)panel.append(el('p','Mantené presionada una portada para crear tu primera colección.'))
   toggle.setAttribute('aria-expanded','true')
@@ -142,5 +144,5 @@ export function journal({el,action,dialog,list,save,books,visible,reading,active
   for(const [d,v] of Object.entries(data||{}))if(/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isInteger(v)&&v>=0&&v<=90000)next[d]=Math.max(next[d]||0,v)
   localStorage.setItem(key,JSON.stringify(next));Object.assign(days,next)
  }
- return {abandoned:()=>filter==='drop',sorted,stats,organize,days,merge,tick,reset:()=>{filter='';closeMenu()}}
+ return {completed:()=>filter==='done',abandoned:()=>filter==='drop',sorted,stats,organize,days,merge,tick,reset:()=>{filter='';closeMenu()}}
 }

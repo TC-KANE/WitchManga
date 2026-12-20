@@ -91,10 +91,12 @@ function list(){
  const profile=section==='profile',home=section==='home'
  const searching=searchOpen||!!$('query').value.trim()
  $('quick').hidden=!home
+ $('surprise').disabled=searching||$('surprise').disabled
+ $('reloadFeed').disabled=searching||$('reloadFeed').disabled
  $('findSeries').setAttribute('aria-expanded',String(searching))
  if(profile||home&&!searching){$('searchFilters').hidden=true;$('filters').setAttribute('aria-expanded','false')}
- feed(home&&!$('query').value.trim())
- $('sectionTitle').parentElement.parentElement.hidden=home&&!!$('query').value.trim()
+ feed(home&&!searching)
+ $('sectionTitle').parentElement.parentElement.hidden=home&&searching
  for(const node of [$('discover'),$('browseBar'),document.querySelector('.libraryActions')])node.hidden=profile||home&&!searching
  $('profile').hidden=!profile
  if(home){
@@ -110,14 +112,14 @@ function list(){
   return
  }
  $('profile').replaceChildren()
- $('sectionTitle').textContent=log.abandoned()?'Abandonados':section==='all'?'Mi biblioteca':document.querySelector('#tabs [aria-current]').textContent
- const n=log.abandoned()||[...books.values()].some(b=>!b.adult||prefs.adult)||section!=='all'
+ $('sectionTitle').textContent=log.completed()?'Terminadas':log.abandoned()?'Abandonados':section==='all'?'Mi biblioteca':document.querySelector('#tabs [aria-current]').textContent
+ const n=log.completed()||log.abandoned()||[...books.values()].some(b=>!b.adult||prefs.adult)||section!=='all'
 
  $('empty').hidden=!!n||!!$('query').value;$('shelf').hidden=!n
  const grid=$('grid');grid.replaceChildren()
  for(const b of log.sorted()){
   if(b.adult&&!prefs.adult)continue
-  if(log.abandoned()?statusOf(b)!=='drop':section==='all'?statusOf(b)==='drop':section!==statusOf(b))continue
+  if(log.completed()?statusOf(b)!=='done':log.abandoned()?statusOf(b)!=='drop':section==='all'?['drop','done'].includes(statusOf(b)):section!==statusOf(b))continue
   if($('domains').value.trim()&&$('query').value.trim()){
    try{if(!b.url||!matchDomain(new URL(b.url).hostname,domainsOf($('domains').value)))continue}catch{continue}
   }
@@ -475,7 +477,7 @@ async function init(){
  try{
  const b=JSON.parse(localStorage.getItem(k))
  if(b.url&&adultHost(new URL(b.url).hostname))b.adult=true
- if(b.finished==null)b.finished=!!b.started&&b.count>1&&b.page===b.count
+ if(b.finished==null)b.finished=b.state==='done'||!b.source&&!!b.started&&b.count>1&&b.page===b.count
 
  books.set(b.id,b)
  const jpg=await disk.read(b.id+'.jpg');covers.set(b.id,URL.createObjectURL(new Blob([jpg])))
@@ -1352,7 +1354,7 @@ async function readChapter(b,c,location,continuous=false){
    b.positions||={};b.positions[b.chapter.id]={page:b.page,offset:b.offset}
   }
   ++epoch;clearPages();active=b;book={panels,count:panels.length}
-  b.chapter=c;b.count=panels.length;b.time=Date.now();b.state='current';b.finished=false
+  b.chapter=c;b.count=panels.length;b.time=Date.now();if(statusOf(b)!=='done'){b.state='current';b.finished=false}
   b.history||={}
   b.history[c.id]={chapter:{...c,next:undefined,prev:undefined},time:b.time,done:!!b.history[c.id]?.done}
   $('title').textContent=b.title+' · '+c.label+' · '+(credit===c.credit?b.source+' · ':'')+credit

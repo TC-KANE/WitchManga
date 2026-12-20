@@ -90,10 +90,11 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
  }
  function draw(keep=false){
   const blocked=new Set([...hidden,...[...books.values()].map(b=>titleKey(b.title))])
-  const next=mix(rows,genre,blocked)
-  const front=keep?order.filter(g=>!blocked.has(titleKey(g[0].title))).map(g=>next.find(n=>n[0].title===g[0].title)||g):[]
+  const urls=new Set([...books.values()].map(b=>b.url).filter(Boolean))
+  const next=mix(rows.filter(r=>!urls.has(r.url)),genre,blocked)
+  const front=keep?order.filter(g=>!blocked.has(titleKey(g[0].title))&&!g.some(r=>urls.has(r.url))).map(g=>next.find(n=>n[0].title===g[0].title)||g):[]
   const pinned=new Set(front.map(g=>titleKey(g[0].title)))
-  order=[...front,...next.filter(g=>!pinned.has(titleKey(g[0].title)))].slice(0,24)
+  order=[...front,...next.filter(g=>!pinned.has(titleKey(g[0].title)))].slice(0,busy?Math.max(4,results.filter(x=>x.ok).length*4):24)
   dice.disabled=!order.length
   again.setAttribute('aria-busy',String(busy))
   again.disabled=busy
@@ -161,12 +162,13 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
      state.state=state.domain==='peppercarrot.com'?'Ficha incluida · conexión al abrir':count?count+' coincidencias':data.length?'Sin etiquetas coincidentes':'Sin fichas reconocibles'
      rows.push(...data)
      if(!painted&&data.some(r=>hasGenre(r,genre))){draw();painted=!!order.length}
+     else if(painted&&order.length<24&&count)draw(true)
     }catch(e){state.state=e.message||'Sin respuesta'}
    }
   }
   await Promise.all(Array.from({length:prefs.saver?2:4},worker))
   if(local.signal.aborted)return
-  busy=false;draw(true)
+  busy=false;draw(window.scrollY>70||grid.contains(document.activeElement))
  }
  function visibleFeed(visible){
   panel.hidden=!visible
