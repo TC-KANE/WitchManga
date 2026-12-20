@@ -89,7 +89,8 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
   dice.disabled=!order.length
   again.setAttribute('aria-busy',String(busy))
   again.disabled=busy
-  status.textContent=order.length?order.length+' sugerencias · '+(busy?'Buscando más…':results.filter(r=>r.ok).length+' fuentes con resultados'):busy?'Consultando catálogos…':'Sin coincidencias. Probá otro género o revisá Configuración.'
+  const count=results.filter(r=>r.ok).length
+  status.textContent=order.length?order.length+(order.length===1?' sugerencia · ':' sugerencias · ')+(busy?'Buscando más…':count+(count===1?' fuente con resultados':' fuentes con resultados')):busy?'Consultando catálogos…':'Sin coincidencias. Probá otro género o revisá Configuración.'
   grid.replaceChildren(...order.map(group=>{
    const r=group[0],card=el('article'),btn=action('',()=>show(group)),hide=action('×',()=>{hidden.add(titleKey(r.title));db.setItem('wm-hidden',JSON.stringify([...hidden]));draw()},'hidePick')
    hide.setAttribute('aria-label','Ocultar '+r.title)
@@ -104,10 +105,11 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
   const local=ctrl=new AbortController(),{lang,adult}=prefs
   key=JSON.stringify([lang,adult,genre]);last=Date.now()
   rows=[];results=[];busy=true;draw()
-  const jobs=[]
+  const jobs=[],pending=[]
   for(const site of directSites.filter(s=>enabled(s,prefs))){
    const state={domain:site.domain,name:site.name,state:'En espera'};results.push(state)
-   jobs.push(async()=>{
+   if(['manwhaweb.com','vermanwha.com'].includes(site.domain)){state.state='Sin conexión HTTPS verificada · solo búsqueda manual';continue}
+   pending.push(state);jobs.push(async()=>{
     if(site.domain==='mangadex.org')return searchDex('',lang,adult,0,genre)
     if(site.domain==='peppercarrot.com')return [{...pepper,genres:['Fantasy','Comedy','Adventure']}]
     const editions=site.lang==='both'?(lang==='both'?['es','en']:[lang]):[site.lang]
@@ -125,7 +127,7 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
   let i=0,painted=false
   async function worker(){
    while(i<jobs.length&&!local.signal.aborted){
-    const j=i++,state=results[j]
+    const j=i++,state=pending[j]
     try{
      const data=await jobs[j]()
      if(local.signal.aborted)return

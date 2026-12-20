@@ -9,12 +9,12 @@
 <main>
 <div id="quick" hidden><button id="findSeries" aria-label="Buscar" aria-expanded="false" aria-controls="discover"><i data-lucide="search"></i></button><button id="surprise" class="primary" disabled>Sorprendeme</button><button id="reloadFeed" aria-label="Recargar sugerencias" title="Recargar sugerencias"><i data-lucide="refresh-cw"></i></button></div>
 <div id="discover">
-<div class="search"><i data-lucide="search"></i><input type="search" id="query" maxlength="4096" autocomplete="off" placeholder="Buscar series o pegar enlace" aria-label="Buscar en Internet y en mi lista"></div>
+<div class="search"><i data-lucide="search"></i><input type="search" id="query" maxlength="4096" autocomplete="off" placeholder="Buscar o pegar URL" aria-label="Buscar en Internet y en mi lista"></div>
 <button id="filters" aria-expanded="false" aria-controls="searchFilters" aria-label="Filtros" title="Filtros"><i data-lucide="sliders-horizontal"></i></button><button id="refresh" aria-label="Actualizar capítulos" title="Actualizar capítulos"><i data-lucide="refresh-cw"></i></button></div>
 <div id="searchFilters" hidden>
-<select id="filter" aria-label="Categoría"><option value="">Todas las categorías</option><option>Manga</option><option>Manhwa</option><option>Manhua</option><option>Cómic</option></select>
+<select id="filter" aria-label="Categoría"><option value="">Categorías</option><option>Manga</option><option>Manhwa</option><option>Manhua</option><option>Cómic</option></select>
 <select id="homeLang" aria-label="Idioma"><option value="es">Español</option><option value="en">Inglés</option><option value="both">Ambos idiomas</option></select>
-<input type="text" id="domains" aria-label="Filtrar por sitios" placeholder="Dominio o enlace del sitio" maxlength="512" autocomplete="off" spellcheck="false">
+<input type="text" id="domains" aria-label="Filtrar por sitios" placeholder="Sitio o URL" maxlength="512" autocomplete="off" spellcheck="false">
 <button id="resetSites">Limpiar filtros</button>
 <small>Tocá un nombre para filtrar o la flecha para abrir el sitio en el navegador. También podés escribir dominios separados por comas.</small><div id="siteOptions"></div>
 </div>

@@ -393,3 +393,6 @@ body:has(.series[open]){overflow:hidden}
 .feedList .cover{grid-row:1/4}
 .feedList b{align-self:end}
 .feedList .feedMeta{align-self:start}
+.feedList .cover span{font-size:12px;padding:6px}
+#quick{margin-top:12px}
+@media(max-width:420px){#searchFilters :is(#domains,#resetSites){flex:1 0 100%}#discover input{min-width:0}#siteOptions .sitePair button{white-space:normal;overflow-wrap:anywhere}}
