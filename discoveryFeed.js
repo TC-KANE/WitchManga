@@ -100,7 +100,7 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
   try{hosts=domainsOf(by('domains').value)}catch{busy=false;draw();status.textContent='Revisá el filtro de sitios.';return}
   const jobs=[]
   for(const site of directSites.filter(s=>enabled(s,prefs)&&matchDomain(s.host,hosts))){
-   const state={name:site.name,state:'En espera'};results.push(state)
+   const state={domain:site.domain,name:site.name,state:'En espera'};results.push(state)
    jobs.push(async()=>{
     if(site.domain==='mangadex.org')return searchDex('',lang,adult,0,genre)
     if(site.domain==='peppercarrot.com')return [{...pepper,genres:['Fantasy','Comedy','Adventure']}]
@@ -125,7 +125,7 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
      if(local.signal.aborted)return
      const count=data.filter(r=>hasGenre(r,genre)).length
      state.ok=!!count
-     state.state=site.domain==='peppercarrot.com'?'Ficha incluida · conexión al abrir':count?count+' coincidencias':data.length?'Sin etiquetas coincidentes':'Sin fichas reconocibles'
+     state.state=state.domain==='peppercarrot.com'?'Ficha incluida · conexión al abrir':count?count+' coincidencias':data.length?'Sin etiquetas coincidentes':'Sin fichas reconocibles'
      rows.push(...data)
      if(!painted&&data.some(r=>hasGenre(r,genre))){draw();painted=!!order.length}
     }catch(e){state.state=e.message||'Sin respuesta'}
