@@ -56,7 +56,7 @@ with sync_playwright() as p:
  if errors:raise Exception(errors)
  t.screenshot(path=tmp.name+'/home.png')
  assert t.locator('#suggestions').is_visible()
- for w in [320,390,760,1200]:
+ for w in [320,360,390,412,480,508,760,1200]:
   t.set_viewport_size(dict(width=w,height=800))
   cards=t.locator('.suggestGrid article .cover')
   if cards.count()>1:
@@ -68,6 +68,21 @@ with sync_playwright() as p:
   assert len(set(t.locator('#quick button').evaluate_all('bs=>bs.map(b=>b.offsetTop)')))==1
   assert t.evaluate('document.documentElement.scrollWidth<=innerWidth')
   assert not t.locator('#discover').is_visible()
+ for w in [320,360,390,412,480,508,760,1200]:
+  t.set_viewport_size(dict(width=w,height=round(w*2.22) if w<600 else 800))
+  for tab in ['all','current','wish','profile','home']:
+   t.click('[data-tab="'+tab+'"]')
+   if tab=='home':t.click('#findSeries')
+   assert t.evaluate('document.documentElement.scrollWidth<=innerWidth'),(tab,w)
+   if tab!='profile':
+    assert t.locator('#query').is_visible()
+    assert t.evaluate("new Set([...document.querySelectorAll('#discover>*')].map(n=>n.offsetHeight)).size===1")
+    t.click('#filters')
+    assert t.evaluate('document.documentElement.scrollWidth<=innerWidth'),(tab,w,'filters')
+    if w in (320,508) and tab=='home':t.screenshot(path='filters'+str(w)+'.png')
+    t.click('#filters')
+   if tab=='wish' and w in (320,508):t.screenshot(path='wish'+str(w)+'.png')
+   if tab=='home':t.click('#findSeries')
  t.set_viewport_size(dict(width=360,height=800))
  t.click('#findSeries');t.click('#filters')
  expect(t.locator('#siteOptions')).to_contain_text('Lector XD')

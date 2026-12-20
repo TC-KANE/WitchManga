@@ -31,6 +31,10 @@ const key=b=>'witchmanga:'+b.id
 function save(b){try{localStorage.setItem(key(b),JSON.stringify(b));return true}catch{toast('No se pudo guardar. Revisá el espacio disponible.');return false}}
 const pct=b=>b.finished?100:b.started?Math.min(99,Math.max(1,Math.round(b.page*100/b.count))):0
 const progress=b=>b.started?'Pág. '+b.page+' de '+b.count+' · '+pct(b)+'%':'Sin empezar'
+if(window.ResizeObserver)new ResizeObserver(([entry])=>{
+ const rail=entry.target
+ if(rail.offsetHeight)$('home').style.setProperty('--rail-space',rail.offsetHeight+'px')
+}).observe($('tabs'))
 function cover(b){
  const wrap=el('div','','cover');wrap.append(el('span',b.title.slice(0,64)))
  if(covers.has(b.id)||b.poster&&(!books.has(b.id)||prefs.updates)){
@@ -68,6 +72,7 @@ for(const tab of document.querySelectorAll('#tabs button'))tab.onclick=()=>{
  tab.setAttribute('aria-current','page')
  $('sectionTitle').textContent=section==='all'?'Mi biblioteca':tab.textContent
  $('filter').value=''
+ $('searchFilters').hidden=true;$('filters').setAttribute('aria-expanded','false')
  clearNet();window.scrollTo(0,0)
 }
 function wireCard(card,b){
@@ -90,7 +95,12 @@ function list(){
  badge()
  const profile=section==='profile',home=section==='home'
  const searching=searchOpen||!!$('query').value.trim()
- $('quick').hidden=!home
+ const compactSearch=home&&searching
+ const trigger=$('findSeries'),slot=compactSearch?$('discover').querySelector('.search'):$('quick')
+ if(trigger.parentElement!==slot)slot.prepend(trigger)
+ trigger.setAttribute('aria-label',compactSearch?'Volver al inicio':'Buscar')
+ $('discover').classList.toggle('searching',compactSearch)
+ $('quick').hidden=!home||compactSearch
  $('surprise').disabled=searching||$('surprise').disabled
  $('reloadFeed').disabled=searching||$('reloadFeed').disabled
  $('findSeries').setAttribute('aria-expanded',String(searching))
