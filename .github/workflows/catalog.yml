@@ -1,7 +1,8 @@
 name: Verificar catálogo
 on:
   push:
-    branches: [inicio]
+    branches: [inicio, main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -14,12 +15,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci && npm run build
-      - run: |
-          tar czf chrome.tgz -C /opt/google chrome
-      - uses: actions/upload-artifact@v4
-        with:
-          name: check
-          path: |
-            chrome.tgz
-            dist/WitchManga.html
+      - run: npm ci && npm run build && node --test catalog.test.mjs
+      - run: pip install playwright pillow
+      - run: CHROMIUM=/usr/bin/google-chrome python3 smoke.py
+      - if: github.event_name == 'workflow_dispatch'
+        run: python3 check_catalog.py && cat report.json

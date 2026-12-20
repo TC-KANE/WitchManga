@@ -53,6 +53,16 @@ with sync_playwright() as p:
  if errors:raise Exception(errors)
  t.screenshot(path=tmp.name+'/home.png')
  assert t.locator('#suggestions').is_visible()
+ expect(t.locator('#suggestions')).to_contain_text('Pepper')
+ assert all('manhwa18.com' not in x and 'leermanhwas.com' not in x for x in requests)
+ t.select_option('#suggestions select','Fantasy')
+ expect(t.locator('.suggestGrid article')).to_have_count(1)
+ t.click('.hidePick')
+ expect(t.locator('.suggestGrid article')).to_have_count(0)
+ t.click('.suggestBar button:text("Fuentes")')
+ t.click('button:text("Volver a mostrar ocultos")')
+ t.click('#close')
+ t.select_option('#suggestions select','all')
  t.click('[data-tab=all]')
  requests.clear()
  def click(s):t.click(s)
@@ -229,3 +239,4 @@ with sync_playwright() as p:
  click('#activity');check('#details h3:has-text("Capítulos nuevos")')
  assert not errors,errors
  print('PASS · fuente alternativa, historial, bloqueo sin wifi, descarga wifi, colecciones, respaldo y avisos')
+
