@@ -32,8 +32,9 @@ export function entries(html,site,lang,url,allow){
  const root=document.createElement('template'),out=new Map()
  root.innerHTML=html
  for(const a of root.content.querySelectorAll('a[href]')){
-  const link=publicLink(a.getAttribute('href'),url)
-  if(!link||out.has(link))continue
+  let link=publicLink(a.getAttribute('href'),url)
+  if(site.domain==='lectorxd.com')link=link.replace(/\/leer\/\d+(?:\.\d+)?\/?$/,'')
+  if(!link||out.get(link)?.poster)continue
   const u=new URL(link),p=u.pathname
   if(siteFor(u.hostname)?.domain!==site.domain)continue
   if(site.domain==='webtoons.com'){
@@ -41,12 +42,13 @@ export function entries(html,site,lang,url,allow){
   }else if(site.domain==='mangatoon.mobi'){
    if(!p.startsWith('/'+lang+'/')||!u.searchParams.has('content_id'))continue
   }else if(!(site.pattern||/^\/(?:series|manga|manhwa|obra|biblioteca\/manga)\/[\w-]+\/?$/).test(p))continue
-  const img=a.querySelector('img'),box=a.closest('li,article,.item,.card')||a
+  const box=a.closest('li,article,.item,.card')||a
+  const img=a.querySelector('img')||(site.domain==='lectorxd.com'&&a.parentElement?.querySelectorAll('img').length===1?a.parentElement.querySelector('img'):null)
   const title=(a.querySelector('.subj,.title,h3,h2')?.textContent||a.title||img?.alt||a.getAttribute('aria-label')||a.textContent||'').trim().replace(/\s+/g,' ')
   if(!title||!titleKey(title)||title.length>145||/^(?:chapter|capítulo|episode|episodio)\s*\d/i.test(title))continue
   const adult=site.adult||/18\+|\+18|mature|nsfw|adulto|erotic|hentai/i.test(box.textContent+' '+p+' '+title)
   if(adult&&!allow)continue
-  const poster=publicLink(img?.getAttribute('data-src')||img?.getAttribute('data-original')||img?.getAttribute('src'),url)
+  const poster=['data-src','data-lazy-src','data-original','src'].map(attr=>publicLink(img?.getAttribute(attr),url)).find(Boolean)||publicLink(a.dataset.cover||a.dataset.poster||a.querySelector('[data-cover]')?.dataset.cover,url)
   const tags=[site.domain==='webtoons.com'?p.split('/')[2]:'',...Array.from(box.querySelectorAll('[data-genre],.genre,.tags a,[href*="/genre/"],.badge'),n=>n.dataset.genre||n.textContent)].filter(Boolean)
   const kind=site.domain==='lectorxd.com'?({manga:'Manga',manhwa:'Manhwa',manhua:'Manhua',comic:'Cómic'})[p.split('/')[1]]:site.domain==='globalcomix.com'?'Cómic':/manhwa|olympus|webtoons/.test(site.domain)?'Manhwa':site.domain==='mangatoon.mobi'?'Manhua':''
   out.set(link,{title,url:link,adult,edition:lang,poster:poster?'web:'+poster:'',genres:tags.flatMap(t=>t.split(/[,/·]/)),kind})
@@ -118,6 +120,12 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
      if(local.signal.aborted)break
      let url=catalogURL(site,l,'')
      if(site.domain==='webtoons.com')url='https://www.webtoons.com/'+l+'/'+(categories[genre]?'genres/'+categories[genre]:'originals')
+     if(site.domain==='lectorxd.com'&&!prefs.saver){
+      const front='https://lectorxd.com/'
+      const featured=await request(front,local.signal).catch(()=>'')
+      data.push(...entries(featured,site,l,front,adult))
+      if(data.filter(r=>r.poster&&hasGenre(r,genre)).length>=10)continue
+     }
      const html=await request(url,local.signal).catch(e=>{if(data.length)return '';throw e})
      data.push(...entries(html,site,l,url,adult))
     }

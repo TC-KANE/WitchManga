@@ -14,7 +14,7 @@ with sync_playwright() as playwright:
     page.route('**/*',lambda r:r.fulfill(body='<html></html>',content_type='text/html'))
     page.goto('http://localhost/')
     page.add_script_tag(content=bundle)
-    for path in ['/catalogo','/manhwa/lector-omnisciente-99214996766','/manhwa/lector-omnisciente-99214996766/leer/99']:
+    for path in ['/','/catalogo','/manhwa/lector-omnisciente-99214996766','/manhwa/lector-omnisciente-99214996766/leer/99']:
         html=fetch(path)
         if not html:
             print('LXD',path,'HTTP unavailable')
