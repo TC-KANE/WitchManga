@@ -37,7 +37,7 @@ export function parseSite(html,url,lang,allow){
  const title=(meta('og:title')||root.querySelector('h1,title')?.textContent||host).trim().replace(/\s+- Leer Manhwa en Español Online.*$/i,'').slice(0,180)
  const adult=adultHost(host)||/adult|mature|restricted|rta-5042|nsfw|18\+|\+18/i.test(meta('rating')+' '+meta('contentRating')+' '+title)
  if(adult&&!allow)throw Error('Contenido restringido.')
- const language=editionLanguage(html,url)||'und'
+ const language=editionLanguage(html,url)||({'lectorxd.com':'es','ragnarokscanlation.org':'en'})[host]||'und'
  const externalViewer=/^(?:www\.)?(?:tumanga\.org|komiwa\.net)$/.test(host)
  const rows=new Map(),pages=new Set()
  for(const a of root.querySelectorAll('a[href]')){
@@ -45,7 +45,9 @@ export function parseSite(html,url,lang,allow){
   if(!id||id===url||rows.has(id)||new URL(id).hostname!==host)continue
   if(lm&&(!series||!new URL(id).pathname.startsWith(series+'capitulo-')))continue
   const label=(a.querySelector('.chapter-name')?.textContent||a.textContent.trim()||a.title||'').replace(/\s+/g,' ').slice(0,120)
-  const m=label.match(chapter)||new URL(id).pathname.match(chapter)||
+  const xd=host==='lectorxd.com'&&new URL(id).pathname.match(/^\/(?:manga|manhwa|manhua|comic)\/[\w-]+\/leer\/(\d+(?:\.\d+)?)\/?$/)
+  if(host==='lectorxd.com'&&(!xd||new URL(id).pathname.split('/leer/')[0]!==new URL(url).pathname.split('/leer/')[0].replace(/\/$/,'')))continue
+  const m=xd||label.match(chapter)||new URL(id).pathname.match(chapter)||
    (a.closest('.chapters,.chapter-list,.wp-manga-chapter,.chapter-link')&&label.match(/^#?(\d+(?:[.,]\d+)?)$/))
   if(!m||rows.size>=2000)continue
   const nav=a.getAttribute('rel')
@@ -112,3 +114,4 @@ export function parseSite(html,url,lang,allow){
  const poster=publicLink(meta('og:image')||meta('twitter:image')||img?.getAttribute('data-src')||img?.getAttribute('src'),url)
  return {title,adult,language,chapters,partial,pages:[...pages],poster,description}
 }
+

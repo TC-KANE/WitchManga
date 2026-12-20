@@ -42,9 +42,14 @@ import {extras} from './extras'
 const device=extras({el,dialog,action,toast,backup,books,active:()=>active,openBook,settings})
 const log=journal({active:()=>active,el,action,dialog,save,list,books,reading:()=>!!active&&!modal.open,visible:b=>(!b.adult||prefs.adult),manga:true})
 import {discoveryFeed} from './discoveryFeed'
-let section='home'
-async function openPick(hit){
- if(hit.source)return chapterList({...hit,searchTerm:hit.title})
+let section='home',searchOpen=false
+$('findSeries').onclick=()=>{
+ searchOpen=!searchOpen
+ if(!searchOpen){domains.value=$('filter').value='';clearNet()}
+ else {list();query.focus()}
+}
+async function openPick(hit,auto=false){
+ if(hit.source)return chapterList({...hit,searchTerm:hit.title},undefined,auto)
  const loading=el('p','Consultando capítulos…')
  dialog(el('h2',hit.title),loading)
  try{
@@ -54,11 +59,11 @@ async function openPick(hit){
   else if(host==='olympusxyz.com')b=await olympusTitle(hit.url,prefs.adult)
   else [b,rows]=await webBook(hit.url,prefs.lang,prefs.adult,hit.kind)
   if(!loading.isConnected||!modal.open)return
-  await chapterList({...b,searchTerm:hit.title,genres:hit.genres,poster:b.poster||hit.poster},rows)
+  await chapterList({...b,searchTerm:hit.title,genres:hit.genres,poster:b.poster||hit.poster},rows,auto)
  }catch(e){loading.textContent=e.message}
 }
 for(const tab of document.querySelectorAll('#tabs button'))tab.onclick=()=>{
- log.reset();section=tab.dataset.tab
+ log.reset();section=tab.dataset.tab;searchOpen=false;domains.value=''
  for(const item of document.querySelectorAll('#tabs button'))item.removeAttribute('aria-current')
  tab.setAttribute('aria-current','page')
  $('sectionTitle').textContent=section==='all'?'Mi biblioteca':tab.textContent
@@ -84,9 +89,13 @@ function wireCard(card,b){
 function list(){
  badge()
  const profile=section==='profile',home=section==='home'
+ const searching=searchOpen||!!$('query').value.trim()
+ $('quick').hidden=!home
+ $('findSeries').setAttribute('aria-expanded',String(searching))
+ if(profile||home&&!searching){$('searchFilters').hidden=true;$('filters').setAttribute('aria-expanded','false')}
  feed(home&&!$('query').value.trim())
  $('sectionTitle').parentElement.parentElement.hidden=home&&!!$('query').value.trim()
- for(const node of [$('discover'),$('browseBar'),document.querySelector('.libraryActions')])node.hidden=profile
+ for(const node of [$('discover'),$('browseBar'),document.querySelector('.libraryActions')])node.hidden=profile||home&&!searching
  $('profile').hidden=!profile
  if(home){
   document.querySelector('.libraryActions').hidden=true
@@ -499,8 +508,8 @@ function applyPrefs(){
 applyPrefs()
 function settings(){
  glide.stop()
- dialog(el('h2',active?'Ajustes de lectura':'Apariencia'))
- if(!active)details.append(action('Perfiles, copias y WitchLink',device.menu))
+ dialog(el('h2',active?'Ajustes de lectura':'Configuración'))
+ if(!active)details.append(...feed.options(),el('h3','Biblioteca y cuenta'),action('Perfiles, copias y WitchLink',device.menu))
  if(active){
   const scale=el('div','','choice'),value=el('b')
   const adjust=delta=>{
@@ -945,7 +954,7 @@ function alternative(b){
   scheduleSearch(true);window.scrollTo(0,0)
  })
 }
-async function chapterList(entry,provided){
+async function chapterList(entry,provided,auto=false){
  if(entry.adult&&!prefs.adult)return
  const id=entry.id||await digest(entry.source+':'+entry.ref)
  const b=books.get(id)||{...entry,id,notes:[],type:'Serie',zoom:1,page:1,count:1,offset:0,time:Date.now(),state:'wish'}
@@ -1087,12 +1096,21 @@ async function chapterList(entry,provided){
   const current=++sequence
   status.textContent='Consultando capítulos…'
   try{
-   const rows=provided||await episodes(b,lang,prefs.adult,offset,order.value)
+   const rows=provided||await episodes(b,lang,prefs.adult,offset,auto?'asc':order.value)
    provided=null
    if(current!==sequence||!items.isConnected||!modal.open)return
    if(!offset){
     if(b.source!=='MangaDex'||order.value==='desc')noteLatest(b,rows,lang,true)
     if(books.has(id))saveTitle()
+   }
+   if(auto){
+    auto=false
+    const playable=rows.filter(c=>!c.external).sort((a,b)=>(a.number??a.num??Infinity)-(b.number??b.num??Infinity))
+    if(playable.length){
+     sessionChapters.set(latestKey(b,lang),[...playable].reverse())
+     await readChapter(b,playable[0])
+     if(!modal.open||!items.isConnected)return
+    }
    }
    draw(rows,offset)
    status.textContent=rows.length?items.querySelectorAll('.episode').length+(moar?' capítulos recientes · ':' capítulos · ')+(rows.every(c=>c.external)?'Visor del sitio ↗':b.source):entry.issue|| (b.source==='Web'?'Sin capítulos compatibles en este idioma. Podés guardar la ficha y abrir el sitio en el navegador.':'Sin capítulos en este idioma. Probá con Ambos.')
@@ -1544,3 +1562,4 @@ async function wifiNext(){
   c=next
  }
 }
+

@@ -253,7 +253,7 @@ export function catalogTasks(ctx){
  if(ctx.domains.includes('olympusxyz.com'))sources.push({...siteFor('olympusxyz.com'),path:'/series'})
  for(const s of sources){
   if(!s.pattern||!enabled(s,ctx)||!matchDomain(s.host,ctx.domains))continue
-  if(!ctx.domains.length&&!s.path.includes('{q}')&&s.name!=='Olympus'&&s.name!=='Asura Scans')continue
+  if(!ctx.domains.length&&!s.path.includes('{q}')&&s.name!=='Olympus'&&!['Asura Scans','Lector XD','Ragnarok Scanlation'].includes(s.name))continue
   for(const lang of s.lang!=='both'?[s.lang]:ctx.lang==='both'?['es','en']:[ctx.lang]){
    tasks.push(indexSite(s,lang,ctx).then(links=>{
     const hits=[]
@@ -267,3 +267,4 @@ export function catalogTasks(ctx){
  }
  return tasks
 }
+

@@ -1,6 +1,6 @@
 import {directSites,enabled,siteFor,catalogURL} from './catalog'
 import {publicLink} from './openweb'
-import {request,matchDomain,domainsOf} from './discovery'
+import {request} from './discovery'
 import {searchDex,pepper} from './sources'
 import {titleKey} from './continuity'
 import {grouped} from './picks'
@@ -48,7 +48,7 @@ export function entries(html,site,lang,url,allow){
   if(adult&&!allow)continue
   const poster=publicLink(img?.getAttribute('data-src')||img?.getAttribute('data-original')||img?.getAttribute('src'),url)
   const tags=[site.domain==='webtoons.com'?p.split('/')[2]:'',...Array.from(box.querySelectorAll('[data-genre],.genre,.tags a,[href*="/genre/"],.badge'),n=>n.dataset.genre||n.textContent)].filter(Boolean)
-  const kind=site.domain==='globalcomix.com'?'Cómic':/manhwa|olympus|webtoons/.test(site.domain)?'Manhwa':site.domain==='mangatoon.mobi'?'Manhua':''
+  const kind=site.domain==='lectorxd.com'?({manga:'Manga',manhwa:'Manhwa',manhua:'Manhua',comic:'Cómic'})[p.split('/')[1]]:site.domain==='globalcomix.com'?'Cómic':/manhwa|olympus|webtoons/.test(site.domain)?'Manhwa':site.domain==='mangatoon.mobi'?'Manhua':''
   out.set(link,{title,url:link,adult,edition:lang,poster:poster?'web:'+poster:'',genres:tags.flatMap(t=>t.split(/[,/·]/)),kind})
  }
  return [...out.values()]
@@ -60,46 +60,52 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
  let key='',ctrl,rows=[],order=[],busy=false,results=[],last=0
  const filter=select(genres,genre,v=>{genre=v;db.setItem('wm-genre',v);refresh()})
  filter.setAttribute('aria-label','Género de Inicio')
- const status=el('small'),grid=el('div','','suggestGrid'),bar=el('div','','suggestBar')
+ const status=el('small'),grid=el('div','','suggestGrid')
  status.setAttribute('role','status')
- const dice=action('Sorprendeme',()=>{if(order.length)show(order[Math.floor(Math.random()*order.length)])},'primary')
- const again=action('Mezclar',()=>{if(!rows.length&&!busy)refresh();else draw()})
- const sources=action('Fuentes',()=>{
+ const dice=by('surprise'),again=by('reloadFeed')
+ dice.onclick=()=>{if(order.length)open(order[Math.floor(Math.random()*order.length)][0],true)}
+ again.onclick=()=>{if(!busy)refresh()}
+ const sources=action('Disponibilidad y obras ocultas',()=>{
   const reset=action('Volver a mostrar ocultos ('+hidden.size+')',()=>{hidden.clear();db.removeItem('wm-hidden');draw();reset.disabled=true;reset.textContent='Ocultos restaurados'})
   dialog(el('h2','Fuentes de Inicio'),el('p','Resultados de la última consulta. La disponibilidad de capítulos se comprueba al abrir una obra.'),...results.map(s=>el('p',s.name+' · '+s.state)),action('Volver a consultar',()=>{by('close').click();refresh()}),reset)
  })
- bar.append(filter,dice,again,sources)
- panel.append(bar,status,grid)
+ function options(){
+  const view=select({grid:'Portadas',list:'Lista con detalles'},db.getItem('feedMode')||'grid',v=>{db.setItem('feedMode',v);layout()})
+  view.setAttribute('aria-label','Vista del inicio')
+  return [el('h3','Inicio'),view,filter,sources]
+ }
+ function layout(){grid.classList.toggle('feedList',db.getItem('feedMode')==='list')}
+ layout();panel.append(status,grid)
  function show(group){
   if(group.length===1)return open(group[0])
   dialog(el('h2',group[0].title),...group.map(r=>action(source(r)+' · '+(r.edition||prefs.lang).toUpperCase(),()=>open(r))))
  }
  function draw(keep=false){
   const blocked=new Set([...hidden,...[...books.values()].map(b=>titleKey(b.title))])
-  const next=mix(rows.filter(r=>!by('filter').value||by('filter').value===r.kind),genre,blocked)
+  const next=mix(rows,genre,blocked)
   const front=keep?order.filter(g=>!blocked.has(titleKey(g[0].title))).map(g=>next.find(n=>n[0].title===g[0].title)||g):[]
   const pinned=new Set(front.map(g=>titleKey(g[0].title)))
   order=[...front,...next.filter(g=>!pinned.has(titleKey(g[0].title)))].slice(0,24)
   dice.disabled=!order.length
-  again.textContent=rows.length?'Mezclar':'Reintentar'
-  again.disabled=busy&&!rows.length
-  status.textContent=order.length?order.length+' sugerencias · '+(busy?'Buscando más…':results.filter(r=>r.ok).length+' fuentes con resultados'):busy?'Consultando catálogos…':'Sin coincidencias. Probá otro género o revisá Fuentes.'
+  again.setAttribute('aria-busy',String(busy))
+  again.disabled=busy
+  status.textContent=order.length?order.length+' sugerencias · '+(busy?'Buscando más…':results.filter(r=>r.ok).length+' fuentes con resultados'):busy?'Consultando catálogos…':'Sin coincidencias. Probá otro género o revisá Configuración.'
   grid.replaceChildren(...order.map(group=>{
    const r=group[0],card=el('article'),btn=action('',()=>show(group)),hide=action('×',()=>{hidden.add(titleKey(r.title));db.setItem('wm-hidden',JSON.stringify([...hidden]));draw()},'hidePick')
    hide.setAttribute('aria-label','Ocultar '+r.title)
    btn.append(cover(prefs.saver?{...r,poster:''}:r),el('b',r.title),el('small',(r.adult?'+18 · ':'')+(group.length>1?group.length+' ediciones':source(r))))
+   const meta=[r.kind,(r.edition||'').toUpperCase(),...(r.genres||[]).slice(0,3)].filter(Boolean)
+   if(meta.length)btn.append(el('small',meta.join(' · '),'feedMeta'))
    card.append(btn,hide);return card
   }))
  }
  async function refresh(){
   ctrl?.abort()
   const local=ctrl=new AbortController(),{lang,adult}=prefs
-  key=JSON.stringify([lang,adult,by('domains').value,by('filter').value,genre]);last=Date.now()
+  key=JSON.stringify([lang,adult,genre]);last=Date.now()
   rows=[];results=[];busy=true;draw()
-  let hosts
-  try{hosts=domainsOf(by('domains').value)}catch{busy=false;draw();status.textContent='Revisá el filtro de sitios.';return}
   const jobs=[]
-  for(const site of directSites.filter(s=>enabled(s,prefs)&&matchDomain(s.host,hosts))){
+  for(const site of directSites.filter(s=>enabled(s,prefs))){
    const state={domain:site.domain,name:site.name,state:'En espera'};results.push(state)
    jobs.push(async()=>{
     if(site.domain==='mangadex.org')return searchDex('',lang,adult,0,genre)
@@ -135,10 +141,12 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
   if(local.signal.aborted)return
   busy=false;draw(true)
  }
- return visible=>{
+ function visibleFeed(visible){
   panel.hidden=!visible
   if(!visible){if(busy){ctrl.abort();key='';busy=false}return}
-  if(key!==JSON.stringify([prefs.lang,prefs.adult,by('domains').value,by('filter').value,genre])||Date.now()-last>300000)refresh()
+  if(key!==JSON.stringify([prefs.lang,prefs.adult,genre])||Date.now()-last>300000)refresh()
   else if(!busy)draw(true)
  }
+ visibleFeed.options=options
+ return visibleFeed
 }

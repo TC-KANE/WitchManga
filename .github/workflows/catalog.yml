@@ -18,5 +18,10 @@ jobs:
       - run: npm ci && npm run build && node --test catalog.test.mjs
       - run: pip install playwright pillow
       - run: CHROMIUM=/usr/bin/google-chrome python3 smoke.py
-      - if: github.event_name == 'workflow_dispatch'
-        run: python3 check_catalog.py && cat report.json
+      - run: CHROMIUM=/usr/bin/google-chrome python3 test7.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: '*.png'
+      - run: python3 check_catalog.py && cat report.json

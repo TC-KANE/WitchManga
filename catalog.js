@@ -1,6 +1,10 @@
 export const adultHost=h=>/(^|\.)(leermanhwas\.com|manhwa18\.com|manwha18\.com)\.?$/i.test(h)
 export const directSites=[
  ['Olympus','olympusxyz.com','es','/',/^\/series\/[\w-]+\/?$/],
+ ['Lector XD','lectorxd.com','es','/catalogo',/^\/(?:manga|manhwa|manhua|comic)\/[\w-]+\/?$/],
+ ['Ragnarok Scanlation','ragnarokscanlation.org','en','/',/^\/series\/[\w-]+\/?$/],
+ ['VerManwha · sin verificar','vermanwha.com','es','/',/^\/(?:manga|manhwa|manwha|series)\/[\w-]+\/?$/],
+ ['ManwhaWeb · sin verificar','manwhaweb.com','es','/',/^\/(?:manga|manhwa|manwha|series)\/[\w-]+\/?$/],
  ['ManhwaWeb','manhwaweb.com','es'],
  ['TMO · LectorTMO (alternativa)','lectortmo.online','es'],
  ['LeerManhwas','leermanhwas.com','es','/search/?s={q}',/^\/manhwa\/[\w-]+\/?$/],
@@ -31,3 +35,4 @@ export function configureCatalog(routes={}){
  }
  for(const site of directSites)site.path=routes[site.domain]??original.get(site.domain)
 }
+

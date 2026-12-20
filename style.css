@@ -376,3 +376,20 @@ body:has(.series[open]){overflow:hidden}
 .suggestGrid .hidePick{position:absolute;right:5px;top:5px;border-radius:50%;background:#100d11db;color:white;min-height:34px;width:34px;padding:0;font-size:20px}
 @media(min-width:650px){.suggestBar select{flex:2}}
 @media(max-width:385px){#tabs button{font-size:clamp(8px,2.36vw,9px);letter-spacing:-.4px}}
+#quick{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;gap:10px;margin:0 auto 18px;max-width:500px}
+#quick button{min-width:0;min-height:46px;border-radius:16px;padding:0 5px;display:flex;justify-content:center;align-items:center}
+#quick button[aria-expanded=true]{color:var(--pink);border-color:var(--accent)}
+#quick svg{width:21px;height:21px}
+@media(prefers-reduced-motion:no-preference){#reloadFeed[aria-busy=true] svg{animation:turnFeed 1.2s linear infinite}}
+@keyframes turnFeed{to{transform:rotate(360deg)}}
+#details select[aria-label$="Inicio"],#details select[aria-label="Vista del inicio"]{width:100%;margin:4px 0}
+#searchFilters select,#searchFilters #domains,#discover .search{min-width:0}
+#searchFilters #siteOptions{max-height:38dvh;overflow:auto;overscroll-behavior:contain}
+#suggestions>small{color:var(--muted)}
+.suggestGrid .feedMeta{color:var(--pink)}
+.suggestGrid.feedList{grid-template-columns:repeat(auto-fit,minmax(min(100%,355px),1fr));gap:10px}
+.suggestGrid.feedList article{background:var(--panel);border:1px solid var(--border);border-radius:16px}
+.suggestGrid.feedList article>button:first-child{grid-template-columns:80px minmax(0,1fr);grid-template-rows:1fr auto 1fr;gap:5px 14px;padding:10px 38px 10px 10px;align-items:center}
+.feedList .cover{grid-row:1/4}
+.feedList b{align-self:end}
+.feedList .feedMeta{align-self:start}

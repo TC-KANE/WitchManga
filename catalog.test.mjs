@@ -37,3 +37,13 @@ test('chapter recovery respects language, chapter, and volume',()=>{
  assert.ok(equivalent(c,{...c,id:'b',lang:'es-la'}))
  for(const change of [{number:11},{volume:3},{lang:'en'},{external:'https://a.test'}])assert.ok(!equivalent(c,{...c,id:'b',...change}))
 })
+
+test('direct sources follow edition and recognize work URLs',()=>{
+ for(const [host,lang,path] of [['lectorxd.com','es','/manhwa/estrella'],['ragnarokscanlation.org','en','/series/star/'],['manwhaweb.com','es','/manhwa/luz'],['vermanwha.com','es','/manga/luz']]){
+  const s=siteFor(host)
+  assert.ok(enabled(s,{lang}))
+  assert.ok(!enabled(s,{lang:lang==='es'?'en':'es'}))
+  assert.ok(s.pattern.test(path))
+  assert.ok(!s.pattern.test(path+'/leer/1'))
+ }
+})
