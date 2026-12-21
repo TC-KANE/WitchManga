@@ -43,7 +43,7 @@ function cover(b){
  return wrap
 }
 import {extras} from './extras'
-const device=extras({el,dialog,action,toast,backup,books,active:()=>active,openBook,settings})
+const device=extras({el,dialog,action,toast,backup,books,covers,active:()=>active,openBook,settings})
 const log=journal({active:()=>active,el,action,dialog,save,list,books,reading:()=>!!active&&!modal.open,visible:b=>(!b.adult||prefs.adult),manga:true})
 import {discoveryFeed} from './discoveryFeed'
 let section='home',searchOpen=false
