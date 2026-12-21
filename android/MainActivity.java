@@ -71,6 +71,15 @@ public final class MainActivity extends Activity {
     return true;
    }catch(Exception e){return false;}
   }
+  @JavascriptInterface public void readingWidget(String title,String detail,int progress){
+   android.content.Context ctx=MainActivity.this.getApplicationContext();
+   android.appwidget.AppWidgetManager manager=android.appwidget.AppWidgetManager.getInstance(ctx);
+   ctx.getSharedPreferences("reading",0).edit().putString("title",title).putString("detail",detail).putInt("percent",progress).apply();
+   for(ResumeWidget provider:new ResumeWidget[]{new ResumeWidget(),new ReadingCard()}){
+    int[] ids=manager.getAppWidgetIds(new android.content.ComponentName(ctx,provider.getClass()));
+    if(ids.length>0)provider.onUpdate(ctx,manager,ids);
+   }
+  }
   @JavascriptInterface public boolean resumeRequested(){return consumeResume();}
   @JavascriptInterface public void updates(){
    runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/TC-KANE/WitchManga/releases/latest")));}catch(Exception ignored){notifyUser("No hay navegador disponible.");}});
@@ -83,11 +92,20 @@ public final class MainActivity extends Activity {
    }catch(Exception ignored){notifyUser("Usá el PIN de tu perfil.");}});
   }
  }
+ public static class ReadingCard extends ResumeWidget {}
  public static class ResumeWidget extends android.appwidget.AppWidgetProvider {
   @Override public void onUpdate(android.content.Context ctx,android.appwidget.AppWidgetManager manager,int[] ids){
-   android.widget.RemoteViews views=new android.widget.RemoteViews(ctx.getPackageName(),ctx.getResources().getIdentifier("resume_widget","layout",ctx.getPackageName()));
+   android.widget.RemoteViews views=new android.widget.RemoteViews(ctx.getPackageName(),ctx.getResources().getIdentifier(this instanceof ReadingCard?"reading_widget":"resume_widget","layout",ctx.getPackageName()));
    Intent intent=new Intent(ctx,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("resume",true);
    views.setOnClickPendingIntent(android.R.id.text1,android.app.PendingIntent.getActivity(ctx,72,intent,android.app.PendingIntent.FLAG_IMMUTABLE|android.app.PendingIntent.FLAG_UPDATE_CURRENT));
+   android.content.SharedPreferences prefs=ctx.getSharedPreferences("reading",0);
+   String title=prefs.getString("title","");
+   int progress=prefs.getInt("percent",0);
+   views.setTextViewText(android.R.id.title,title.isEmpty()?"Seguir leyendo":title);
+   if(this instanceof ReadingCard){
+    views.setTextViewText(android.R.id.summary,title.isEmpty()?"Abrir WitchManga":prefs.getString("detail","")+" · "+progress+"%");
+    views.setProgressBar(android.R.id.progress,100,progress,false);
+   }else if(!title.isEmpty())views.setTextViewText(android.R.id.text2,"WitchManga · "+progress+"%");
    manager.updateAppWidget(ids,views);
   }
  }

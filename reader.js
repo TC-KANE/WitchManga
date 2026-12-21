@@ -28,7 +28,7 @@ $('help').onclick=()=>dialog(el('h2','WitchManga'),el('p','Escribí un título e
 const books=new Map(),covers=new Map()
 let active,book,epoch=0,busy=false,available=true
 const key=b=>'witchmanga:'+b.id
-function save(b){try{localStorage.setItem(key(b),JSON.stringify(b));return true}catch{toast('No se pudo guardar. Revisá el espacio disponible.');return false}}
+function save(b){try{localStorage.setItem(key(b),JSON.stringify(b));window.refreshReading?.();return true}catch{toast('No se pudo guardar. Revisá el espacio disponible.');return false}}
 const pct=b=>b.finished?100:b.started?Math.min(99,Math.max(1,Math.round(b.page*100/b.count))):0
 const progress=b=>b.started?'Pág. '+b.page+' de '+b.count+' · '+pct(b)+'%':'Sin empezar'
 if(window.ResizeObserver)new ResizeObserver(([entry])=>{
@@ -92,6 +92,7 @@ function wireCard(card,b){
  card.onclick=e=>{if(!modal.open&&(!blocked||e.detail===0))enter()}
 }
 function list(){
+ window.refreshReading?.()
  badge()
  const profile=section==='profile',home=section==='home'
  const searching=searchOpen||!!$('query').value.trim()
