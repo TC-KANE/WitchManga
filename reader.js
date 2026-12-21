@@ -136,17 +136,18 @@ function list(){
   if($('filter').value&&$('filter').value!==b.kind||!norm([b.title,b.author,b.original,...(b.genres||[])].join(' ')).includes(norm($('query').value)))continue
   const card=el('div','','card');card.tabIndex=0;card.setAttribute('role','button')
   wireCard(card,b)
-  card.setAttribute('aria-label',b.title+' · '+progress(b))
-  card.append(cover(b),el('b',(b.favorite?'♥ ':'')+b.title))
-  card.append(el('small',[b.kind,b.source==='Web'?new URL(b.url).hostname:b.source||b.type,b.adult?'+18':''].filter(Boolean).join(' · ')))
-  if(b.fresh)card.querySelector('.cover').append(el('small','Nuevo','studyFlag'))
-  if(b.chapter)card.append(el('em',b.chapter.label))
+  const origin=b.source==='Web'?new URL(b.url).hostname.replace(/^www\./,''):b.source||b.type
+  const chapter=b.chapter?.label||(b.finished?'Terminada':'Sin empezar')
+  const percent=b.finished||b.chapter&&b.history?.[b.chapter.id]?.done?100:b.started&&b.count>0?pct(b):0
+  card.setAttribute('aria-label',[b.title,origin,chapter,percent+'%',b.adult?'+18':'',b.fresh?'Nuevo':''].filter(Boolean).join(' · '))
+  const art=cover(b)
+  art.querySelector('span')?.replaceChildren('✦')
+  card.append(art,el('b',b.title),el('small',origin,'origin'))
   card.append(action('•••',e=>{e.stopPropagation();info(b)},'manage'))
   card.lastChild.setAttribute('aria-label','Ficha de '+b.title)
-  if(b.started||b.finished){
-   const line=el('div','','readingLine'),track=el('div'),fill=el('span')
-   fill.style.width=pct(b)+'%';track.append(fill);line.append(track,el('em',pct(b)+'%'));card.append(line)
-  }else card.append(el('em','Sin empezar'))
+  const line=el('div','','chapterSummary')
+  line.append(el('span',chapter),el('em',percent+'%'))
+  card.append(line)
   grid.append(card)
  }
  if(n&&!grid.children.length){

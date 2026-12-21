@@ -103,9 +103,10 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
   grid.replaceChildren(...order.map(group=>{
    const r=group[0],card=el('article'),btn=action('',()=>show(group)),hide=action('×',()=>{hidden.add(titleKey(r.title));db.setItem('wm-hidden',JSON.stringify([...hidden]));draw()},'hidePick')
    hide.setAttribute('aria-label','Ocultar '+r.title)
-   btn.append(cover(prefs.saver?{...r,poster:''}:r),el('b',r.title),el('small',(r.adult?'+18 · ':'')+(group.length>1?group.length+' ediciones':source(r))))
-   const meta=[r.kind,(r.edition||'').toUpperCase(),...(r.genres||[]).slice(0,3)].filter(Boolean)
-   if(meta.length)btn.append(el('small',meta.join(' · '),'feedMeta'))
+   const art=cover(prefs.saver?{...r,poster:''}:r)
+   art.querySelector('span')?.replaceChildren('✦')
+   btn.append(art,el('b',r.title),el('small',source(r),'origin'))
+   btn.setAttribute('aria-label',[r.title,source(r),r.adult?'+18':''].filter(Boolean).join(' · '))
    card.append(btn,hide);return card
   }))
  }

@@ -508,3 +508,8 @@ body:has(.series[open]){overflow:hidden}
 #details .prefBody button[aria-pressed=true]{background:#9d203c;color:white}
 #details .prefBody .choice{flex-wrap:wrap}
 #details .prefBody .choice button{flex:1 0 70px}
+#grid .card .origin,.suggestGrid .origin{display:block;color:var(--muted);font-size:11px;font-weight:500;line-height:1.4;overflow-wrap:anywhere}
+#grid .chapterSummary{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin-top:auto;padding-top:7px;line-height:1.4;font-size:11px;font-weight:600}
+#grid .chapterSummary span{min-width:0;overflow-wrap:anywhere}
+#grid .chapterSummary em{color:var(--pink);font-style:normal;font-size:12px;font-weight:700;margin:0;flex:none}
+#grid .card .cover span,.suggestGrid .cover span{font-size:28px}

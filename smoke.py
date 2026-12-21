@@ -59,6 +59,8 @@ with sync_playwright() as p:
  t.select_option('[aria-label="Género de Inicio"]','Fantasy')
  t.click('#close')
  expect(t.locator('.suggestGrid article')).to_have_count(1)
+ expect(t.locator('.suggestGrid article .origin')).to_have_text('peppercarrot.com')
+ expect(t.locator('.feedMeta')).to_have_count(0)
  t.click('.hidePick')
  expect(t.locator('.suggestGrid article')).to_have_count(0)
  t.click('#appearance')
@@ -131,6 +133,8 @@ with sync_playwright() as p:
  select('.chapterControls select[aria-label^="Orden"]','asc')
  expect(t.locator('.episode b').first).to_have_text('Chapter 1')
  exact('＋ Pendiente');click('#close');click('[data-tab=wish]');check('.card')
+ expect(t.locator('.card .origin')).to_have_text('comic.test')
+ expect(t.locator('.card .chapterSummary em')).to_have_text('0%')
  click('.card');expect(t.locator('.episode b').first).to_have_text('Chapter 1')
  click('#close');click('.manage');select('#details select:first-of-type','drop');click('#close')
  assert t.locator('#tabs button').count()==5
