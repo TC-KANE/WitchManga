@@ -1,5 +1,6 @@
 import {health,clearHealth} from './health'
 import {titleKey} from './continuity'
+import {sourceOrder} from './metadata'
 import {searchDex,pepper,acceptLanguage} from './sources'
 import {directSites,enabled} from './catalog'
 
@@ -19,7 +20,7 @@ export function grouped(rows){
   if(!groups.has(key))groups.set(key,[])
   groups.get(key).push(row)
  }
- return [...groups.values()]
+ return [...groups.values()].map(sourceOrder)
 }
 export function browse({el,action,select,dialog,modal,prefs,books,chapterList,kind,updateLinks}){
  const css=el('style',`
@@ -49,7 +50,7 @@ export function browse({el,action,select,dialog,modal,prefs,books,chapterList,ki
   const data=el('div','','sourceData')
   for(const site of directSites.filter(s=>enabled(s,prefs)).sort((a,b)=>health(b.domain).score-health(a.domain).score)){
    const row=el('div'),h=health(site.domain)
-   row.append(el('b',site.name+(site.adult?' +18':'')),el('small',[h.label,h.ms?h.ms+' ms':'',h.at?new Date(h.at).toLocaleString('es-AR'):''].filter(Boolean).join(' · ')))
+   row.append(el('b',site.name+(site.adult?' +18':'')),el('small',[site.external?'Visor oficial':h.label,h.ms?h.ms+' ms':'',h.at?new Date(h.at).toLocaleString('es-AR'):''].filter(Boolean).join(' · ')))
    data.append(row)
   }
   const status=el('p','Resultados de las consultas de este dispositivo durante los últimos siete días. Una respuesta no garantiza que todas las páginas estén disponibles.')

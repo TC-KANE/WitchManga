@@ -4,7 +4,7 @@ En **Biblioteca → Colecciones** están **Terminadas** y **Abandonados**. Marc�
 
 En **Inicio**, tocá la lupa para buscar y filtrar por sitio. **Sorprendeme** elige una obra y abre su primer capítulo compatible si está disponible. La flecha circular renueva las sugerencias. En **Configuración → Inicio** podés cambiar la vista, elegir el género y revisar la disponibilidad de cada fuente. Las obras guardadas y abandonadas quedan fuera de las sugerencias. El idioma y el filtro de contenido se mantienen. Algunos sitios requieren su propio visor.
 
-Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión 0.8.3 de THE COVENANT · En pruebas.
+Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión 0.8.8 de THE COVENANT.
 
 **[Descargar para Android](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.apk)** · **[Descargar para Windows x64](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.exe)** · [Todas las versiones](https://github.com/TC-KANE/WitchManga/releases)
 
@@ -17,12 +17,16 @@ En Inicio, escribí un título. Después de una pausa breve aparecen coincidenci
 - **Idioma** limita las búsquedas a las ediciones identificadas en español o inglés por el catálogo, el enlace o los metadatos de la página. Elegí Ambos para incluir resultados sin idioma confirmado.
 - **Filtros** permite elegir idioma, categoría y uno o más dominios separados por comas. También podés tocar un dominio de los resultados. Dejá el campo vacío para volver a buscar en toda la web.
 - **Buscar en un sitio** está debajo del buscador. Elegí un dominio de los resultados o de tu biblioteca, o escribí uno nuevo. Tocá **Toda la web** para quitar la restricción. Si el sitio todavía no aparece en los buscadores, podés pegar el enlace público de la obra directamente en Inicio.
-- **Ficha de la obra** muestra el título, el dominio, la portada, la descripción y el idioma cuando están disponibles. Si hay varias ediciones, tocá el resultado del sitio que quieras leer. Cada fuente tiene su propia ficha y progreso.
+- **Ficha de la obra** muestra el título, el dominio, la portada, la descripción y el idioma cuando están disponibles. Las ediciones de una misma obra se ordenan por capítulos listados únicos en el idioma elegido. Los conteos parciales se indican; no garantizan que las imágenes de cada capítulo estén disponibles. Las ediciones restantes se conservan como alternativas. Cada fuente tiene su propia ficha y progreso.
 - **Capítulos** permite filtrar, desplazarte por la lista y elegir Desde el primero o Desde el último. La app recuerda el orden.
 
 ### Fuentes directas
 
-Tocá el nombre para buscar dentro de ese dominio o ↗ para abrir su visor en el navegador. El selector se adapta al idioma. Incluye Olympus, ManhwaWeb, LectorTMO (alternativa independiente al antiguo TMO), WEBTOON, MANGA Plus, MangaDex, MoarManga, Pepper & Carrot, Asura Scans, MangaToon, Tapas y GlobalComix. LeerManhwas en español y Manhwa18 en inglés requieren habilitar +18 en Ajustes.
+Tocá el nombre para buscar dentro de ese dominio o ↗ para abrir su visor en el navegador. El selector se adapta al idioma. Incluye Olympus, ManhwaWeb, LectorTMO (alternativa independiente al antiguo TMO), WEBTOON, MANGA Plus, MangaDex, MoarManga, Pepper & Carrot, Asura Scans, MangaToon, Tapas y GlobalComix. LeerManhwas en español y Manhwa18 en inglés requieren habilitar +18 en Ajustes. Se incorporaron Tappytoon, VIZ/Shonen Jump, Manta, Comikey, K MANGA, Pocket Comics, Toomics y Lezhin Comics como catálogos de enlace al visor del editor, junto a MANGA Plus. El acceso depende de cada plataforma, sus regiones y licencias; no se desbloquea contenido ni se presupone que los capítulos sean gratuitos. Toomics y Lezhin están ocultos sin +18.
+
+### Rendimiento y cobertura (0.8.8)
+
+La capa de consultas local, inspirada en la separación de fuentes de [Kotatsu](https://github.com/KotatsuApp/kotatsu-parsers) (proyecto archivado), comparte solicitudes simultáneas de metadatos, usa una caché RAM acotada y limita las consultas a cuatro concurrentes. El buscador muestra resultados progresivamente y compara hasta doce ediciones (cuatro en ahorro de datos). Los capítulos que solo existen como enlaces al visor o cuya disponibilidad no se pudo verificar se diferencian de los listados internos. Un 403 no se intenta eludir; se conserva la ficha y se ofrecen opciones de recuperación. La lectura vertical solicita imágenes al acercarse a ellas, y el modo ahorro limita aún más la precarga. No se incluyó código ni el catálogo completo de Kotatsu.
 
 La búsqueda combina resultados web y catálogos públicos. Algunas fuentes solo muestran títulos recientes, requieren iniciar sesión o limitan las consultas externas. En esos casos usá la flecha. En Olympus, «Por confirmar» señala números intermedios deducidos del total y los extremos publicados. También podés escribir el número en la ficha para intentar abrirlo directamente.
 

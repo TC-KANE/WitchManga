@@ -15,10 +15,18 @@ export const directSites=[
  ['MangaToon','mangatoon.mobi','both','/{lang}/',/^\/(?:es|en)\/[^/]+$/],
  ['WEBTOON','www.webtoons.com','both','/{lang}/'],
  ['MangaDex','mangadex.org','both'],
- ['MANGA Plus','mangaplus.shueisha.co.jp','both'],
+ ['MANGA Plus','mangaplus.shueisha.co.jp','both','/',null,true],
  ['MoarManga','www.moarmanga.com','es','/es/'],
- ['Pepper & Carrot','www.peppercarrot.com','both','/{lang}/']
-].map(([name,host,lang,path='/',pattern])=>({name,host,lang,path,pattern,domain:host.replace(/^www\./,''),adult:adultHost(host)}))
+ ['Pepper & Carrot','www.peppercarrot.com','both','/{lang}/'],
+ ['Tappytoon','www.tappytoon.com','en','/en/comics/home',null,true],
+ ['VIZ · Shonen Jump','www.viz.com','en','/shonenjump',null,true],
+ ['Manta','manta.net','en','/en',null,true],
+ ['Comikey','comikey.com','en','/comics/',null,true],
+ ['K MANGA','kmanga.kodansha.com','en','/',null,true],
+ ['Pocket Comics','www.pocketcomics.com','en','/',null,true],
+ ['Toomics','toomics.com','both','/',null,true,true],
+ ['Lezhin Comics','www.lezhinus.com','en','/en',null,true,true]
+].map(([name,host,lang,path='/',pattern,external=false,mature=false])=>({name,host,lang,path,pattern,external,domain:host.replace(/^www\./,''),adult:mature||adultHost(host)}))
 export const enabled=(s,p)=>!s||(!s.adult||p.adult)&&(p.lang==='both'||s.lang==='both'||p.lang===s.lang)
 export const siteFor=h=>directSites.find(s=>h===s.domain||h.endsWith('.'+s.domain))
 export const catalogURL=(s,lang,q)=>'https://'+s.host+(s.path.includes('{q}')&&!q?'/':s.path.replace('{lang}',lang==='en'?'en':'es').replace('{q}',encodeURIComponent(q).replaceAll('%20','+')))
