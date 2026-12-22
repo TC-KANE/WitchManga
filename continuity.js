@@ -1,5 +1,5 @@
 import {priority} from './health'
-import {episodes,webBook,searchDex,images,olympusTitle} from './sources'
+import {episodes,resolveSource,searchDex,images,isOffline} from './sources'
 import {catalogTasks,spanishSeries} from './discovery'
 export async function wifi(){
  try{
@@ -18,10 +18,11 @@ export function titleKey(s){
 const language=l=>l==='es-la'?'es':l
 const number=c=>c.number??c.num??Number(c.label.match(/(?:cap(?:ítulo|itulo)?|ch(?:apter)?|episode|episodio)[. #:-]*(\d+(?:\.\d+)?)/i)?.[1])
 export function equivalent(a,b){
- return a.id!==b.id&&!b.external&&language(a.lang)===language(b.lang)&&number(a)===number(b)
+ return a.id!==b.id&&!b.external&&!b.locked&&!b.inferred&&language(a.lang)===language(b.lang)&&number(a)===number(b)
   &&(!a.volume&&!b.volume||String(a.volume)===String(b.volume))
 }
 export async function recover({b,c,rows,candidates,allow,valid,decode}){
+ if(isOffline())return
  const lang=language(c.lang),name=titleKey(b.title)
  if(!name||!Number.isFinite(number(c))||!['es','en'].includes(lang))return
  const tried=new Set([b.url])
@@ -44,7 +45,7 @@ export async function recover({b,c,rows,candidates,allow,valid,decode}){
    if(!hit.url||tried.has(hit.url)||hit.adult&&!allow||hit.state==='drop'||hit.source==='WEBTOON'||titleKey(hit.title)!==name)continue
    tried.add(hit.url)
    try{
-    const [book,chapters]=hit.source?[{...hit}]:new URL(hit.url).hostname==='olympusxyz.com'?[await olympusTitle(hit.url,allow)]:await webBook(hit.url,lang,allow)
+    const [book,chapters]=await resolveSource(hit,lang,allow)
     if(titleKey(book.title)!==name||book.adult&&!allow)continue
     const result=await attempt(book,chapters||await episodes(book,lang,allow))
     if(result)return result

@@ -135,6 +135,22 @@ with sync_playwright() as p:
  assert t.locator('#viewport .panelImage').get_attribute('src').startswith('blob:')
  assert not errors,errors
  print('PASS · biblioteca, filtros, idioma, +18, descargas y reanudación')
+ # Cold reload with persistent local metadata; no source requests in offline mode.
+ click('#back')
+ t.evaluate("localStorage.setItem('wr-options',JSON.stringify({...JSON.parse(localStorage.getItem('wr-options')),offline:true}))")
+ requests.clear()
+ t.reload()
+ click('[data-tab=all]')
+ t.locator('.card').filter(has_text='Sample safe').click()
+ expect(t.locator('.chapterPane')).to_contain_text('Datos guardados · sin conexión')
+ check('.download:has-text("✓")')
+ exact('Continuar');check('#viewport .panelImage')
+ assert t.locator('#viewport .panelImage').get_attribute('src').startswith('blob:')
+ assert not requests,requests
+ t.evaluate("localStorage.setItem('wr-options',JSON.stringify({...JSON.parse(localStorage.getItem('wr-options')),offline:false}))")
+ # Keep the same reader state; re-enable live policy for the rest of the suite.
+ print('PASS · caché persistente sin red y descarga intacta después de reiniciar')
+
 
  click('#back');t.fill('#query','https://example.org/serie');click('.netHit')
  expect(t.locator('.episode')).to_have_count(2)

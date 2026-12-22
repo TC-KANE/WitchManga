@@ -1,0 +1,68 @@
+import {load} from '../transport'
+import {adultHost,siteFor} from '../../catalog'
+import {bestTitle} from '../../metadata'
+import {publicLink,parseSite} from '../../openweb'
+import {acceptLanguage} from '../policy.mjs'
+import {clearRequest} from '../../requests'
+const parsed=new Map()
+async function webData(url,lang,allow){
+ if(!allow&&adultHost(new URL(url).hostname))throw Error("Contenido restringido.")
+ const key=[lang,allow,url].join('|'),old=parsed.get(key)
+ if(old&&old.until>Date.now())return old.value
+ if(parsed.size>=36)parsed.delete(parsed.keys().next().value)
+ let base=url
+ const value=load('web:'+url,false,final=>base=publicLink(final)||url).then(html=>{
+  const d=parseSite(html,base,lang,allow)
+  if(!d.pages.length&&!d.chapters.length)parsed.delete(key)
+  return d
+ })
+ parsed.set(key,{value,until:Date.now()+90000})
+ try{return await value}catch(e){parsed.delete(key);throw e}
+}
+export async function webBook(raw,lang,allow,kind,hit={}){
+ const url=publicLink(raw)
+ if(!url)throw Error('Usá una dirección HTTPS pública.')
+ const host=new URL(url).hostname
+ if(!allow&&(siteFor(host)?.adult||adultHost(host)))throw Error('Contenido restringido.')
+ const b={url,ref:url,source:'Web',title:bestTitle(url,'',hit.title),kind:kind||'Manga',author:host,poster:hit.poster||'',adult:!!hit.adult,edition:hit.edition||'und',titleProvisional:!!hit.titleProvisional||!hit.title||hit.title.includes(' · Abrir enlace')}
+ if(siteFor(host)?.external){b.externalOnly=true;b.issue='La lectura se realiza en el visor oficial de esta fuente.';return [b,[]]}
+ try{
+  const d=await webData(url,lang,allow)
+  Object.assign(b,{title:bestTitle(url,d.title,hit.title),description:d.description,adult:b.adult||d.adult,edition:d.language==='und'?b.edition:d.language,poster:d.poster?'web:'+d.poster:b.poster,titleProvisional:!d.title&&(!hit.title||!!hit.titleProvisional)})
+  if(!kind)b.kind=({manhwa:'Manhwa',manhua:'Manhua',comic:'Cómic'})[(d.description.slice(0,220)+' '+d.title+' '+url).toLowerCase().match(/manhwa|manhua|comic/)?.[0]]||'Manga'
+  return [b,d.chapters.filter(c=>acceptLanguage(lang,c.lang))]
+ }catch(e){
+  if(e.message==='Contenido restringido.')throw e
+  b.issue=e.message;return [b,[]]
+ }
+}
+
+async function chapters(b,{lang,adult:allow,force}){
+ if(force){parsed.delete([lang,allow,b.url].join("|"));clearRequest("web:"+b.url)}
+  const d=await webData(b.url,lang,allow)
+  b.adult=!!b.adult||!!d.adult;b.description=d.description||b.description;b.edition=d.language; b.title=bestTitle(b.url,d.title,b.title);if(d.title)b.titleProvisional=false;delete b.issue
+  if(d.poster&&!b.poster)b.poster='web:'+d.poster
+  return d.chapters.filter(c=>acceptLanguage(lang,c.lang))
+
+}
+async function pages(b,c,{adult:allow}){
+  const d=await webData(c.id,c.lang,allow)
+  if(d.language!=='und'&&c.lang!=='und'&&d.language!==c.lang)throw Error('El capítulo está en otro idioma.')
+  if(!d.pages.length){
+   parsed.delete([c.lang,allow,c.id].join('|'))
+   throw Error(d.partial?'El sitio solo entrega una vista previa. Abrí el capítulo completo en su visor.':'El sitio no entregó páginas de lectura. Probá su visor u otra fuente.')
+  }
+  if(new URL(c.id).hostname==='www.moarmanga.com'){
+   for(const dir of ['next','prev']){
+    const adjacent=d.chapters.find(x=>x.nav===dir)
+    c[dir]=adjacent?{...adjacent,next:undefined,prev:undefined}:undefined
+   }
+  }
+  return d.pages
+
+}
+export function parsedRetry(c,allow){parsed.delete([c.lang,allow,c.id].join("|"));clearRequest('web:'+c.id)}
+
+
+export const webAdapter={id:'Web',label:'Fuentes web públicas',mode:'public',match:()=>true,resolve:(hit,ctx)=>webBook(hit.url,ctx.lang,ctx.adult,ctx.kind||hit.kind,hit),chapters,pages}
+

@@ -1,7 +1,7 @@
 import {directSites,enabled,siteFor,catalogURL} from './catalog'
 import {publicLink} from './openweb'
 import {request} from './discovery'
-import {searchDex,pepper} from './sources'
+import {searchDex,pepper,isOffline,localBooks} from './sources'
 import {titleKey} from './continuity'
 import {grouped} from './picks'
 import {localStorage as db} from './space'
@@ -113,8 +113,13 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
  async function refresh(){
   ctrl?.abort()
   const local=ctrl=new AbortController(),{lang,adult}=prefs
-  key=JSON.stringify([lang,adult,genre]);last=Date.now()
+  key=JSON.stringify([lang,adult,genre,isOffline()]);last=Date.now()
   rows=[];results=[];busy=true;draw()
+  if(isOffline()){
+   rows=await localBooks(lang,adult)
+   if(local.signal.aborted)return
+   busy=false;results=[{name:'Caché local',state:'Sin conexión',ok:!!rows.length}];draw();status.textContent=order.length?order.length+' sugerencias guardadas · sin conexión':'Sin sugerencias guardadas. Tu biblioteca sigue disponible.';return
+  }
   const jobs=[],pending=[]
   for(const site of directSites.filter(s=>enabled(s,prefs))){
    const state={domain:site.domain,name:site.name,state:'En espera'};results.push(state)
@@ -174,7 +179,7 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
  function visibleFeed(visible){
   panel.hidden=!visible
   if(!visible){if(busy){ctrl.abort();key='';busy=false}return}
-  if(key!==JSON.stringify([prefs.lang,prefs.adult,genre])||Date.now()-last>300000)refresh()
+  if(key!==JSON.stringify([prefs.lang,prefs.adult,genre,isOffline()])||Date.now()-last>300000)refresh()
   else if(!busy)draw(true)
  }
  visibleFeed.options=options

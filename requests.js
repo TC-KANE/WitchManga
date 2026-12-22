@@ -1,6 +1,7 @@
 // Shared, bounded transport for metadata and catalogues. No content is persisted.
 // Cancelling the final consumer aborts the underlying request. Images are separate.
 import {noteResponse} from './health'
+import {isOffline,offlineError} from './core/policy.mjs'
 export const via=url=>url.startsWith('web:')?'/web?url='+encodeURIComponent(url.slice(4)):'/remote?url='+encodeURIComponent(url)
 const pending=new Map(),cache=new Map(),queue=[],cooldown=new Map()
 const LIMIT=4,MAX_CACHE=5*1024*1024,MAX_ENTRIES=48
@@ -20,6 +21,7 @@ export function clearRequest(url){remove(url);cooldown.delete(url)}
 function pump(){
  while(running<LIMIT&&queue.length){
   const job=queue.shift()
+  if(isOffline()){job.reject(offlineError());continue}
   if(job.controller.signal.aborted){job.reject(cancelled());continue}
   running++
   execute(job).then(job.resolve,job.reject).finally(()=>{running--;pump()})
@@ -53,6 +55,7 @@ async function execute({url,controller,ttl}){
  finally{clearTimeout(timer);if(!controller.signal.aborted||expired)noteResponse(url,expired?408:status,performance.now()-start)}
 }
 export function requestSource(url,{signal,ttl=90000,max=8000000}={}){
+ if(isOffline())return Promise.reject(offlineError())
  if(signal?.aborted)return Promise.reject(cancelled())
  const previous=cache.get(url)
  if(previous?.until>Date.now()){
@@ -85,3 +88,5 @@ export function requestSource(url,{signal,ttl=90000,max=8000000}={}){
   job.promise.then(value=>{job.settled=true;value.text.length<=max?finish(resolve,value):finish(reject,Error('Respuesta demasiado grande.'))},e=>{job.settled=true;finish(reject,e)})
  })
 }
+
+export function pauseRequests(){for(const job of pending.values())job.controller.abort()}

@@ -52,7 +52,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: npm ci && npm run build && node --test catalog.test.mjs
+      - run: npm ci && npm run build && node --test catalog.test.mjs core.test.mjs
       - run: |
           python3 -m pip install playwright pillow
           CHROMIUM="$(command -v google-chrome)" python3 smoke.py

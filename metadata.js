@@ -18,6 +18,7 @@ export function bestTitle(url,metadata,hitTitle){
  return usefulTitle(metadata,url)||usefulTitle(hitTitle,url)||humanTitle(url)||'Obra sin título confirmado'
 }
 export function chapterEvidence(rows,lang){
+ if(rows.stale)return {stale:true,internal:0,external:0,partial:!!rows.more}
  const valid=rows.filter(c=>!c.inferred&&!c.locked&&['es','es-la','en'].includes(c.lang)&&(lang==='both'||lang===c.lang||lang==='es'&&c.lang==='es-la'))
  const key=c=>{
   const match=String(c.label||'').match(/(?:chapter|cap[ií]tulo|cap\.?|ch\.?|episode|episodio|ep\.?|issue)[\s.:#-]*(\d+(?:[.,]\d+)?)/i)
@@ -36,6 +37,7 @@ export function sourceOrder(rows){
 }
 export function evidenceLabel(e){
  if(!e)return ''
+ if(e.stale)return 'Datos guardados · sin comprobar'
  if(e.blocked)return 'Acceso restringido'
  if(e.internal)return (e.partial?'Al menos ':'')+e.internal+' cap. listados'
  if(e.external)return e.external+' cap. en visor'
