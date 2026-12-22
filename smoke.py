@@ -19,6 +19,13 @@ with sync_playwright() as p:
   url=urllib.parse.parse_qs(urllib.parse.urlsplit(r.request.url).query)['url'][0]
   requests.append(url)
   if url=="https://primary.test/chapter-1":return r.fulfill(status=404)
+  if url=='https://lectorxd.com/manga/el-hijo-de-la-familia-noble':return r.fulfill(status=403)
+  if 'bing.com/search?' in url and 'Atlas' in url:
+   return r.fulfill(body='<rss><channel>'+''.join('<item><title>Atlas</title><link>https://'+host+'.test/manga/atlas</link></item>' for host in ['abreviado','completo'])+'</channel></rss>')
+  if url.endswith('/manga/atlas'):
+   n=8 if 'completo.' in url else 2
+   return r.fulfill(body='<html lang="en"><title>Atlas</title>'+''.join('<a href="/chapter-'+str(i)+'">Chapter '+str(i)+'</a>' for i in range(1,n+1))+'</html>')
+
   if 'bing.com/search?' in url and 'Orion' in url:
    return r.fulfill(body='<rss><channel>'+''.join('<item><title>Orion</title><link>https://'+host+'.test/manga/orion</link></item>' for host in ['castellano','english','unknown'])+'</channel></rss>')
   if url.endswith('/manga/orion'):
@@ -101,6 +108,21 @@ with sync_playwright() as p:
  expect(t.locator('.netHit')).to_have_attribute('data-host','comic.test')
  click('#resetSites');click('#filters')
  print('PASS · búsqueda unificada y selección de dominio')
+ t.fill('#query','Atlas')
+ expect(t.locator('.netHit')).to_have_count(2)
+ expect(t.locator('.resultGroup > .netHit').first).to_have_attribute('data-host','completo.test')
+ expect(t.locator('.resultGroup > .netHit').first).to_contain_text('8 cap. listados')
+ click('#filters');select('#homeLang','es');click('#filters')
+ t.fill('#query','https://lectorxd.com/manga/el-hijo-de-la-familia-noble')
+ click('.netHit')
+ expect(t.locator('.seriesHead h2')).to_have_text('El hijo de la familia noble')
+ expect(t.locator('.chapterPane')).to_contain_text('restringió el acceso')
+ expect(t.locator('.synopsis')).to_be_hidden()
+ check('.retrySource')
+ click('#close')
+ click('#filters');select('#homeLang','en');click('#filters')
+ print('PASS · prioridad por capítulos comprobados y ficha con acceso restringido')
+
  t.fill('#query','Sample');expect(t.locator('.netHit')).to_have_count(1)
  assert t.get_by_text('Sample erotica').count()==0
  assert 'availableTranslatedLanguage%5B%5D=en' in next(u for u in requests if 'manga?' in u)

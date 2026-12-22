@@ -1,29 +1,32 @@
 import {noteResponse,noteIssue,pageListOK} from './health'
-import {configureCatalog,adultHost} from './catalog'
+import {configureCatalog,adultHost,siteFor} from './catalog'
+import {bestTitle} from './metadata'
+import {requestSource,clearRequest,via} from './requests'
+export {via}
 import defaults from './sources.json'
 const api='https://api.mangadex.org'
 const pc='https://www.peppercarrot.com'
 import {publicLink,parseSite} from './openweb'
-export const via=url=>url.startsWith('web:')?'/web?url='+encodeURIComponent(url.slice(4)):'/remote?url='+encodeURIComponent(url)
 const parsed=new Map()
 async function webData(url,lang,allow){
  if(!allow&&adultHost(new URL(url).hostname))throw Error("Contenido restringido.")
  const key=[lang,allow,url].join('|'),old=parsed.get(key)
  if(old&&old.until>Date.now())return old.value
- if(parsed.size>=8)parsed.delete(parsed.keys().next().value)
+ if(parsed.size>=36)parsed.delete(parsed.keys().next().value)
  let base=url
  const value=load('web:'+url,false,final=>base=publicLink(final)||url).then(html=>{
   const d=parseSite(html,base,lang,allow)
   if(!d.pages.length&&!d.chapters.length)parsed.delete(key)
   return d
  })
- parsed.set(key,{value,until:Date.now()+30000})
+ parsed.set(key,{value,until:Date.now()+90000})
  try{return await value}catch(e){parsed.delete(key);throw e}
 }
-export async function webBook(raw,lang,allow,kind){
+export async function webBook(raw,lang,allow,kind,hit={}){
  const url=publicLink(raw)
  if(!url)throw Error('Usá una dirección HTTPS pública.')
  const host=new URL(url).hostname
+ if(!allow&&(siteFor(host)?.adult||adultHost(host)))throw Error('Contenido restringido.')
  const dex=/^(?:www\.)?mangadex\.org$/.test(host)&&new URL(url).pathname.match(/^\/title\/([a-f0-9-]{36})(?:\/|$)/i)
  if(dex){
   const data=await load(api+'/manga/'+dex[1]+'?'+params({includes:['cover_art','author']}))
@@ -31,10 +34,11 @@ export async function webBook(raw,lang,allow,kind){
   if(!book)throw Error('Contenido restringido.')
   return [book]
  }
- const b={url,ref:url,source:'Web',title:host+' · '+new URL(url).pathname.slice(-60),kind:kind||'Manga',author:host}
+ const b={url,ref:url,source:'Web',title:bestTitle(url,'',hit.title),kind:kind||'Manga',author:host,poster:hit.poster||'',adult:!!hit.adult,edition:hit.edition||'und',titleProvisional:!!hit.titleProvisional||!hit.title||hit.title.includes(' · Abrir enlace')}
+ if(siteFor(host)?.external){b.externalOnly=true;b.issue='La lectura se realiza en el visor oficial de esta fuente.';return [b,[]]}
  try{
   const d=await webData(url,lang,allow)
-  Object.assign(b,{title:d.title,description:d.description,adult:d.adult,edition:d.language,poster:d.poster?'web:'+d.poster:''})
+  Object.assign(b,{title:bestTitle(url,d.title,hit.title),description:d.description,adult:b.adult||d.adult,edition:d.language==='und'?b.edition:d.language,poster:d.poster?'web:'+d.poster:b.poster,titleProvisional:!d.title&&(!hit.title||!!hit.titleProvisional)})
   if(!kind)b.kind=({manhwa:'Manhwa',manhua:'Manhua',comic:'Cómic'})[(d.description.slice(0,220)+' '+d.title+' '+url).toLowerCase().match(/manhwa|manhua|comic/)?.[0]]||'Manga'
   return [b,d.chapters.filter(c=>acceptLanguage(lang,c.lang))]
  }catch(e){
@@ -52,23 +56,9 @@ export async function visit(value){
  }else window.open(u.href,'_blank','noopener,noreferrer')
 }
 async function load(url,json=true,onURL){
- const start=performance.now(),c=new AbortController(),timer=setTimeout(()=>c.abort(),16000)
- let status=0
- try{
-  const res=await fetch(via(url),{signal:c.signal})
-  status=res.status
-  onURL?.(res.headers.get('X-Reader-URL'))
-  if([401,403].includes(res.status))throw Error('El sitio restringió el acceso. Probá en su visor o elegí otra fuente.')
-  if(res.status===404||res.status===410)throw Error('El enlace ya no está disponible.')
-  if(res.status===429)throw Error('El sitio recibió demasiadas solicitudes. Esperá unos minutos.')
-  if(!res.ok)throw Error('Fuente no disponible. Verificá la conexión o volvé a intentar.')
-  const data=await res.text()
-  if(data.length>8000000)throw Error('Respuesta demasiado grande.')
-  return json?JSON.parse(data):data
- }catch(e){
-  if(c.signal.aborted)throw Error('El sitio tardó demasiado en responder.')
-  throw e
- }finally{clearTimeout(timer);noteResponse(url,c.signal.aborted?408:status,performance.now()-start)}
+ const data=await requestSource(url,{ttl:url.includes('/at-home/server/')?20000:90000})
+ onURL?.(data.final)
+ return json?JSON.parse(data.text):data.text
 }
 let registry={...defaults,...JSON.parse(localStorage.getItem('wm-links')||'{}')}
 try{configureCatalog(registry.routes)}catch{}
@@ -127,9 +117,10 @@ export function webtoon(href){
 }
 export async function episodes(b,lang,allow,offset=0,order="desc"){
  if(b.adult&&!allow)throw Error('Contenido restringido.')
+ if(b.externalOnly||siteFor(new URL(b.url).hostname)?.external)return []
  if(b.source==='Web'){
   const d=await webData(b.url,lang,allow)
-  b.description=d.description||b.description;b.edition=d.language
+  b.description=d.description||b.description;b.edition=d.language; b.title=bestTitle(b.url,d.title,b.title);if(d.title)b.titleProvisional=false;delete b.issue
   if(d.poster&&!b.poster)b.poster='web:'+d.poster
   return d.chapters.filter(c=>acceptLanguage(lang,c.lang))
  }
@@ -182,7 +173,7 @@ export async function episodes(b,lang,allow,offset=0,order="desc"){
  const rows=data.data.filter(c=>langs(lang).includes(c.attributes.translatedLanguage)&&!c.attributes.isUnavailable&&!c.relationships.some(g=>registry.excludedGroups.includes(g.id))).map(c=>{
   const a=c.attributes
   return {id:c.id,label:['Cap. '+(a.chapter||'especial'),a.title].filter(Boolean).join(' · '),
-   volume:a.volume,lang:a.translatedLanguage,external:a.externalUrl,
+   volume:a.volume,number:a.chapter==null?undefined:Number(a.chapter),lang:a.translatedLanguage,external:a.externalUrl,
    credit:c.relationships.filter(g=>g.type==='scanlation_group').map(g=>g.attributes?.name||g.id).join(', ')||'MangaDex'}
  })
  rows.more=offset+100<Math.min(data.total,10000)
@@ -264,11 +255,6 @@ const unique=rows=>[...new Map(rows.map(c=>[c.id,c])).values()].sort((a,b)=>pars
 async function olympusEpisodes(b,allow){
  const [html,fresh]=await Promise.all([olympusHTML('/').catch(()=>''),olympusTitle(b.url,allow)])
  const rows=unique([...b.start.filter(c=>!c.inferred),...olyLinks(html,b.ref),...fresh.start])
- const n=fresh.totalChapters
- // Infer intermediate numbers only if the published endpoints agree with the count.
- if(Number.isInteger(n)&&n<=2000&&n>rows.length&&rows[0]?.number===n&&rows.at(-1).number===1&&rows.every(c=>Number.isInteger(c.number))){
-  for(let i=2;i<n;i++)rows.push({...chapterRef(b.ref+'/capitulo/'+i),inferred:true})
- }
  b.start=unique(rows.reverse())
  return b.start
 }
@@ -294,7 +280,7 @@ async function olympusPages(b,c,allow){
  b.start=unique([...b.start,...links])
  return Array.from({length:ordered.size},(_,i)=>ordered.get(i+1))
 }
-export function parsedRetry(c,allow){parsed.delete([c.lang,allow,c.id].join("|"))}
+export function parsedRetry(c,allow){parsed.delete([c.lang,allow,c.id].join("|"));clearRequest('web:'+c.id)}
 
 let tagMap
 async function genreId(name){

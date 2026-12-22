@@ -35,6 +35,13 @@ jobs:
           path: |
             WitchManga.apk
             WitchManga.exe
+      - run: cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" apksigner.jar
+      - uses: actions/upload-artifact@v6
+        with:
+          name: android-signing-tool
+          path: apksigner.jar
+          retention-days: 1
+          if-no-files-found: error
 
   interface:
     runs-on: ubuntu-latest

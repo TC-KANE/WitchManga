@@ -1,4 +1,5 @@
 import {adultHost} from './catalog'
+import {usefulTitle} from './metadata'
 // Parse inert fragments only. Never attach a provider's markup to the reader.
 export function publicLink(raw,base){
  try{
@@ -34,7 +35,8 @@ export function parseSite(html,url,lang,allow){
  const meta=name=>root.querySelector('meta[property="'+name+'"],meta[name="'+name+'"]')?.content||''
  const lm=/^(www\.)?leermanhwas\.com$/.test(host)
  const series=new URL(url).pathname.match(/^\/manhwa\/[\w-]+\//)?.[0]
- const title=(meta('og:title')||root.querySelector('h1,title')?.textContent||host).trim().replace(/\s+- Leer Manhwa en Español Online.*$/i,'').slice(0,180)
+ const title=[meta('og:title'),root.querySelector('h1')?.textContent,root.querySelector('title')?.textContent].map(t=>usefulTitle(t,url)).find(Boolean)?.replace(/\s+- Leer Manhwa en Español Online.*$/i,'')||''
+ if(!title&&/access denied|just a moment|attention required|checking your browser|captcha/i.test(root.querySelector('title,h1')?.textContent||''))throw Error('El sitio restringió el acceso. Abrí su visor o elegí otra fuente.')
  const adult=adultHost(host)||/adult|mature|restricted|rta-5042|nsfw|18\+|\+18/i.test(meta('rating')+' '+meta('contentRating')+' '+title)
  if(adult&&!allow)throw Error('Contenido restringido.')
  const language=editionLanguage(html,url)||({'lectorxd.com':'es','ragnarokscanlation.org':'en'})[host]||'und'
@@ -100,7 +102,7 @@ export function parseSite(html,url,lang,allow){
  const numbered=[...pages].every(src=>ordinals.has(src))&&pages.size>=2
  const indices=numbered?[...pages].map(src=>ordinals.get(src)):[]
  const ordered=numbered&&new Set(indices).size===pages.size&&Math.min(...indices)===1
- const partial=(Math.max(expected,declaredPages)>pages.size||ordered&&Math.max(...indices)>pages.size)&&pages.size>0
+ const partial=(Math.max(expected||0,declaredPages)>pages.size||ordered&&Math.max(...indices)>pages.size)&&pages.size>0
  if(ordered&&!partial){
   const sorted=[...pages].sort((a,b)=>ordinals.get(a)-ordinals.get(b))
   pages.clear()

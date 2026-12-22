@@ -513,3 +513,24 @@ body:has(.series[open]){overflow:hidden}
 #grid .chapterSummary span{min-width:0;overflow-wrap:anywhere}
 #grid .chapterSummary em{color:var(--pink);font-style:normal;font-size:12px;font-weight:700;margin:0;flex:none}
 #grid .card .cover span,.suggestGrid .cover span{font-size:28px}
+
+/* 0.8.8 — compact, readable series information and source availability */
+.series #details .seriesHead{align-items:start;gap:16px}
+.seriesHead h2{line-height:1.26;text-wrap:pretty}
+.seriesHead .sourceHost{display:block;margin-top:8px}
+.seriesHead .sourceHost+small{display:block;margin-top:6px}
+.series #details .seriesActions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}
+.series #details .seriesActions button{flex:1 1 130px;width:auto;min-height:36px;margin:0;font-size:12px;padding:8px 10px}
+.series #details .seriesActions button:last-child{flex-grow:0}
+.series #details .synopsis[hidden],.series #details .retrySource[hidden],.series #details .episodeList.empty{display:none}
+.series #details .episodeList.empty{min-height:0}
+.series #details .chapterPane>small{display:block;margin:12px 0;font-size:12px;line-height:1.55}
+.series #details .retrySource{align-self:flex-start;min-height:38px;width:auto;padding:8px 13px;margin:0}
+.netHit .availability{color:var(--muted);font-size:11px;line-height:1.35}
+.netHit .availability:empty{display:none}
+@media(max-width:740px){
+ .series #details{padding:22px 14px 28px}
+ .series #details .seriesHead{grid-template-columns:30% minmax(0,1fr);padding-right:30px}
+ .seriesHead h2{font-size:clamp(17px,4.4vw,21px)}
+ .series #details .seriesActions button{flex:1 1 120px}
+}

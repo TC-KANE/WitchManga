@@ -1,6 +1,6 @@
 import {noteResponse,priority} from './health'
 import {editionLanguage,publicLink} from './openweb'
-import {via} from './sources'
+import {requestSource} from './requests'
 
 export function domainsOf(text){
  const domains=new Set()
@@ -14,22 +14,7 @@ export function domainsOf(text){
 export const matchDomain=(host,domains)=>!domains.length||domains.some(d=>host===d||host.endsWith('.'+d))
 
 export async function request(url,signal){
- const c=new AbortController(),cancel=()=>c.abort()
- if(signal.aborted)throw Error()
- const start=performance.now(),timer=setTimeout(cancel,9000)
- let status=0
- signal.addEventListener('abort',cancel)
- try{
-  const r=await fetch(via('web:'+url),{signal:c.signal})
-  status=r.status
-  if(!r.ok)throw Error([401,403].includes(status)?'Acceso restringido':status===429?'Demasiadas consultas':'HTTP '+status)
-  const s=await r.text()
-  if(s.length>2500000)throw Error()
-  return s
- }finally{
-  if(!signal.aborted)noteResponse(url,c.signal.aborted?408:status,performance.now()-start)
-  clearTimeout(timer);signal.removeEventListener('abort',cancel)
- }
+ return (await requestSource('web:'+url,{signal,max:2500000})).text
 }
 // Match whole words, including punctuation variants and accented Latin scripts.
 const clean=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/\p{M}+/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
@@ -85,12 +70,12 @@ export function candidate(title,link,context,explicit=false){
  try{slug=decodeURIComponent(path)}catch{return}
  const match=titleScore(term,title)||Math.min(70,titleScore(term,slug))
  if(!match)return
- const strong=readerPath.test(path+u.search),official=publisher.test(host)
+ const strong=readerPath.test(path+u.search),official=publisher.test(host)||siteFor(host)?.external
  const reading=/\b(lee|leer|read|capitulos?|chapters?|episodios?|episodes?|lectura|online|issue|tomo|vol)\b/.test(name)
  const niche=seriesHost.test(host)
  if(!strong&&!official&&!explicit&&!(niche&&(reading||match>=85))&&!(domains.length&&reading))return
 
- const flagged=adultHost(host)||/18\+|\+18|hentai|porn|nsfw|adult|erotica|sexcomic/i.test(title+' '+url)
+ const flagged=adultHost(host)||siteFor(host)?.adult||/18\+|\+18|hentai|porn|nsfw|adult|erotica|sexcomic|\[uncut\]|\[steamy\]/i.test(title+' '+url)
  if(flagged&&!adult)return
  const type=name.match(/\b(manhwa|manwha|manhua|comic|manga)\b/)?.[1]?.replace('manwha','manhwa')
  const requested=clean(kind)
@@ -211,7 +196,8 @@ export function languageGate({lang,signal}){
  }
  return hit=>{
   if(lang==='both'||hit.source)return true
-  if(hit.edition)return hit.edition===lang
+  if(hit.edition)return hit.edition===lang||lang==='es'&&hit.edition==='es-la'
+  if(siteFor(new URL(hit.url).hostname)?.external)return siteFor(new URL(hit.url).hostname).lang===lang
   const {url}=hit,code=editionLanguage('',url)
   if(code)return code===lang
   const cached=languages.get(url)
@@ -252,7 +238,8 @@ export function catalogTasks(ctx){
  const sources=[...directSites]
  if(ctx.domains.includes('olympusxyz.com'))sources.push({...siteFor('olympusxyz.com'),path:'/series'})
  for(const s of sources){
-  if(!s.pattern||!enabled(s,ctx)||!matchDomain(s.host,ctx.domains))continue
+  if(s.external||!s.pattern||!enabled(s,ctx)||!matchDomain(s.host,ctx.domains))continue
+  if(ctx.saver&&!ctx.domains.length&&!s.path.includes('{q}'))continue
   if(!ctx.domains.length&&!s.path.includes('{q}')&&s.name!=='Olympus'&&!['Asura Scans','Lector XD','Ragnarok Scanlation'].includes(s.name))continue
   for(const lang of s.lang!=='both'?[s.lang]:ctx.lang==='both'?['es','en']:[ctx.lang]){
    tasks.push(indexSite(s,lang,ctx).then(links=>{
