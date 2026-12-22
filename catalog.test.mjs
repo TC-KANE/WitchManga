@@ -66,6 +66,8 @@ test('coverage counts unique chapter numbers, selected language, and real links 
 test('official external catalogue entries are distinguished from integrated readers',()=>{
  assert.equal(siteFor('www.tappytoon.com').external,true)
  assert.equal(siteFor('www.viz.com').external,true)
+ assert.equal(siteFor('global.manga-up.com').external,true)
+ assert.equal(siteFor('j-novel.club').external,true)
  assert.equal(siteFor('mangaplus.shueisha.co.jp').external,true)
  assert.equal(enabled(siteFor('toomics.com'),{lang:'es',adult:false}),false)
 })

@@ -18,6 +18,8 @@ export const directSites=[
  ['MANGA Plus','mangaplus.shueisha.co.jp','both','/',null,true],
  ['MoarManga','www.moarmanga.com','es','/es/'],
  ['Pepper & Carrot','www.peppercarrot.com','both','/{lang}/'],
+ ['MANGA UP!','global.manga-up.com','en','/',/^\/manga\/\d+(?:\/\d+)?\/?$/,true],
+ ['J-Novel Club · Manga','j-novel.club','en','/series?type=manga',/^\/series\/[\w-]+\/?$/,true],
  ['Tappytoon','www.tappytoon.com','en','/en/comics/home',null,true],
  ['VIZ · Shonen Jump','www.viz.com','en','/shonenjump',null,true],
  ['Manta','manta.net','en','/en',null,true],
