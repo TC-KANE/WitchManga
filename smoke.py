@@ -112,7 +112,7 @@ with sync_playwright() as p:
  expect(t.locator('.netHit')).to_have_count(2)
  expect(t.locator('.resultGroup > .netHit').first).to_have_attribute('data-host','completo.test')
  expect(t.locator('.resultGroup > .netHit').first).to_contain_text('8 cap. listados')
- t.select_option('#homeLang','es')
+ click('#filters');select('#homeLang','es');click('#filters')
  t.fill('#query','https://lectorxd.com/manga/el-hijo-de-la-familia-noble')
  click('.netHit')
  expect(t.locator('.seriesHead h2')).to_have_text('El hijo de la familia noble')
@@ -120,7 +120,7 @@ with sync_playwright() as p:
  expect(t.locator('.synopsis')).to_be_hidden()
  check('.retrySource')
  click('#close')
- t.select_option('#homeLang','en')
+ click('#filters');select('#homeLang','en');click('#filters')
  print('PASS · prioridad por capítulos comprobados y ficha con acceso restringido')
 
  t.fill('#query','Sample');expect(t.locator('.netHit')).to_have_count(1)
