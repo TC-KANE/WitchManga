@@ -45,9 +45,10 @@ async function chapters(b,{lang,adult:allow,force}){
   return d.chapters.filter(c=>acceptLanguage(lang,c.lang))
 
 }
-async function pages(b,c,{adult:allow}){
+async function pages(b,c,{adult:allow,force}){
+  if(force)parsedRetry(c,allow)
   const d=await webData(c.id,c.lang,allow)
-  if(d.language!=='und'&&c.lang!=='und'&&d.language!==c.lang)throw Error('El capítulo está en otro idioma.')
+  if(d.language!=='und'&&c.lang!=='und'&&d.language!==(c.lang==='es-la'?'es':c.lang))throw Error('El capítulo está en otro idioma.')
   if(!d.pages.length){
    parsed.delete([c.lang,allow,c.id].join('|'))
    throw Error(d.partial?'El sitio solo entrega una vista previa. Abrí el capítulo completo en su visor.':'El sitio no entregó páginas de lectura. Probá su visor u otra fuente.')

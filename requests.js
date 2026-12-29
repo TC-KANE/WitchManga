@@ -17,7 +17,7 @@ function remember(key,value,ttl){
  while(cache.size>=MAX_ENTRIES||weight+size>MAX_CACHE)remove(cache.keys().next().value)
  cache.set(key,{value,size,until:now+ttl});weight+=size
 }
-export function clearRequest(url){remove(url);cooldown.delete(url)}
+export function clearRequest(url){remove(url);const prior=cooldown.get(url);if(prior?.e?.status!==429&&![401,403].includes(prior?.e?.status))cooldown.delete(url)}
 function pump(){
  while(running<LIMIT&&queue.length){
   const job=queue.shift()

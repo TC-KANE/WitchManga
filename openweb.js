@@ -36,7 +36,7 @@ export function parseSite(html,url,lang,allow){
  const lm=/^(www\.)?leermanhwas\.com$/.test(host)
  const series=new URL(url).pathname.match(/^\/manhwa\/[\w-]+\//)?.[0]
  const title=[meta('og:title'),root.querySelector('h1')?.textContent,root.querySelector('title')?.textContent].map(t=>usefulTitle(t,url)).find(Boolean)?.replace(/\s+- Leer Manhwa en Español Online.*$/i,'')||''
- if(!title&&/access denied|just a moment|attention required|checking your browser|captcha/i.test(root.querySelector('title,h1')?.textContent||''))throw Error('El sitio restringió el acceso. Abrí su visor o elegí otra fuente.')
+ if(/^(?:access denied|just a moment|attention required|checking your browser|captcha|forbidden)(?:\b|$)/i.test((root.querySelector('title,h1')?.textContent||'').trim()))throw Error('El sitio restringió el acceso. Abrí su visor o elegí otra fuente.')
  const adult=adultHost(host)||/adult|mature|restricted|rta-5042|nsfw|18\+|\+18/i.test(meta('rating')+' '+meta('contentRating')+' '+title)
  if(adult&&!allow)throw Error('Contenido restringido.')
  const language=editionLanguage(html,url)||({'lectorxd.com':'es','ragnarokscanlation.org':'en'})[host]||'und'
@@ -57,7 +57,7 @@ export function parseSite(html,url,lang,allow){
   const n=decimal?Number(decimal[1]+'.'+decimal[2]):Number(m[1].replace(',','.'))
   rows.set(id,{id,nav,external:externalViewer?id:undefined,label:nav==='next'||nav==='prev'?'Cap. '+n:label||'Cap. '+m[1],lang:editionLanguage('',id)||language,credit:host,number:n})
  }
- const reader='.reading-content,#readerarea,.chapter-content,.page-break,.reader,#comic,.comic-page,[class*="reader-page"],[id*="chapter-reader"],#chapter-images,.manga-reader,.chapter-images,#image-container,.webtoon-viewer,#_imageList,.entry-content .wp-block-image'
+ const reader='.reading-content,#readerarea,.chapter-content,.page-break,.reader,#comic,.comic-page,[class*="reader-page"],[id*="chapter-reader"],#chapter-images,.manga-reader,.chapter-images,#image-container,.webtoon-viewer,#_imageList,.entry-content .wp-block-image,.chapter-reader,.reader-content,[data-reader-pages]'
  const clean=raw=>{
   const src=publicLink(raw,url)
   return src&&!/(?:^|[./_-])(?:avatar|banner|logo|icon|pixel|placeholder|spinner|loader|loading|covers?|thumb(?:nail)?s?|ads|portada)(?:[./_?-]|$)|\.svg\b/i.test(new URL(src).pathname)?src:''
@@ -65,23 +65,28 @@ export function parseSite(html,url,lang,allow){
  const fallback=new Set(),ordinals=new Map()
  let declaredPages=0
  for(const img of root.querySelectorAll('img')){
-  if(img.closest('header,footer,nav,aside,.related,.comments,.recommendations,.cover,.thumbnail,.advertisement'))continue
+  if(img.closest('header,footer,nav,aside,.related,.comments,.recommendations,.cover,.thumbnail,.advertisement,.ads,.ad-container,.navigation,.chapter-nav,.social-share,[aria-hidden="true"]'))continue
   const attr=k=>img.getAttribute(k)
   if(/^(?:portada de |cover of )|cover image/i.test(attr('alt')||''))continue
-  const lazy=['data-src','data-lazy-src','data-original','data-url','data-original-src','data-lazy','data-cfsrc','data-image','data-echo'].map(attr).map(clean).find(Boolean)
-  const source=img.closest('picture')?.querySelector('source')
-  const set=attr('data-srcset')||attr('data-lazy-srcset')||source?.getAttribute('data-srcset')||source?.getAttribute('srcset')||attr('srcset')
-  const src=lazy||set?.split(',').reverse().map(x=>clean(x.trim().split(/\s/)[0])).find(Boolean)||clean(attr('src'))
+  const lazy=['data-src','data-lazy-src','data-original','data-url','data-original-src','data-lazy','data-cfsrc','data-image','data-echo','data-full','data-original-url','data-image-url'].map(attr).map(clean).find(Boolean)
+  const sources=[...img.closest('picture')?.querySelectorAll('source')||[]]
+  // srcset order is not a resolution guarantee. Prefer the largest valid candidate.
+  const sets=[attr('data-srcset'),attr('data-lazy-srcset'),...sources.flatMap(x=>[x.getAttribute('data-srcset'),x.getAttribute('srcset')]),attr('srcset')].filter(Boolean)
+  const candidates=sets.flatMap(set=>set.split(/,\s*(?=[^,]+(?:\s+\d+(?:\.\d+)?[wx])?(?:,|$))/).map(x=>{
+   const [raw,descriptor]=x.trim().split(/\s+/)
+   return {src:clean(raw),size:parseFloat(descriptor)||1}
+  })).filter(x=>x.src).sort((a,b)=>b.size-a.size)
+  const src=lazy||candidates[0]?.src||clean(attr('src'))
   if(lm&&(!src||!new URL(src).pathname.startsWith('/online/')||!/\bPage \d+/i.test(attr('alt'))))continue
   if(!src||!lazy&&['width','height'].some(k=>parseInt(attr(k))<100))continue
   const number=Number((attr('alt')||'').match(/\b(?:page|página|pagina)\s*#?\s*(\d+)\b/i)?.[1]||attr('data-page'))
   if(Number.isInteger(number)&&number>0&&number<=500)ordinals.set('web:'+src,number)
   if(img.closest(reader)||img.matches('.wp-manga-chapter-img,.reader-image,.page-image,._images')||/\b(?:page|página|pagina)\s*#?\d+/i.test(attr('alt')||''))pages.add('web:'+src)
-  else if(/\/(?:pages?|chapters?|comics?)\/|\/\d+(?:[-_]\w+)?\.(jpe?g|webp|png|avif)/i.test(src)||chapter.test(url)&&img.closest('article,main'))fallback.add('web:'+src)
+  else if(/\/(?:pages?|chapters?|comics?)\/|\/\d+(?:[-_]\w+)?\.(jpe?g|webp|png|avif)/i.test(src))fallback.add('web:'+src)
   if(pages.size>=500)break
  }
  // Only explicit, inert JSON page lists. Never execute remote scripts.
- if(!pages.size)for(const script of root.querySelectorAll('script[type="application/json"]')){
+ if(!pages.size)for(const script of root.querySelectorAll('script[type="application/json"],script#__NEXT_DATA__')){
   try{
    const data=JSON.parse(script.textContent)
    const item=data.chapter||data.props?.pageProps?.chapter||data
@@ -102,7 +107,7 @@ export function parseSite(html,url,lang,allow){
  const numbered=[...pages].every(src=>ordinals.has(src))&&pages.size>=2
  const indices=numbered?[...pages].map(src=>ordinals.get(src)):[]
  const ordered=numbered&&new Set(indices).size===pages.size&&Math.min(...indices)===1
- const partial=(Math.max(expected||0,declaredPages)>pages.size||ordered&&Math.max(...indices)>pages.size)&&pages.size>0
+ const partial=(Math.max(expected||0,declaredPages)>pages.size||numbered&&(!ordered||Math.max(...indices)!==pages.size))&&pages.size>0
  if(ordered&&!partial){
   const sorted=[...pages].sort((a,b)=>ordinals.get(a)-ordinals.get(b))
   pages.clear()

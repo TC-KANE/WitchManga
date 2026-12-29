@@ -14,6 +14,7 @@ import {acceptLanguage,parsedRetry,via,visit,updateLinks,searchDex,pepper,episod
 import {noteIssue as panelIssue} from './health'
 import {chapterQueue} from './chapterQueue'
 import {autoReader,fitPanel} from './panelTools'
+import {createImagePool,refreshable} from './pageImages.mjs'
 import {zipSync} from 'fflate'
 import {createIcons,House,Bookmark,RefreshCw,UserRound,Plus,CircleCheck,Library,BookOpen,GraduationCap,ArrowLeft,Settings,ChevronRight,ChevronLeft,NotebookPen,X,ShieldCheck,Search,SlidersHorizontal,CircleQuestionMark} from 'lucide'
 import * as disk from './storage'
@@ -26,7 +27,7 @@ let timer
 function toast(s){clearTimeout(timer);$('toast').textContent=s;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,4400)}
 function dialog(...children){modal.classList.remove('series','loadingSeries');details.replaceChildren(...children);if(!modal.open)modal.showModal();modal.scrollTop=0}
 $('close').onclick=()=>modal.close()
-$('help').onclick=()=>dialog(el('h2','WitchManga'),el('p','Escribí un título en Inicio para buscar en Internet y en tu lista. En Filtros podés indicar uno o varios sitios. Mantené presionada una portada o hacé clic derecho para cambiar su categoría o estado.'),el('p','La rueda de ajustes permite elegir lectura vertical, de izquierda a derecha o al estilo manga. Tocá para ocultar los controles. Guardá capítulos con la flecha de descarga para leer sin conexión.'),action('Exportar anotaciones y progreso',backup),el('small','Fuentes y traducciones acreditadas en cada capítulo. Consultas y retiros · contacto@covenantdevs.com'))
+$('help').onclick=()=>dialog(el('h2','WitchManga 1.1.0'),el('small','Powered By The Covenant · WitchUI 4'),el('p','Escribí un título en Inicio para buscar en Internet y en tu lista. En Filtros podés indicar uno o varios sitios. Mantené presionada una portada o hacé clic derecho para cambiar su categoría o estado.'),el('p','La rueda de ajustes permite elegir lectura vertical, de izquierda a derecha o al estilo manga. Tocá para ocultar los controles. Guardá capítulos con la flecha de descarga para leer sin conexión.'),action('Exportar anotaciones y progreso',backup),el('small','Fuentes y traducciones acreditadas en cada capítulo. Consultas y retiros · contacto@covenantdevs.com'))
 const books=new Map(),covers=new Map()
 let active,book,epoch=0,busy=false,available=true
 const key=b=>'witchmanga:'+b.id
@@ -202,21 +203,33 @@ async function openBook(b){
  finally{busy=false}
 }
 const motion=pageMotion(view)
+const imagePool=createImagePool({offline:isOffline,limit:3})
+const mountedPanels=new Set()
+function releasePanel(img){
+ img.pageController?.abort();img.pageController=null
+ if(img.pageBlob){URL.revokeObjectURL(img.pageBlob);img.pageBlob=null}
+ mountedPanels.delete(img)
+ img.removeAttribute('src')
+}
+function releaseCarry(){if(carry){releasePanel(carry);carry=null}}
 const cache=new Map()
 let rendering=false,warmTimer,queued=0
 function discard(key){
  const entry=cache.get(key)
  if(!entry)return
  cache.delete(key)
+ for(const img of entry.images||[])releasePanel(img)
  for(const url of entry.urls)URL.revokeObjectURL(url)
 }
 function clearPages(){
  stripObserver?.disconnect();stripObserver=null;stripUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));clearTimeout(warmTimer);gesture=null;queued=0;motion.cancel()
  for(const key of cache.keys())discard(key)
+ for(const img of mountedPanels)releasePanel(img)
 }
-async function renderPage(source,page,zoom,width,urls){
+async function renderPage(source,page,zoom,width,urls,images){
  if(source.panels){
   const img=panelImage(source.panels[page-1],page,urls)
+  images?.push(img)
   img.style.width=Math.floor(width*zoom)+'px'
   return img
  }
@@ -242,7 +255,7 @@ function targetPage(dir){
  const pair=shownPair()
  return firstPage(active.page,pair)+dir*(pair?2:1)
 }
-async function makeSpread(source,start,zoom,width,urls){
+async function makeSpread(source,start,zoom,width,urls,images){
  const spread=el('div','','spread');spread.classList.toggle('rtl',mode()==='rtl')
  let half=Math.min(740,Math.floor((width-48)/2))
  if(source.doc){
@@ -261,7 +274,7 @@ async function makeSpread(source,start,zoom,width,urls){
   spread.append(side)
   if(page>source.count){side.setAttribute('aria-hidden','true');continue}
   side.dataset.page=page;side.setAttribute('aria-label','Página '+page)
-  side.append(await renderPage(source,page,zoom,half,urls))
+  side.append(await renderPage(source,page,zoom,half,urls,images))
  }
  return spread
 }
@@ -271,9 +284,9 @@ function prepare(page){
  const key=[page,width,zoom,pair,pair&&book.doc?view.clientHeight:0].join('/')
  let entry=cache.get(key)
  if(!entry){
-  entry={page,width,zoom,urls:[]}
+  entry={page,width,zoom,urls:[],images:[]}
   cache.set(key,entry)
-  entry.ready=(pair?makeSpread:renderPage)(book,page,zoom,width,entry.urls).catch(e=>{
+  entry.ready=(pair?makeSpread:renderPage)(book,page,zoom,width,entry.urls,entry.images).catch(e=>{
    if(cache.get(key)===entry)discard(key)
    throw e
   })
@@ -286,7 +299,7 @@ function warmPages(b,direction){
  // Bound the number of decoded canvases on high-DPI devices.
  const large=book.doc&&width*zoom*Math.min(devicePixelRatio,2)>1650
  for(const [key,entry] of cache){
-  if(entry.width!==width||entry.zoom!==zoom||Math.abs(entry.page-b.page)>(large?0:1))discard(key)
+  if(entry.width!==width||entry.zoom!==zoom||Math.abs(entry.page-firstPage(b.page,paired()))>(large?0:paired()?2:1))discard(key)
  }
  const next=targetPage(direction||1)
  if(b.preload!==false&&!prefs.saver&&!navigator.connection?.saveData&&!large&&next>0&&next<=b.count)warmTimer=setTimeout(()=>{
@@ -365,7 +378,7 @@ function back(){
  if(modal.open){modal.close();return true}
  if(!active)return false
  if($('reader').classList.contains('focus')){toggleFocus();return true}
- glide.stop();save(active);upcoming=carry=null;edgeTouch=null;cancelAnimationFrame(stripTick);++epoch;rendering=false;clearPages();book?.doc?.destroy();active=book=null;view.replaceChildren()
+ glide.stop();save(active);upcoming=null;releaseCarry();edgeTouch=null;cancelAnimationFrame(stripTick);++epoch;rendering=false;clearPages();book?.doc?.destroy();active=book=null;view.replaceChildren()
  $('reader').hidden=$('cite').hidden=true;$('home').hidden=false;list();return true
 }
 window.readerBack=back;$('back').onclick=back
@@ -1236,14 +1249,13 @@ async function downloadChapter(b,c,btn,job){
   while(next<urls.length&&!controller.signal.aborted){
    const i=next++
    if(!await permitted())throw Error('Descarga cancelada.')
-   const r=await fetch(via(urls[i]),{signal:controller.signal})
-   if(!r.ok||!r.headers.get('content-type')?.startsWith('image/'))throw Error('No se pudo guardar una página.')
-   const bytes=new Uint8Array(await r.arrayBuffer())
+   const blob=await imagePool.load(via(urls[i])+'&image=1',{signal:controller.signal,noRetry:!manual})
+   const bytes=new Uint8Array(await blob.arrayBuffer())
    if((total+=bytes.length)>128*1024*1024)throw Error('Este capítulo supera 128 MB.')
    if(!bytes.length||bytes.length>32*1024*1024)throw Error('La página está vacía o supera 32 MB.')
    if(typeof createImageBitmap==='function'){
     try{
-     const sample=await createImageBitmap(new Blob([bytes]),{resizeWidth:1,resizeHeight:1})
+     const sample=await createImageBitmap(blob,{resizeWidth:1,resizeHeight:1})
      sample.close()
     }catch{throw Error('La fuente envió una imagen dañada. Volvé a intentar la descarga.')}
    }
@@ -1347,13 +1359,11 @@ function prepareFollowing(){
  const entry=upcoming={from,id:c.id}
  entry.ready=images(b,c,prefs.adult).then(panels=>{
   if(upcoming!==entry||book!==from||!panels.length)return
-  const image=new Image()
-  image.fetchPriority='low';image.decoding='async';image.src=via(panels[0])
-  return {panels,image}
+  return {panels}
  }).catch(()=>null)
 }
 function edgeReady(){
- if(!active?.chapter||busy||modal.open||view.querySelector('.failed')||rendering||performance.now()<edgeLock||!book?.panels)return false
+ if(!active?.chapter||busy||modal.open||book?.failedPages?.size||view.querySelector('.failed')||rendering||performance.now()<edgeLock||!book?.panels)return false
  if(mode()!=='strip'&&targetPage(1)<=active.count)return false
  if(view.scrollHeight-view.clientHeight-view.scrollTop>4)return false
  const last=mode()==='strip'?view.querySelector('.strip>div:last-child img'):view.querySelector('.panelImage:last-of-type')
@@ -1387,27 +1397,45 @@ view.addEventListener('keydown',e=>{
  }
 })
 
-// Decode before committing progress. Reuse the same element for display.
-async function firstPanel(src,warm){
- const url=via(src)
- const img=warm||new Image()
- img.fetchPriority='high';img.decoding='async'
- if(!warm)img.src=url
+// Validate actual image bytes, then decode before showing or saving progress.
+async function assignPanel(img,src,{signal,priority=true,force=false}={}){
+ const blob=await imagePool.load(via(src)+'&image=1',{signal,priority,force,noRetry:prefs.saver||navigator.connection?.saveData})
+ if(signal?.aborted)throw new DOMException('Carga cancelada','AbortError')
+ const url=URL.createObjectURL(blob)
+ if(img.pageBlob)URL.revokeObjectURL(img.pageBlob)
+ img.pageBlob=url;img.panelSource=src;img.src=url
  let timer
  try{
-  await Promise.race([img.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tiempo agotado')),24000)})])
-  if(!img.naturalWidth)throw Error()
+  await Promise.race([img.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tiempo de decodificación agotado.')),12000)})])
+  if(signal?.aborted||!img.naturalWidth)throw Error('No se pudo decodificar la imagen.')
   return img
- }catch{
-  if(warm)return firstPanel(src)
-  throw Error('No se pudo cargar la imagen de lectura. Tu progreso sigue intacto.')
- }finally{clearTimeout(timer)}
+ }catch(e){if(img.pageBlob===url){URL.revokeObjectURL(url);img.pageBlob=null;img.removeAttribute('src')}throw e}
+ finally{clearTimeout(timer)}
+}
+async function firstPanel(src,signal){
+ const img=new Image();img.decoding='async'
+ return assignPanel(img,src,{signal})
+}
+async function renewPanels(source){
+ if(!source?.origin||source.local||isOffline())return false
+ if(!source.renewing){
+  const {b,c}=source.origin
+  const task=images(b,c,prefs.adult,{force:true}).then(rows=>{
+   // Never replace a page with another index if the provider changed the chapter.
+   if(rows.length!==source.count)return false
+   source.panels=rows
+   return true
+  }).catch(()=>false)
+  source.renewing=task
+  task.finally(()=>{if(source.renewing===task)source.renewing=null})
+ }
+ return source.renewing
 }
 async function readChapter(b,c,location,continuous=false){
  if(busy||b.adult&&!prefs.adult)return
  const continueGlide=continuous&&glide.running()
- const task=busy={}
- const cancel=()=>{if(busy===task)busy=false}
+ const task=busy={},controller=new AbortController()
+ const cancel=()=>{controller.abort();if(busy===task)busy=false}
  if(!continuous)modal.addEventListener('close',cancel,{once:true})
  const resume=location||(b.chapter?.id===c.id?b:b.positions?.[c.id])||{page:1,offset:0}
  const page=resume.page,offset=resume.offset
@@ -1418,28 +1446,39 @@ async function readChapter(b,c,location,continuous=false){
   const local=b.offline?.[c.id]
   const ready=!local&&upcoming?.from===previous&&upcoming?.id===c.id?await upcoming.ready:null
   const valid=()=>busy===task&&(continuous?previous===book&&active===b&&!modal.open:modal.open&&status.isConnected)
-  let panels,initial,credit=c.credit
-  const decode=async(items,warm)=>{
+  let panels,initial,credit=c.credit,origin={b,c}
+  const decode=async(items)=>{
    if(!items.length)throw Error('El capítulo no tiene páginas disponibles.')
    const index=Math.min(items.length,Math.max(1,Math.round(page)||1))-1
-   return typeof items[index]==='string'?firstPanel(items[index],index===0?warm:null):null
+   if(typeof items[index]!=='string')return null
+   try{return await firstPanel(items[index],controller.signal)}catch(e){
+    if([401,403,429].includes(e.status)||controller.signal.aborted||items.length===1)throw e
+    // An individual missing page must not block an otherwise readable chapter.
+    const neighbor=index+1<items.length?index+1:index-1
+    try{return await firstPanel(items[neighbor],controller.signal)}catch{throw e}
+   }
   }
   try{
    panels=local?archive(await disk.read(local.hash),b.title).panels:ready?.panels||await images(b,c,prefs.adult)
    if(!valid())return
-   initial=await decode(panels,ready?.image)
+   try{initial=await decode(panels)}catch(e){
+    if(local||!refreshable(e)||!valid())throw e
+    const fresh=await images(b,c,prefs.adult,{force:true})
+    if(fresh.length!==panels.length||fresh.every((url,i)=>url===panels[i]))throw e
+    panels=fresh;initial=await decode(panels)
+   }
   }catch(error){
    if(!valid())return
    panelIssue(b.url,error.message)
-   if(!prefs.fallback||local||/contenido restringido|restringido por los ajustes/i.test(error.message)||isOffline())throw error
+   if(!prefs.fallback||local||[401,403,429].includes(error.status)||/contenido restringido|restringido por los ajustes|restringió el acceso|limitó las consultas/i.test(error.message)||isOffline())throw error
    status.textContent='Buscando el mismo capítulo en otra fuente…'
    const found=await recover({b,c,rows:sessionChapters.get(latestKey(b,prefs.lang))||[],candidates:[...books.values(),...known],allow:prefs.adult,valid,decode}).catch(()=>null)
    if(!found)throw error
-   panels=found.panels;initial=found.initial;credit=found.credit
+   panels=found.panels;initial=found.initial;credit=found.credit;origin=found.origin||origin
   }
-  if(!valid())return
+  if(!valid()){if(initial)releasePanel(initial);return}
   log.tick()
-  carry=initial
+  releaseCarry();carry=initial
   if(!books.has(b.id)){
    books.set(b.id,b)
    if(b.poster)cacheCover(b)
@@ -1450,7 +1489,7 @@ async function readChapter(b,c,location,continuous=false){
    if(prefs.prune&&previousId!==c.id&&b.offline?.[previousId]?.automatic&&b.history?.[previousId]?.done)downloads.erase(b,previousId)
    b.positions||={};b.positions[b.chapter.id]={page:b.page,offset:b.offset}
   }
-  ++epoch;clearPages();active=b;book={panels,count:panels.length}
+  ++epoch;clearPages();active=b;book={panels,count:panels.length,origin,local:!!local,failedPages:new Set()}
   b.chapter=c;b.count=panels.length;b.time=Date.now();if(statusOf(b)!=='done'){b.state='current';b.finished=false}
   b.history||={}
   b.history[c.id]={chapter:{...c,next:undefined,prev:undefined},time:b.time,done:!!b.history[c.id]?.done}
@@ -1479,24 +1518,51 @@ async function readChapter(b,c,location,continuous=false){
  }finally{modal.removeEventListener('close',cancel);cancel()}
 }
 function panelImage(item,page,urls){
- const img=carry&&typeof item==='string'&&carry.getAttribute('src')===via(item)?carry:new Image()
+ const source=book,owner=active
+ const img=carry&&typeof item==='string'&&carry.panelSource===item?carry:new Image()
  if(img===carry)carry=null
- img.fetchPriority=page===active.page?'high':'auto';img.decoding='async'
+ mountedPanels.add(img)
+ img.fetchPriority=page===owner.page?'high':'auto';img.decoding='async'
  img.dataset.page=page;img.className='panelImage';img.alt='Página '+page;img.draggable=false
- let url
- if(typeof item==='string')url=via(item)
- else{url=URL.createObjectURL(new Blob([item]));urls.push(url)}
- let retried=false
- const source=active?.url
- img.onerror=()=>{
-  if(!retried&&typeof item==='string'&&!isOffline()&&!prefs.saver&&!navigator.connection?.saveData){
-   retried=true
-   if(img.isConnected){setTimeout(()=>{if(img.isConnected)img.src=url},500);return}
-  }
-  if(img.isConnected&&source)panelIssue(source,'imagen')
-  img.alt='Página '+page+' no disponible · Tocá para reintentar';img.classList.add('failed')}
- img.onclick=e=>{if(img.classList.contains('failed')){e.stopPropagation();img.classList.remove('failed');img.src=url}}
- if(!img.getAttribute('src')||img.complete&&!img.naturalWidth)img.src=url
+ const failed=message=>{
+  if(book!==source||!mountedPanels.has(img))return
+  source.failedPages?.add(page)
+  img.alt='Página '+page+' no disponible · Tocá para reintentar'
+  img.title=message||img.alt;img.classList.remove('loading');img.classList.add('failed')
+  img.tabIndex=0;img.setAttribute('role','button');img.setAttribute('aria-label',img.alt)
+  if(owner?.url)panelIssue(owner.url,message||'imagen')
+ }
+ const loaded=()=>{
+  source.failedPages?.delete(page)
+  img.classList.remove('loading','failed');img.alt='Página '+page;img.removeAttribute('title')
+  img.removeAttribute('tabindex');img.removeAttribute('role');img.removeAttribute('aria-label')
+ }
+ const load=async(force=false)=>{
+  if(!mountedPanels.has(img))return
+  img.pageController?.abort()
+  const ctrl=img.pageController=new AbortController()
+  img.classList.remove('failed');img.classList.add('loading');img.alt='Cargando página '+page+'…'
+  try{
+   if(typeof item!=='string'){
+    if(img.pageBlob)URL.revokeObjectURL(img.pageBlob)
+    img.pageBlob=URL.createObjectURL(new Blob([item]));img.src=img.pageBlob;await img.decode()
+   }else{
+    let src=source.panels[page-1]
+    if(force){await renewPanels(source);src=source.panels[page-1]}
+    if(ctrl.signal.aborted)return
+    try{await assignPanel(img,src,{signal:ctrl.signal,priority:page===owner.page,force})}
+    catch(e){
+     if(!force&&refreshable(e)&&!ctrl.signal.aborted&&await renewPanels(source)&&source.panels[page-1]!==src){
+      await assignPanel(img,source.panels[page-1],{signal:ctrl.signal,priority:true,force:true})
+     }else throw e
+    }
+   }
+   if(!ctrl.signal.aborted)loaded()
+  }catch(e){if(!ctrl.signal.aborted)failed(e.message)}
+ }
+ img.onclick=e=>{if(img.classList.contains('failed')){e.stopPropagation();load(true)}}
+ img.onkeydown=e=>{if(img.classList.contains('failed')&&['Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();load(true)}}
+ if(img.naturalWidth)loaded();else load()
  return img
 }
 // Double-click the point of interest to magnify or restore the strip.
@@ -1519,12 +1585,16 @@ function showStrip(page,offset){
   stripObserver=new IntersectionObserver(entries=>{
    if(book!==src)return
    for(const {isIntersecting,target} of entries){
-    if(!isIntersecting||target.firstChild)continue
-    stripObserver.unobserve(target)
+    if(!isIntersecting){
+     const img=target.firstElementChild
+     if(img){releasePanel(img);img.remove()}
+     continue
+    }
+    if(target.firstChild)continue
     const index=Number(target.dataset.index)
     const img=panelImage(src.panels[index],index+1,stripUrls)
     img.onload=()=>{
-     if(!target.isConnected)return
+     if(!target.isConnected||!img.naturalWidth)return
      const anchor=column.children[active.page-1],y=anchor.offsetTop
      fitPanel(target,img,active.trim)
      view.scrollTop+=anchor.offsetTop-y
@@ -1632,7 +1702,7 @@ function markRead(){
  const entry=active.history[active.chapter.id]
  if(!entry||entry.done||view.scrollTop+view.clientHeight<view.scrollHeight-5)return
  const last=mode()==='strip'?view.querySelector('.strip>div:last-child img'):view.querySelector('[data-page="'+active.count+'"] img,img[data-page="'+active.count+'"]')
- if(last?.naturalWidth&&!view.querySelector('.failed')){entry.done=true;save(active)}
+ if(last?.naturalWidth&&!view.querySelector('.failed')&&!book.failedPages?.size){entry.done=true;save(active)}
 }
 view.addEventListener('load',()=>requestAnimationFrame(markRead),true)
 view.addEventListener('scroll',markRead,{passive:true})

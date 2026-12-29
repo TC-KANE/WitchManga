@@ -4,11 +4,11 @@ En **Biblioteca → Colecciones** están **Terminadas** y **Abandonados**. Marc�
 
 En **Inicio**, tocá la lupa para buscar y filtrar por sitio. **Sorprendeme** elige una obra y abre su primer capítulo compatible si está disponible. La flecha circular renueva las sugerencias. En **Configuración → Inicio** podés cambiar la vista, elegir el género y revisar la disponibilidad de cada fuente. Las obras guardadas y abandonadas quedan fuera de las sugerencias. El idioma y el filtro de contenido se mantienen. Algunos sitios requieren su propio visor.
 
-Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión 0.8.8 de THE COVENANT.
+Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión 1.1.0 · Powered By The Covenant.
 
 **[Descargar para Android](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.apk)** · **[Descargar para Windows x64](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.exe)** · [Todas las versiones](https://github.com/TC-KANE/WitchManga/releases)
 
-### Motor local 1.0
+### Motor local 1.1 · WitchUI 4
 
 WitchManga incorpora un núcleo de fuentes modular, caché de fichas y capítulos persistente por perfil, búsqueda en datos guardados y un modo explícito sin conexión. Las descargas y el progreso existentes se conservan. La búsqueda compara capítulos reales de la misma obra e idioma; no cuenta capítulos inferidos o bloqueados. Los servicios editoriales que requieren su propio visor se abren allí. No hay backend de WitchManga: cada proveedor se consulta desde el dispositivo cuando hay conexión. [Arquitectura y pruebas](docs/architecture.md).
 

@@ -21,8 +21,8 @@ async function chapters(b,{lang,force}){
   return rows
 
 }
-async function pages(b,c){
-  const html=await load(c.id,false)
+async function pages(b,c,ctx){
+  const html=await load(c.id,false,undefined,{force:ctx.force})
   return [...new Set([...html.matchAll(/src="(https:\/\/www\.peppercarrot\.com\/0_sources\/[^"]+\/low-res\/[^"]+\.(?:jpg|png|webp))"/g)].map(x=>x[1]))]
 
 }
