@@ -1,13 +1,78 @@
-name: WitchManga · Android y Windows
+name: WitchManga · Kotatsu engine · Android y Windows
 on: [push, workflow_dispatch]
 permissions:
   contents: read
 jobs:
-  build:
+  android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
         with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: KotatsuApp/kotatsu-parsers
+          ref: 4d1e521aef7e4d9f41c65adda5e274509e93807c
+          path: .upstream/kotatsu-parsers
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            17
+            21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Build pinned upstream source
+        run: |
+          cd .upstream/kotatsu-parsers
+          ./gradlew --no-daemon publishToMavenLocal -x test
+      - run: npm ci && npm run build
+      - run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt2" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          fi
+      - run: gradle --no-daemon :engine:test
+      - run: npm run apk
+      - name: Bundle complete corresponding source
+        run: |
+          mkdir -p source-bundle/WitchManga source-bundle/kotatsu-parsers
+          git archive HEAD | tar -xf - -C source-bundle/WitchManga
+          git -C .upstream/kotatsu-parsers archive 4d1e521aef7e4d9f41c65adda5e274509e93807c | tar -xf - -C source-bundle/kotatsu-parsers
+          tar -czf WitchManga-2.0.0-source.tar.gz -C source-bundle .
+      - uses: actions/upload-artifact@v6
+        with:
+          name: WitchManga-Android
+          path: |
+            WitchManga.apk
+            WitchManga-2.0.0-source.tar.gz
+          if-no-files-found: error
+      - run: cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" apksigner.jar
+      - uses: actions/upload-artifact@v6
+        with:
+          name: android-signing-tool
+          path: apksigner.jar
+          retention-days: 1
+          if-no-files-found: error
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: KotatsuApp/kotatsu-parsers
+          ref: 4d1e521aef7e4d9f41c65adda5e274509e93807c
+          path: .upstream/kotatsu-parsers
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -19,30 +84,35 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
-      - run: npm ci
-      - run: npm run build
-      - run: cd desktop && go test .
+          java-version: |
+            8
+            17
+            21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - run: cd .upstream/kotatsu-parsers && ./gradlew --no-daemon publishToMavenLocal -x test
+      - run: npm ci && npm run build
+      - run: gradle --no-daemon :engine:test :engine:installDist
       - run: bash desktop/build.sh
-      - run: |
-          if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt2" ]]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
-          fi
-          npm run apk
+      - run: cd desktop && go test .
+      - name: Bundle Windows runtime
+        run: |
+          mkdir -p portable/engine
+          cp WitchManga.exe portable/
+          cp -r engine/build/install/engine/lib portable/engine/
+          cp LICENSE THIRD_PARTY.txt portable/
+          jlink --add-modules ALL-MODULE-PATH --strip-debug --no-man-pages --no-header-files --output portable/runtime
+          printf '%s\n' '{"op":"registry","lang":"es","adult":true}' | portable/runtime/bin/java.exe -cp 'portable/engine/lib/*' com.covenantdevs.witchmanga.engine.MainKt > registry.json
+          node -e "const r=require('./registry.json');if(!r.ok||!r.data.some(s=>s.id==='VERMANHWA')||r.data.some(s=>s.id.includes('MANGADEX')))process.exit(1)"
+      - name: Archive portable Windows release
+        shell: pwsh
+        run: Compress-Archive -Path portable/* -DestinationPath WitchManga-Windows.zip
       - uses: actions/upload-artifact@v6
         with:
-          name: WitchManga-debug
-          path: |
-            WitchManga.apk
-            WitchManga.exe
-      - run: cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" apksigner.jar
-      - uses: actions/upload-artifact@v6
-        with:
-          name: android-signing-tool
-          path: apksigner.jar
-          retention-days: 1
+          name: WitchManga-Windows
+          path: WitchManga-Windows.zip
           if-no-files-found: error
-
   interface:
     runs-on: ubuntu-latest
     steps:

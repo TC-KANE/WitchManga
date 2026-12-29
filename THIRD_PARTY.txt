@@ -857,3 +857,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+Kotatsu parsers — KotatsuApp and its contributors. GNU GPL v3.
+Original source: https://github.com/KotatsuApp/kotatsu-parsers
+Pinned commit: 4d1e521aef7e4d9f41c65adda5e274509e93807c
+WitchManga integration: The Covenant, 2026. Full license: LICENSE.

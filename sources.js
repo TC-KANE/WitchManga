@@ -7,6 +7,7 @@ import {MetadataCache} from './core/cache.mjs'
 import {SourceEngine} from './core/engine.mjs'
 import {useContext,isOffline} from './core/policy.mjs'
 import {webAdapter} from './core/providers/web'
+import {kotatsuAdapter} from './core/providers/kotatsu'
 import {webtoonAdapter} from './core/providers/webtoon'
 import {pepperAdapter} from './core/providers/pepper'
 import {olympusAdapter} from './core/providers/olympus'
@@ -20,7 +21,7 @@ export {olympusTitle} from './core/providers/olympus'
 export {parsedRetry} from './core/providers/web'
 const cache=new MetadataCache()
 const core=new SourceEngine({
- adapters:[publisherAdapter,webtoonAdapter,pepperAdapter,olympusAdapter,webAdapter],
+ adapters:[publisherAdapter,kotatsuAdapter,webtoonAdapter,pepperAdapter,olympusAdapter,webAdapter],
  cache,isOffline,safeURL:publicLink,title:bestTitle,
  contentRestricted:(b,ctx)=>!ctx.adult&&(b.adult||siteFor(new URL(b.url).hostname)?.adult||adultHost(new URL(b.url).hostname))
 })

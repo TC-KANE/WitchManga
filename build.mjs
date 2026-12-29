@@ -8,4 +8,4 @@ for(const [name,weight] of [['montserrat',500],['montserrat',700],['lora',400]])
 }
 mkdirSync('dist',{recursive:true})
 writeFileSync('dist/WitchManga.html',read('index.html','utf8').replace('/*STYLE*/',()=>fonts+read('style.css','utf8')).replace('/*SCRIPT*/',()=>js.replace(/<\/script/gi,'<\\/script')))
-import {copyFileSync} from 'node:fs';copyFileSync('THIRD_PARTY.txt','dist/licenses.txt')
+writeFileSync('dist/licenses.txt',read('THIRD_PARTY.txt','utf8')+'\n\n'+read('LICENSE','utf8'))

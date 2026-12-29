@@ -146,7 +146,7 @@ export function ranked(hits){
   params.sort()
   const id=host+u.pathname.replace(/\/$/,'')+(params.size?'?'+params:'')
   const prior=seen.get(id)
-  if(prior){if(!prior.poster&&hit.poster)prior.poster=hit.poster;if(!prior.evidence&&hit.evidence)prior.evidence=hit.evidence;if(!prior.edition&&hit.edition)prior.edition=hit.edition;continue}
+  if(prior){if(hit.source==='Kotatsu'&&prior.source!=='Kotatsu'){const j=kept.indexOf(prior);const result={...prior,...hit,poster:hit.poster||prior.poster,evidence:hit.evidence||prior.evidence};kept[j]=result;seen.set(id,result);continue}if(!prior.poster&&hit.poster)prior.poster=hit.poster;if(!prior.evidence&&hit.evidence)prior.evidence=hit.evidence;if(!prior.edition&&hit.edition)prior.edition=hit.edition;continue}
   seen.set(id,hit);kept.push(hit)
  }
  return kept

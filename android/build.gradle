@@ -1,0 +1,35 @@
+plugins {
+    id 'com.android.application'
+}
+android {
+    namespace 'com.covenantdevs.witchmanga'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.covenantdevs.witchmanga'
+        minSdk 26
+        targetSdk 35
+        versionCode 25
+        versionName '2.0.0'
+    }
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['.']
+            java.exclude 'build/**'
+            res.srcDirs = ['res']
+            assets.srcDirs = ['../dist']
+        }
+    }
+    compileOptions {
+        coreLibraryDesugaringEnabled true
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    packaging {
+        resources.excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*', 'META-INF/AL2.0', 'META-INF/LGPL2.1', 'META-INF/versions/9/OSGI-INF/MANIFEST.MF']
+    }
+}
+dependencies {
+    implementation(project(':engine')) { exclude group: 'org.json', module: 'json' }
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.1.5'
+}

@@ -4,6 +4,10 @@ package main
 
 import (
 	"crypto/rand"
+ "context"
+ "os/exec"
+ "strings"
+ "syscall"
 	_ "embed"
 	"encoding/hex"
 	webview "github.com/jchv/go-webview2"
@@ -72,6 +76,25 @@ func main() {
 		}
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+        if r.URL.Path == "/kotatsu" {
+            if r.Method != "GET" || r.Header.Get("X-Reader") != secret {
+                http.NotFound(w,r); return
+            }
+            payload := r.URL.Query().Get("payload")
+            if len(payload) == 0 || len(payload) > 20000 { http.Error(w,"Invalid request",400); return }
+            root, err := os.Executable()
+            if err != nil { http.Error(w,"Engine unavailable",503); return }
+            root = filepath.Dir(root)
+            ctx, cancel := context.WithTimeout(r.Context(), 42*time.Second)
+            defer cancel()
+            cmd := exec.CommandContext(ctx, filepath.Join(root,"runtime","bin","java.exe"), "-cp", filepath.Join(root,"engine","lib","*"), "com.covenantdevs.witchmanga.engine.MainKt")
+            cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow:true}
+            cmd.Stdin = strings.NewReader(payload+"\n")
+            data, err := cmd.Output()
+            if err != nil || len(data)>8*1024*1024 { http.Error(w,"Engine unavailable",503); return }
+            w.Header().Set("Content-Type","application/json")
+            w.Write(data); return
+        }
 		if r.URL.Path == "/remote" || r.URL.Path == "/web" {
 			remote(w, r)
 			return

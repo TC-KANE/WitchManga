@@ -4,6 +4,7 @@ import {bestTitle,humanTitle,evidenceLabel,chapterEvidence} from './metadata'
 import {clearRequest,pauseRequests} from './requests'
 import {siteFor,enabled,adultHost,directSites,catalogURL,retiredHost,sourcePriority,preferredHost} from './catalog'
 import {catalogTasks,preferredSearchTasks} from './discovery'
+import {kotatsuRegistry,searchKotatsuBatch} from './core/providers/kotatsu'
 import {recover,wifi} from './continuity'
 import {validate} from './restore'
 import {journal,grouping,saga} from './journal'
@@ -27,7 +28,7 @@ let timer
 function toast(s){clearTimeout(timer);$('toast').textContent=s;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,4400)}
 function dialog(...children){modal.classList.remove('series','loadingSeries');details.replaceChildren(...children);if(!modal.open)modal.showModal();modal.scrollTop=0}
 $('close').onclick=()=>modal.close()
-$('help').onclick=()=>dialog(el('h2','WitchManga 1.1.1'),el('small','Powered By The Covenant · WitchUI 4'),el('p','Escribí un título en Inicio para buscar en Internet y en tu lista. En Filtros podés indicar uno o varios sitios. Mantené presionada una portada o hacé clic derecho para cambiar su categoría o estado.'),el('p','La rueda de ajustes permite elegir lectura vertical, de izquierda a derecha o al estilo manga. Tocá para ocultar los controles. Guardá capítulos con la flecha de descarga para leer sin conexión.'),action('Exportar anotaciones y progreso',backup),el('small','Fuentes y traducciones acreditadas en cada capítulo. Consultas y retiros · contacto@covenantdevs.com'))
+$('help').onclick=()=>dialog(el('h2','WitchManga 2.0.0'),el('small','Powered By The Covenant · WitchUI 4'),el('p','Escribí un título en Inicio para buscar en Internet y en tu lista. En Filtros podés indicar uno o varios sitios. Mantené presionada una portada o hacé clic derecho para cambiar su categoría o estado.'),el('p','La rueda de ajustes permite elegir lectura vertical, de izquierda a derecha o al estilo manga. Tocá para ocultar los controles. Guardá capítulos con la flecha de descarga para leer sin conexión.'),action('Exportar anotaciones y progreso',backup),el('small','Fuentes y traducciones acreditadas en cada capítulo. Consultas y retiros · contacto@covenantdevs.com'))
 const books=new Map(),covers=new Map()
 let active,book,epoch=0,busy=false,available=true
 const key=b=>'witchmanga:'+b.id
@@ -987,6 +988,21 @@ function scheduleSearch(now=false){
   }
   if(matchDomain('www.peppercarrot.com',hosts))tasks.push(Promise.resolve(rankCatalog([pepper],term,kind)))
   const verified=languageGate(ctx)
+  let nativeRegistry=[],nativeOffset=0
+  const addNative=async rows=>{
+   for(const hit of rows){if(await verified(hit)&&id===netID){found.push(hit);queueDisplay()}}
+  }
+  const moreNative=async()=>{
+   const count=hosts.length?nativeRegistry.length:ctx.saver?6:16
+   const batch=nativeRegistry.slice(nativeOffset,nativeOffset+count);nativeOffset+=batch.length
+   await searchKotatsuBatch(batch,ctx,addNative)
+  }
+  const nativeTask=kotatsuRegistry(ctx).then(async rows=>{
+   nativeRegistry=rows
+   if(rows.length)await moreNative()
+   return []
+  })
+  tasks.unshift(nativeTask)
   const completed=await Promise.allSettled(tasks.map(async task=>{
    const rows=await task
    if(id!==netID||!rows.length)return
@@ -1019,6 +1035,16 @@ function scheduleSearch(now=false){
   display()
   const n=net.children.length
   statusNet.textContent=n?n+(n===1?' resultado':' resultados')+(completed.some(x=>x.status==='rejected')?' · algunas consultas no respondieron':''):completed.some(x=>x.status==='rejected')?'Sin coincidencias verificables. Algunas fuentes no respondieron.':'Sin coincidencias. Probá el título original o cambiá los filtros.'
+  if(nativeOffset<nativeRegistry.length){
+   const more=action('Buscar en más fuentes',async()=>{
+    more.disabled=true;statusNet.textContent='Consultando más fuentes…'
+    await moreNative()
+    if(id!==netID)return
+    display();statusNet.textContent=net.children.length+' resultados'
+    if(nativeOffset>=nativeRegistry.length)more.remove();else more.disabled=false
+   })
+   $('netActions').append(more)
+  }
   $('netActions').append(action('Buscar en el navegador',()=>visit(externalSearch([term,kind,hosts.length?'('+hosts.map(d=>'site:'+d).join(' OR ')+')':''].join(' '),lang,prefs.adult))))
   if(!$('searchFilters').hidden)siteButtons()
  },now?0:550)

@@ -94,3 +94,7 @@ guardados no se borran. Los dominios mal escritos anteriores tampoco se consulta
 El estado de una consulta no garantiza que los proveedores estén disponibles
 o que cada página pueda decodificarse. VerManhwa debe comprobarse con tráfico real
 del dispositivo: no se pudo verificar su HTML actual en el entorno de desarrollo.
+
+## 2.0: Kotatsu
+
+Shared Kotlin/JVM engine compiled from pinned upstream parser source; Android calls Engine.handle through its own WebView origin. Windows uses an authenticated loopback handler to launch the bundled JVM, with no external server. UI search is progressive in bounded batches, preserving 1.x web adapters, offline storage, metadata and existing reading progress. No private network DNS, cleartext, embedded credentials, JavaScript execution, challenge solving, or authentication. The Kotatsu adapter preserves source identifiers, raw chapter locators, page order and language.

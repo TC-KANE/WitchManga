@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 cp ../dist/WitchManga.html .
-cp ../THIRD_PARTY.txt notices.txt
+cat ../THIRD_PARTY.txt ../LICENSE > notices.txt
 go mod download
 for dep in github.com/jchv/go-webview2 github.com/jchv/go-winloader golang.org/x/sys; do
   printf '\n%s\n' "$dep" >> notices.txt

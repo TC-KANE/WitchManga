@@ -4,9 +4,9 @@ En **Biblioteca → Colecciones** están **Terminadas** y **Abandonados**. Marc�
 
 En **Inicio**, tocá la lupa para buscar y filtrar por sitio. **Sorprendeme** elige una obra y abre su primer capítulo compatible si está disponible. La flecha circular renueva las sugerencias. En **Configuración → Inicio** podés cambiar la vista, elegir el género y revisar la disponibilidad de cada fuente. Las obras guardadas y abandonadas quedan fuera de las sugerencias. El idioma y el filtro de contenido se mantienen. Algunos sitios requieren su propio visor.
 
-Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión 1.1.1 · Powered By The Covenant.
+Lector de manga, manhwa, manhua y cómics para Android y Windows. WitchManga continúa el legado de Kotatsu mediante su biblioteca GPLv3 de parsers, conservando WitchUI 4 y la biblioteca local de WitchReader. Versión 2.0.0 · Powered By The Covenant.
 
-**[Descargar para Android](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.apk)** · **[Descargar para Windows x64](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.exe)** · [Todas las versiones](https://github.com/TC-KANE/WitchManga/releases)
+**[Descargar para Android](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.apk)** · **[Descargar para Windows x64](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga-Windows.zip)** · [Todas las versiones](https://github.com/TC-KANE/WitchManga/releases)
 
 ### Motor local 1.1 · WitchUI 4
 
@@ -96,3 +96,39 @@ Se guardan hasta siete copias diarias locales de datos de lectura mientras usás
 WitchLink permite llevar los avances, las notas y los favoritos en un archivo cifrado. Conservá la clave por separado. Podés leer un QR desde una foto. En equipos compatibles podés intercambiar copias manualmente mediante una carpeta compartida. El enlace directo por Wi-Fi es experimental, necesita WebRTC y permiso de red. Verificá que los códigos coincidan en ambos dispositivos antes de enviar datos. Si la red impide la conexión, usá el archivo cifrado.
 
 En **Mi perfil** elegí una foto y revisá el recorte cuadrado antes de guardar. **Mi año de lectura** genera una imagen con estadísticas y un QR de descarga para Android. Podés compartirla con el enlace a la APK. El resumen omite tu nombre, tu foto y los títulos que leíste.
+
+
+## WitchManga 2.0 · Legado Kotatsu
+
+Motor original de [Kotatsu parsers](https://github.com/KotatsuApp/kotatsu-parsers), compilado desde el commit exacto
+`4d1e521aef7e4d9f41c65adda5e274509e93807c` (1.256 parsers en el manifiesto upstream).
+No son 1.256 fuentes verificadas: algunos sitios o adaptadores archivados pueden estar caídos, bloqueados o haber cambiado.
+Se habilitan fuentes de manga, manhwa, manhua y cómic compatibles con el idioma; las marcadas rotas y MangaDex se excluyen.
+VerManhwa tiene prioridad; Kotatsu la clasifica como fuente adulta, por lo que su parser se consulta solo si el usuario habilita ese filtro.
+ManhwaWeb conserva su conector independiente. Las búsquedas por lotes evitan saturar el dispositivo; «Buscar en más fuentes» amplía el alcance.
+La integración usa únicamente recursos públicos sin autenticación; no ejecuta JavaScript de sitios ni resuelve desafíos o páginas restringidas.
+Los adaptadores que requieren procesamiento especial de imágenes todavía no son compatibles con el puente.
+Las instalaciones existentes de Android mantienen paquete y almacenamiento; en Windows descomprimí **todo** el ZIP y abrí WitchManga.exe.
+Los archivos y el runtime deben permanecer juntos.
+
+### Compilación reproducible
+
+Requiere JDK 8/17/21, Gradle 8.14.3, Android SDK 35, Node y Go.
+```bash
+bash scripts/bootstrap-kotatsu.sh
+npm ci
+npm run build
+gradle :engine:test
+npm run apk
+gradle :engine:installDist
+bash desktop/build.sh
+```
+El workflow construye el ZIP de Windows con runtime Java integrado y el APK. Los archivos fuente correspondientes
+de WitchManga y de la dependencia Kotatsu original se incluyen en la distribución.
+
+### Licencia y atribución
+
+WitchManga 2.0 y el código derivado se distribuyen bajo GNU GPL v3 (ver LICENSE).
+Copyright de los autores/contribuidores de Kotatsu y KotatsuApp; se conservan sus avisos originales en el código upstream.
+WitchManga, adaptación e interfaz: The Covenant, 2026. Proyecto independiente; no afirma afiliación ni derechos sobre obras de terceros.
+Las dependencias conservan sus propias licencias. La GPL del lector no otorga ningún permiso sobre las obras.
