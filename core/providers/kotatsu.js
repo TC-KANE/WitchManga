@@ -4,6 +4,7 @@ import {isOffline,offlineError} from '../policy.mjs'
 import {publicLink} from '../../openweb'
 import {retiredHost,preferredHost} from '../../catalog'
 import {rankCatalog} from '../../discovery'
+import {webAdapter} from './web'
 
 const native=()=>!!(globalThis.window?.DeviceBooks||globalThis.window?.readerScanKey)
 const priority = r => (preferredHost(r.domain)?1000:0)+(r.lang==='es'?100:0)
@@ -12,7 +13,7 @@ export async function kotatsuCall(payload,signal){
  if(!native())throw Error('Motor disponible en aplicaciones instaladas.')
  if(isOffline())throw offlineError()
  const timer=AbortSignal.timeout(42000)
- const opts={signal:signal?AbortSignal.any([signal,timer]):timer,headers:window.readerScanKey?{'X-Reader':window.readerScanKey}:{}}
+ const opts={signal:signal&&AbortSignal.any?AbortSignal.any([signal,timer]):(signal||timer),headers:window.readerScanKey?{'X-Reader':window.readerScanKey}:{}}
  const res=await fetch('/kotatsu?payload='+encodeURIComponent(JSON.stringify(payload)),opts)
  if(!res.ok)throw Error('Motor Kotatsu no disponible.')
  const result=await res.json()
@@ -47,18 +48,35 @@ export async function searchKotatsuBatch(registry,ctx,onResults){
  return success
 }
 const ref=b=>JSON.parse(b.ref)
+const restricted=e=>/restringido|restricción|limitar|acceso|autenticación/i.test(e.message||'')
 async function details(b,ctx){
- const r=await kotatsuCall({op:'details',source:ref(b).source,ref:b.ref,url:b.url,title:b.title,adult:ctx.adult})
- // Keep the original identifier and user-supplied category intact.
- const {ref:unusedRef,source:unusedSource,url:unusedUrl,kind:unusedKind,...meta}=r.book
- Object.assign(b,meta)
- delete b.issue
- return r.chapters
+ try{
+  const r=await kotatsuCall({op:'details',source:ref(b).source,ref:b.ref,url:b.url,title:b.title,adult:ctx.adult})
+  const {ref:unusedRef,source:unusedSource,url:unusedUrl,kind:unusedKind,...meta}=r.book
+  Object.assign(b,meta)
+  delete b.issue
+  if(r.chapters.length)return r.chapters
+ }catch(e){if(restricted(e))throw e}
+ // Preserve previous public HTML coverage when a parser is outdated. Never retry denied access.
+ const [fallback,rows]=await webAdapter.resolve({...b,source:undefined},ctx)
+ if(fallback.issue)throw Error(fallback.issue)
+ b.description=fallback.description||b.description;b.poster=fallback.poster||b.poster;b.adult=b.adult||fallback.adult
+ return rows
+}
+async function pages(b,c,ctx){
+ if(!c.kotatsuUrl)return webAdapter.pages(b,c,ctx)
+ try{return await kotatsuCall({op:'pages',source:ref(b).source,id:c.id,chapter:c.kotatsuUrl,adult:ctx.adult})}
+ catch(e){
+  if(restricted(e))throw e
+  const url=publicLink(c.kotatsuUrl,b.url)
+  if(!url||new URL(url).hostname!==new URL(b.url).hostname)throw e
+  return webAdapter.pages(b,{...c,id:url},ctx)
+ }
 }
 export const kotatsuAdapter={
  id:'Kotatsu',label:'Kotatsu parsers · GPLv3',mode:'native',
  match:b=>b.source==='Kotatsu',
  resolve:async(b,ctx)=>{const copy={...b};return [copy,await details(copy,ctx)]},
  chapters:details,
- pages:async(b,c,ctx)=>kotatsuCall({op:'pages',source:ref(b).source,id:c.id,chapter:c.kotatsuUrl,adult:ctx.adult})
+ pages
 }

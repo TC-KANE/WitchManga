@@ -2,6 +2,6 @@
 package com.covenantdevs.witchmanga.engine
 
 fun main() {
-    val input = System.in.bufferedReader().readLine() ?: return
+    val input = System.`in`.bufferedReader().readLine() ?: return
     println(Engine.handle(input))
 }

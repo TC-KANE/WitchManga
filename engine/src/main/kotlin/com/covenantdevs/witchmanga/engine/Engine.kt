@@ -13,6 +13,7 @@ import org.koitharu.kotatsu.parsers.MangaParser
 import org.koitharu.kotatsu.parsers.bitmap.Bitmap
 import org.koitharu.kotatsu.parsers.config.ConfigKey
 import org.koitharu.kotatsu.parsers.config.MangaSourceConfig
+import org.koitharu.kotatsu.parsers.exception.AuthRequiredException
 import org.koitharu.kotatsu.parsers.model.*
 import org.jsoup.Jsoup
 import java.io.IOException
@@ -20,6 +21,7 @@ import java.net.InetAddress
 import java.net.Proxy
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.Semaphore
 
 internal fun publicIp(ip: InetAddress): Boolean {
     if (ip.isAnyLocalAddress || ip.isLoopbackAddress || ip.isLinkLocalAddress || ip.isSiteLocalAddress || ip.isMulticastAddress) return false
@@ -93,6 +95,7 @@ internal class Context(private val network: OkHttpClient? = null) : MangaLoaderC
 
 object Engine {
     private val context = Context()
+    private val slots = Semaphore(4,true)
     internal val types = setOf(ContentType.MANGA, ContentType.MANHWA, ContentType.MANHUA, ContentType.COMICS, ContentType.ONE_SHOT, ContentType.HENTAI)
     private fun adultSource(s: MangaParserSource) = s.contentType == ContentType.HENTAI
     internal fun eligible(s: MangaParserSource, adult: Boolean) =
@@ -146,7 +149,7 @@ object Engine {
         }
         return result
     }
-    private suspend fun details(p: MangaParser, payload: JSONObject, adult: Boolean): JSONObject {
+    internal suspend fun details(p: MangaParser, payload: JSONObject, adult: Boolean): JSONObject {
         val ref = JSONObject(payload.getString("ref"))
         require(ref.getString("source") == p.source.name)
         val public = safeUrl(payload.getString("url")) ?: error("Dirección no pública")
@@ -162,7 +165,7 @@ object Engine {
         m.chapters.orEmpty().sortedByDescending { it.number }.take(10000).forEach { chapters.put(chapter(it, p.source)) }
         return JSONObject().put("book", result).put("chapters", chapters)
     }
-    private suspend fun pages(p: MangaParser, payload: JSONObject): JSONArray {
+    internal suspend fun pages(p: MangaParser, payload: JSONObject): JSONArray {
         val c = MangaChapter(payload.getString("id").toLong(), null, 0f, 0, payload.getString("chapter"), null, 0L, null, p.source)
         val pages = p.getPages(c)
         require(pages.isNotEmpty() && pages.size <= 2000) { "La fuente no devolvió páginas de lectura" }
@@ -176,7 +179,8 @@ object Engine {
         val json = JSONObject(request)
         val adult = json.optBoolean("adult", false)
         val operation = json.getString("op")
-        val data: Any = runBlocking {
+        require(slots.tryAcquire(5, TimeUnit.SECONDS)) { "Motor ocupado" }
+        val data: Any = try { runBlocking {
             withTimeout(35000) {
                 when (operation) {
                     "registry" -> registry(json.optString("lang", "es"), adult)
@@ -193,8 +197,9 @@ object Engine {
                 }
             }
         }
+        } finally { slots.release() }
         JSONObject().put("ok", true).put("data", data).toString()
     } catch (e: Exception) {
-        JSONObject().put("ok", false).put("error", if (e.message?.contains("restringido") == true) "Acceso restringido por la fuente o los ajustes" else "La fuente no respondió o su adaptador necesita una actualización").toString()
+        JSONObject().put("ok", false).put("error", if (e is AuthRequiredException || e.message?.contains("restringido") == true) "Acceso restringido por la fuente o los ajustes" else "La fuente no respondió o su adaptador necesita una actualización").toString()
     }
 }

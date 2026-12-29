@@ -128,3 +128,4 @@ jobs:
           CHROMIUM="$(command -v google-chrome)" python3 smoke.py
           CHROMIUM="$(command -v google-chrome)" python3 reader_regression.py
           CHROMIUM="$(command -v google-chrome)" python3 discovery_regression.py
+          CHROMIUM="$(command -v google-chrome)" python3 kotatsu_regression.py
