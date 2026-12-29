@@ -28,10 +28,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
+      - uses: actions/cache/restore@v4
+        id: parser-cache
+        with:
+          path: ~/.m2/repository/org/koitharu/kotatsu-parsers/1.0
+          key: kotatsu-4d1e521aef7e4d9f41c65adda5e274509e93807c-${{ runner.os }}
       - name: Build pinned upstream source
+        if: steps.parser-cache.outputs.cache-hit != 'true'
         run: |
           cd .upstream/kotatsu-parsers
           ./gradlew --no-daemon publishToMavenLocal -x test
+      - uses: actions/cache/save@v4
+        if: steps.parser-cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.m2/repository/org/koitharu/kotatsu-parsers/1.0
+          key: kotatsu-4d1e521aef7e4d9f41c65adda5e274509e93807c-${{ runner.os }}
       - run: npm ci && npm run build
       - run: |
           if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt2" ]]; then
@@ -91,7 +102,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
-      - run: cd .upstream/kotatsu-parsers && ./gradlew --no-daemon publishToMavenLocal -x test
+      - uses: actions/cache/restore@v4
+        id: parser-cache
+        with:
+          path: ~/.m2/repository/org/koitharu/kotatsu-parsers/1.0
+          key: kotatsu-4d1e521aef7e4d9f41c65adda5e274509e93807c-${{ runner.os }}
+      - name: Build pinned upstream source
+        if: steps.parser-cache.outputs.cache-hit != 'true'
+        run: |
+          cd .upstream/kotatsu-parsers
+          ./gradlew --no-daemon publishToMavenLocal -x test
+      - uses: actions/cache/save@v4
+        if: steps.parser-cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.m2/repository/org/koitharu/kotatsu-parsers/1.0
+          key: kotatsu-4d1e521aef7e4d9f41c65adda5e274509e93807c-${{ runner.os }}
       - run: npm ci && npm run build
       - run: gradle --no-daemon :engine:test :engine:installDist
       - run: bash desktop/build.sh

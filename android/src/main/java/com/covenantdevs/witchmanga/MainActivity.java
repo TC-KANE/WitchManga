@@ -145,6 +145,7 @@ public final class MainActivity extends Activity {
    android.app.NotificationManager m=getSystemService(android.app.NotificationManager.class);
    m.createNotificationChannel(new android.app.NotificationChannel("news","Nuevos capítulos",android.app.NotificationManager.IMPORTANCE_DEFAULT));
    if(!m.areNotificationsEnabled())return;
+   if(android.os.Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)return;
    android.app.PendingIntent target=android.app.PendingIntent.getActivity(MainActivity.this,0,new Intent(MainActivity.this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),android.app.PendingIntent.FLAG_IMMUTABLE);
    m.notify(title.hashCode(),new android.app.Notification.Builder(MainActivity.this,"news").setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(label).setAutoCancel(true).setContentIntent(target).build());
   }

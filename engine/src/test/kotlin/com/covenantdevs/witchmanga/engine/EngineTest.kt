@@ -5,6 +5,8 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
+import okhttp3.Request
+import org.koitharu.kotatsu.parsers.model.MangaSource
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.Test
@@ -62,6 +64,14 @@ class EngineTest {
         assertEquals(2,pages.length())
         assertEquals("web:https://vermanhwa.com/image-1.png",pages.getString(0))
         assertEquals("web:https://vermanhwa.com/image-2.png",pages.getString(1))
+    }
+    @Test fun sourceHeadersKeepPublicOriginAndExplicitAgent() {
+        val request = Request.Builder().url("https://vermanhwa.com/manga/atlas")
+            .tag(MangaSource::class.java,MangaParserSource.VERMANHWA).header("User-Agent","WitchManga-test").build()
+        val result = Context().withSourceHeaders(request)
+        assertEquals("WitchManga-test",result.header("User-Agent"))
+        assertNotNull(result.header("Referer"))
+        assertNull(result.header("Authorization"))
     }
     @Test fun invalidRequestFailsClosed() {
         assertFalse(JSONObject(Engine.handle("""{"op":"search","source":"MANGADEX","q":"test"}""")).getBoolean("ok"))

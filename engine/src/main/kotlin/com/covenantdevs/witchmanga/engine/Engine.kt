@@ -66,6 +66,7 @@ internal class Context(private val network: OkHttpClient? = null) : MangaLoaderC
         })
         .connectTimeout(6, TimeUnit.SECONDS).readTimeout(9, TimeUnit.SECONDS).callTimeout(14, TimeUnit.SECONDS)
         .retryOnConnectionFailure(false).followSslRedirects(false)
+        .addInterceptor { chain -> chain.proceed(withSourceHeaders(chain.request())) }
         .addNetworkInterceptor { chain ->
             val request = chain.request()
             if (safeUrl(request.url.toString()) == null) throw IOException("Dirección no permitida")
@@ -81,6 +82,24 @@ internal class Context(private val network: OkHttpClient? = null) : MangaLoaderC
             }
             response
         }.build()
+    // Normal public-source protocol headers, never authentication or challenge tokens.
+    internal fun withSourceHeaders(request: Request): Request {
+        if (safeUrl(request.url.toString()) == null) throw IOException("Dirección no permitida")
+        val builder = request.newBuilder()
+        val source = request.tag(MangaSource::class.java) as? MangaParserSource
+        val parser = source?.let { runCatching { newParserInstance(it) }.getOrNull() }
+        val allowed = setOf("user-agent","accept","accept-language","referer","origin","x-requested-with")
+        val supplied = parser?.let { runCatching { it.getRequestHeaders() }.getOrNull() }
+        if (supplied != null) for ((name,value) in supplied) {
+            if (name.lowercase(Locale.ROOT) in allowed && request.header(name) == null)
+                builder.header(name,value)
+        }
+        if (request.header("User-Agent") == null && supplied?.get("User-Agent") == null)
+            builder.header("User-Agent",getDefaultUserAgent())
+        if (request.header("Referer") == null && supplied?.get("Referer") == null)
+            parser?.domain?.let { safeUrl("https://$it/")?.let { url -> builder.header("Referer",url.toString()) } }
+        return builder.build()
+    }
     @Deprecated("No se ejecuta JavaScript remoto")
     override suspend fun evaluateJs(script: String): String? = null
     override suspend fun evaluateJs(baseUrl: String, script: String): String? = null
