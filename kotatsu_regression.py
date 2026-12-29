@@ -20,7 +20,7 @@ def native(r):
     elif op=='search': data=[book]
     elif op=='details': data={'book':book,'chapters':chap}
     elif op=='pages':
-        assert payload['chapter'] == '/manga/atlas-original/chapter-1'
+        assert (payload['id'],payload['chapter']) in {(c['id'],c['kotatsuUrl']) for c in chap}
         data=['web:https://vermanhwa.com/p1.png','web:https://vermanhwa.com/p2.png']
     else: raise AssertionError(payload)
     return respond(r,json={'ok':True,'data':data})
@@ -41,6 +41,7 @@ with sync_playwright() as p:
     expect(page.locator('.episode')).to_have_count(2)
     page.get_by_role('button',name='Leer · Capítulo 1',exact=True).click()
     expect(page.locator('#viewport img[data-page="1"]')).to_have_js_property('naturalWidth',640)
+    assert any(r.get('chapter')=='/manga/atlas-original/chapter-1' for r in requests)
     assert all(op in [r['op'] for r in requests] for op in ['registry','search','details','pages'])
     assert not errors,errors
     print('PASS · Kotlin adapter contract, source search, chapter locators and ordered reading')
