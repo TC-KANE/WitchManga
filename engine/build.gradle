@@ -1,0 +1,17 @@
+plugins {
+    id 'org.jetbrains.kotlin.jvm'
+    id 'application'
+}
+kotlin { jvmToolchain(17); compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8 } }
+java { sourceCompatibility = JavaVersion.VERSION_1_8; targetCompatibility = JavaVersion.VERSION_1_8 }
+dependencies {
+    implementation 'org.koitharu:kotatsu-parsers:1.0'
+    implementation 'com.squareup.okhttp3:okhttp:5.1.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2'
+    implementation 'org.json:json:20240303'
+    implementation 'org.jsoup:jsoup:1.21.2'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.1'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+application { mainClass = 'com.covenantdevs.witchmanga.engine.MainKt' }
+test { useJUnitPlatform() }

@@ -145,6 +145,7 @@ public final class MainActivity extends Activity {
    android.app.NotificationManager m=getSystemService(android.app.NotificationManager.class);
    m.createNotificationChannel(new android.app.NotificationChannel("news","Nuevos capítulos",android.app.NotificationManager.IMPORTANCE_DEFAULT));
    if(!m.areNotificationsEnabled())return;
+   if(android.os.Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)return;
    android.app.PendingIntent target=android.app.PendingIntent.getActivity(MainActivity.this,0,new Intent(MainActivity.this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),android.app.PendingIntent.FLAG_IMMUTABLE);
    m.notify(title.hashCode(),new android.app.Notification.Builder(MainActivity.this,"news").setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(label).setAutoCancel(true).setContentIntent(target).build());
   }
@@ -205,6 +206,11 @@ public final class MainActivity extends Activity {
   web.setWebViewClient(new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest req){return true;}
    @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest req){
+    if("GET".equals(req.getMethod()) && "https".equals(req.getUrl().getScheme()) && "appassets.androidplatform.net".equals(req.getUrl().getHost()) && "/kotatsu".equals(req.getUrl().getPath())){
+     String payload=req.getUrl().getQueryParameter("payload");
+     String json=com.covenantdevs.witchmanga.engine.Engine.handle(payload==null?"{}":payload);
+     return new WebResourceResponse("application/json","UTF-8",new ByteArrayInputStream(json.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
     if(req.getUrl().toString().startsWith("https://appassets.androidplatform.net/remote?url="))return Sources.get(req.getUrl().getQueryParameter("url"),false,"1".equals(req.getUrl().getQueryParameter("image")));
     if(req.getUrl().toString().startsWith("https://appassets.androidplatform.net/web?url="))return Sources.get(req.getUrl().getQueryParameter("url"),true,"1".equals(req.getUrl().getQueryParameter("image")));
     try{if(HOME.equals(req.getUrl().toString()))return new WebResourceResponse("text/html","utf-8",getAssets().open("WitchManga.html"));}catch(IOException ignored){}

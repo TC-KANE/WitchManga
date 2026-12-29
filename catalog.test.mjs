@@ -5,7 +5,7 @@ import {build} from 'esbuild'
 const bundle=await build({stdin:{resolveDir:process.cwd(),contents:"export * from './catalog';export * from './picks';export * from './health';export * from './discovery';export * from './continuity';export * from './metadata';export * from './requests'"},bundle:true,write:false,format:'esm'})
 const storage=new Map()
 globalThis.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}
-const {configureCatalog,siteFor,enabled,grouped,health,clearHealth,noteResponse,noteIssue,ranked,equivalent,bestTitle,humanTitle,chapterEvidence,sourceOrder,requestSource,clearRequest}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'))
+const {configureCatalog,siteFor,enabled,grouped,health,clearHealth,noteResponse,noteIssue,ranked,equivalent,bestTitle,humanTitle,chapterEvidence,sourceOrder,requestSource,clearRequest,candidate,retiredHost,catalogURL,preferredHost,languageGate,rankCatalog}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'))
 test('catalog updates cannot change host, adult classification or language',()=>{
  assert.throws(()=>configureCatalog({'olympusxyz.com':'//another.com'}))
  assert.throws(()=>configureCatalog({'bad.test':'/new'}))
@@ -39,7 +39,7 @@ test('chapter recovery respects language, chapter, and volume',()=>{
 })
 
 test('direct sources follow edition and recognize work URLs',()=>{
- for(const [host,lang,path] of [['lectorxd.com','es','/manhwa/estrella'],['ragnarokscanlation.org','en','/series/star/'],['manwhaweb.com','es','/manhwa/luz'],['vermanwha.com','es','/manga/luz']]){
+ for(const [host,lang,path] of [['lectorxd.com','es','/manhwa/estrella'],['ragnarokscanlation.org','en','/series/star/'],['www.manhwaweb.com','es','/manhwa/luz'],['vermanhwa.com','es','/manga/luz']]){
   const s=siteFor(host)
   assert.ok(enabled(s,{lang}))
   assert.ok(!enabled(s,{lang:lang==='es'?'en':'es'}))
@@ -94,4 +94,45 @@ test('transport limits concurrency and does not hammer a blocked resource',async
   await assert.rejects(requestSource(url),/restringió/)
   assert.equal(hits,before+1)
  }finally{globalThis.fetch=original}
+})
+
+test('preferred domains active; misspellings and MangaDex withdrawn',()=>{
+ for(const host of ['www.manhwaweb.com','vermanhwa.com'])assert.ok(preferredHost(host)&&siteFor(host))
+ for(const host of ['mangadex.org','api.mangadex.org','manwhaweb.com','vermanwha.com'])assert.ok(retiredHost(host)&&!siteFor(host))
+ assert.match(catalogURL(siteFor('manhwaweb.com'),'es','Mi título'),/library\?buscar=Mi\+t%C3%ADtulo/)
+ configureCatalog({'manhwaweb.com':'/'})
+ assert.match(catalogURL(siteFor('manhwaweb.com'),'es','Luz'),/library\?buscar=Luz/)
+ configureCatalog()
+ const ctx={term:'Atlas',lang:'es',adult:false,domains:[]}
+ assert.equal(candidate('Atlas','https://mangadex.org/title/atlas',ctx),undefined)
+ assert.equal(candidate('Atlas','https://manwhaweb.com/manhwa/atlas',ctx),undefined)
+ assert.ok(candidate('Atlas','https://vermanhwa.com/manhwa/atlas',ctx))
+})
+test('search keeps more than five titles per host, dedupes mirrors and prioritizes preferred sources',()=>{
+ const many=Array.from({length:17},(_,i)=>({url:'https://www.manhwaweb.com/manhwa/atlas-'+i,title:'Atlas '+i,score:100}))
+ const dup={...many[0],url:'https://manhwaweb.com/manhwa/atlas-0?utm_source=test'}
+ const other={url:'https://other.test/manga/atlas',title:'Atlas',score:100}
+ const results=ranked([other,...many,dup])
+ assert.equal(results.length,18)
+ assert.ok(preferredHost(new URL(results[0].url).hostname))
+ const blocked={...many[0],evidence:{blocked:true}}
+ assert.equal(sourceOrder([blocked,{...other,evidence:{internal:3}}])[0].url,other.url)
+ assert.equal(sourceOrder([{...many[0],evidence:{internal:4}},{...other,evidence:{internal:30}}])[0].url,many[0].url)
+})
+test('confirmed wrong language excluded, missing or unavailable metadata remains provisional',async()=>{
+ const original=globalThis.fetch
+ globalThis.fetch=async u=>new Response(u.includes('timeout')?'':u.includes('english')?'<html lang="en">':'<html>',{status:u.includes('timeout')?503:200})
+ try{
+  const gate=languageGate({lang:'es',signal:new AbortController().signal})
+  const rows=['unknown','timeout','english'].map(x=>({url:'https://'+x+'.test/manga/atlas'}))
+  assert.deepEqual(await Promise.all(rows.map(gate)),[true,true,false])
+  assert.equal(rows[0].edition,'und')
+  assert.equal(rows[1].edition,'und')
+  assert.ok(await gate({url:'https://www.manhwaweb.com/manhwa/atlas'}))
+ }finally{globalThis.fetch=original}
+})
+test('incomplete query matches title prefixes without tiny substring noise',()=>{
+ const ctx={term:'atlas del rein',lang:'es',adult:false,domains:[]}
+ assert.ok(candidate('Atlas del Reino','https://example.test/manga/atlas-del-reino',ctx))
+ assert.equal(candidate('Atlas de las estrellas','https://example.test/manga/atlas-estrellas',ctx),undefined)
 })

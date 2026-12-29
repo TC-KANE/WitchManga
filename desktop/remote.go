@@ -18,14 +18,14 @@ func allowedURL(u *url.URL) bool {
 		return false
 	}
 	switch u.Host {
-	case "olympusxyz.com", "img.imolbl1.site", "api.mangadex.org", "uploads.mangadex.org", "www.peppercarrot.com":
+	case "olympusxyz.com", "img.imolbl1.site", "www.peppercarrot.com":
 		return true
 	case "www.webtoons.com":
 		return strings.HasSuffix(u.Path, "/rss")
 	case "raw.githubusercontent.com":
 		return u.Path == "/TC-KANE/WitchManga/main/sources.json"
 	}
-	return strings.HasSuffix(u.Host, ".mangadex.network")
+	return false
 }
 
 func redirects(valid func(*url.URL) bool) func(*http.Request, []*http.Request) error {
@@ -53,7 +53,7 @@ func remote(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	req.Header.Set("User-Agent", "WitchManga/1.1 (contacto@covenantdevs.com)")
+	req.Header.Set("User-Agent", "WitchManga/2.0 (contacto@covenantdevs.com)")
 	if image {
 		req.Header.Set("Accept", "image/avif,image/webp,image/png,image/jpeg,image/gif,image/bmp,*/*;q=0.1")
 	}

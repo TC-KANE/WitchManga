@@ -4,32 +4,32 @@ En **Biblioteca → Colecciones** están **Terminadas** y **Abandonados**. Marc�
 
 En **Inicio**, tocá la lupa para buscar y filtrar por sitio. **Sorprendeme** elige una obra y abre su primer capítulo compatible si está disponible. La flecha circular renueva las sugerencias. En **Configuración → Inicio** podés cambiar la vista, elegir el género y revisar la disponibilidad de cada fuente. Las obras guardadas y abandonadas quedan fuera de las sugerencias. El idioma y el filtro de contenido se mantienen. Algunos sitios requieren su propio visor.
 
-Lector de manga, manhwa, manhua y cómics para Android y Windows, basado en WitchReader. Versión 1.1.0 · Powered By The Covenant.
+Lector de manga, manhwa, manhua y cómics para Android y Windows. WitchManga continúa el legado de Kotatsu mediante su biblioteca GPLv3 de parsers, conservando WitchUI 4 y la biblioteca local de WitchReader. Versión 2.0.0 · Powered By The Covenant.
 
-**[Descargar para Android](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.apk)** · **[Descargar para Windows x64](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.exe)** · [Todas las versiones](https://github.com/TC-KANE/WitchManga/releases)
+**[Descargar para Android](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.apk)** · **[Descargar para Windows x64](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga-Windows.zip)** · [Todas las versiones](https://github.com/TC-KANE/WitchManga/releases)
 
 ### Motor local 1.1 · WitchUI 4
 
 WitchManga incorpora un núcleo de fuentes modular, caché de fichas y capítulos persistente por perfil, búsqueda en datos guardados y un modo explícito sin conexión. Las descargas y el progreso existentes se conservan. La búsqueda compara capítulos reales de la misma obra e idioma; no cuenta capítulos inferidos o bloqueados. Los servicios editoriales que requieren su propio visor se abren allí. No hay backend de WitchManga: cada proveedor se consulta desde el dispositivo cuando hay conexión. [Arquitectura y pruebas](docs/architecture.md).
 
 
-En Android instalá la APK firmada por THE COVENANT. En Windows abrí el ejecutable portátil con WebView2 instalado.
+En Android instalá la APK firmada por THE COVENANT. En Windows descomprimí WitchManga-Windows.zip y abrí WitchManga.exe con WebView2 instalado.
 
 ## Buscar una obra
 
-En Inicio, escribí un título. Después de una pausa breve aparecen coincidencias de Internet y de tu lista. También podés pegar la dirección HTTPS de una obra. El buscador consulta en paralelo Bing, DuckDuckGo y, según los filtros, MangaDex, MoarManga y WEBTOON. Compara títulos, nombres alternativos y enlaces, prioriza fichas de lectura y descarta resultados ajenos a la consulta. Podés buscar en sitios públicos que no estén en los catálogos integrados. La cobertura depende de lo que indexen los buscadores.
+En Inicio, escribí un título. Después de una pausa breve aparecen coincidencias de Internet y de tu lista. También podés pegar la dirección HTTPS de una obra. El motor consulta primero las rutas públicas de VerManhwa y ManhwaWeb, después los demás catálogos habilitados y los índices web; cada fuente se consulta de manera independiente. Compara títulos, nombres alternativos y enlaces, prioriza fichas de lectura y descarta resultados ajenos a la consulta. Podés buscar en sitios públicos que no estén en los catálogos integrados. La cobertura no depende exclusivamente de los buscadores: los adaptadores directos también recuperan fichas públicas, con paginación acotada cuando el catálogo la ofrece.
 
-- **Idioma** limita las búsquedas a las ediciones identificadas en español o inglés por el catálogo, el enlace o los metadatos de la página. Elegí Ambos para incluir resultados sin idioma confirmado.
+- **Idioma** limita las búsquedas a las ediciones identificadas en español o inglés por el catálogo, el enlace o los metadatos de la página. Las fichas sin idioma confirmado se conservan y se señalan; las ediciones con idioma contrario confirmado se excluyen.
 - **Filtros** permite elegir idioma, categoría y uno o más dominios separados por comas. También podés tocar un dominio de los resultados. Dejá el campo vacío para volver a buscar en toda la web.
 - **Buscar en un sitio** está debajo del buscador. Elegí un dominio de los resultados o de tu biblioteca, o escribí uno nuevo. Tocá **Toda la web** para quitar la restricción. Si el sitio todavía no aparece en los buscadores, podés pegar el enlace público de la obra directamente en Inicio.
-- **Ficha de la obra** muestra el título, el dominio, la portada, la descripción y el idioma cuando están disponibles. Las ediciones de una misma obra se ordenan por capítulos listados únicos en el idioma elegido. Los conteos parciales se indican; no garantizan que las imágenes de cada capítulo estén disponibles. Las ediciones restantes se conservan como alternativas. Cada fuente tiene su propia ficha y progreso.
+- **Ficha de la obra** muestra el título, el dominio, la portada, la descripción y el idioma cuando están disponibles. Las ediciones de una misma obra priorizan VerManhwa y ManhwaWeb cuando tienen cobertura comparable, conservan otras fuentes disponibles y ordenan según capítulos listados únicos. Los conteos parciales se indican; no garantizan que las imágenes de cada capítulo estén disponibles. Las ediciones restantes se conservan como alternativas. Cada fuente tiene su propia ficha y progreso. Tocá Leer para comenzar el primer capítulo disponible, o elegí otro de la lista.
 - **Capítulos** permite filtrar, desplazarte por la lista y elegir Desde el primero o Desde el último. La app recuerda el orden.
 
 ### Fuentes directas
 
-Tocá el nombre para buscar dentro de ese dominio o ↗ para abrir su visor en el navegador. El selector se adapta al idioma. Incluye Olympus, ManhwaWeb, LectorTMO (alternativa independiente al antiguo TMO), WEBTOON, MANGA Plus, MangaDex, MoarManga, Pepper & Carrot, Asura Scans, MangaToon, Tapas y GlobalComix. LeerManhwas en español y Manhwa18 en inglés requieren habilitar +18 en Ajustes. Se incorporaron Tappytoon, VIZ/Shonen Jump, Manta, Comikey, K MANGA, Pocket Comics, Toomics y Lezhin Comics como catálogos de enlace al visor del editor, junto a MANGA Plus. El acceso depende de cada plataforma, sus regiones y licencias; no se desbloquea contenido ni se presupone que los capítulos sean gratuitos. Toomics y Lezhin están ocultos sin +18.
+Tocá el nombre para buscar dentro de ese dominio o ↗ para abrir su visor en el navegador. El selector se adapta al idioma. Prioriza VerManhwa (vermanhwa.com) y ManhwaWeb (www.manhwaweb.com). También incluye Olympus, LectorTMO (alternativa independiente al antiguo TMO), WEBTOON, MANGA Plus, MoarManga, Pepper & Carrot, Asura Scans, MangaToon, Tapas y GlobalComix. LeerManhwas en español y Manhwa18 en inglés requieren habilitar +18 en Ajustes. Se incorporaron Tappytoon, VIZ/Shonen Jump, Manta, Comikey, K MANGA, Pocket Comics, Toomics y Lezhin Comics como catálogos de enlace al visor del editor, junto a MANGA Plus. El acceso depende de cada plataforma, sus regiones y licencias; no se desbloquea contenido ni se presupone que los capítulos sean gratuitos. Toomics y Lezhin están ocultos sin +18.
 
-### Rendimiento y cobertura (0.8.8)
+### Rendimiento y cobertura (1.1.1)
 
 La capa de consultas local, inspirada en la separación de fuentes de [Kotatsu](https://github.com/KotatsuApp/kotatsu-parsers) (proyecto archivado), comparte solicitudes simultáneas de metadatos, usa una caché RAM acotada y limita las consultas a cuatro concurrentes. El buscador muestra resultados progresivamente y compara hasta doce ediciones (cuatro en ahorro de datos). Los capítulos que solo existen como enlaces al visor o cuya disponibilidad no se pudo verificar se diferencian de los listados internos. Un 403 no se intenta eludir; se conserva la ficha y se ofrecen opciones de recuperación. La lectura vertical solicita imágenes al acercarse a ellas, y el modo ahorro limita aún más la precarga. No se incluyó código ni el catálogo completo de Kotatsu.
 
@@ -49,7 +49,7 @@ El lector reconoce enlaces a capítulos e imágenes en el HTML público de pági
 
 También hay catálogos integrados, novedades y seguimiento por RSS. La lectura de WEBTOON se realiza en su sitio oficial. [Pepper & Carrot](https://www.peppercarrot.com) es una obra de David Revoy y colaboradores bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-Los resultados y la disponibilidad dependen de cada proveedor. No se incluyen obras, credenciales, mecanismos de desbloqueo ni acceso a capítulos privados. La app es gratuita y sin publicidad. Los créditos de traducción de MangaDex se muestran en el selector y en el lector. Para solicitudes de retiro de grupos, escribí a contacto@covenantdevs.com con el identificador del grupo.
+Los resultados y la disponibilidad dependen de cada proveedor. No se incluyen obras, credenciales, mecanismos de desbloqueo ni acceso a capítulos privados. La app es gratuita y sin publicidad. MangaDex fue retirado de las consultas nuevas; se conservan las obras guardadas, sus notas, progreso y descargas existentes. Para solicitudes de retiro de grupos, escribí a contacto@covenantdevs.com con el identificador del grupo.
 
 ## Privacidad y actualizaciones
 
@@ -76,7 +76,7 @@ El historial permite volver a un capítulo y distingue los que llegaste a leer h
 En Ajustes podés configurar estas opciones.
 
 - El cambio automático intenta abrir otra edición al fallar la apertura. Comprueba el título normalizado, el idioma, el capítulo y el volumen cuando se informa. Mantiene el registro de la obra original. La numeración de las páginas puede variar. Si no encuentra una coincidencia, elegí otra fuente manualmente.
-- La descarga automática del capítulo siguiente empieza con la app abierta cuando se detecta Wi-Fi y se comprueba la red antes de solicitar cada imagen. Está desactivada de inicio. El ahorro de datos pausa las descargas automáticas y la precarga, y solicita imágenes más livianas en MangaDex cuando existen.
+- La descarga automática del capítulo siguiente empieza con la app abierta cuando se detecta Wi-Fi y se comprueba la red antes de solicitar cada imagen. Está desactivada de inicio. El ahorro de datos pausa las descargas automáticas y la precarga.
 - Las novedades se consultan al iniciar y cada media hora con la biblioteca visible o al tocar Actualizar. Mi actividad reúne los avisos. Para recibir avisos del sistema, activalos y permitilos en el dispositivo. El sistema operativo debe admitirlos. La app cerrada no revisa novedades.
 - Guardá una copia JSON de tus series, progreso, colecciones, notas, historial y estadísticas. La copia es local, sin cifrar, e incluye también las obras restringidas guardadas. Las imágenes descargadas permanecen en el dispositivo. Restaurar pide confirmación y conserva las series que no figuran en la copia.
 
@@ -96,3 +96,39 @@ Se guardan hasta siete copias diarias locales de datos de lectura mientras usás
 WitchLink permite llevar los avances, las notas y los favoritos en un archivo cifrado. Conservá la clave por separado. Podés leer un QR desde una foto. En equipos compatibles podés intercambiar copias manualmente mediante una carpeta compartida. El enlace directo por Wi-Fi es experimental, necesita WebRTC y permiso de red. Verificá que los códigos coincidan en ambos dispositivos antes de enviar datos. Si la red impide la conexión, usá el archivo cifrado.
 
 En **Mi perfil** elegí una foto y revisá el recorte cuadrado antes de guardar. **Mi año de lectura** genera una imagen con estadísticas y un QR de descarga para Android. Podés compartirla con el enlace a la APK. El resumen omite tu nombre, tu foto y los títulos que leíste.
+
+
+## WitchManga 2.0 · Legado Kotatsu
+
+Motor original de [Kotatsu parsers](https://github.com/KotatsuApp/kotatsu-parsers), compilado desde el commit exacto
+`4d1e521aef7e4d9f41c65adda5e274509e93807c` (1.256 parsers en el manifiesto upstream).
+No son 1.256 fuentes verificadas: algunos sitios o adaptadores archivados pueden estar caídos, bloqueados o haber cambiado.
+Se habilitan fuentes de manga, manhwa, manhua y cómic compatibles con el idioma; las marcadas rotas y MangaDex se excluyen.
+VerManhwa tiene prioridad; Kotatsu la clasifica como fuente adulta, por lo que su parser se consulta solo si el usuario habilita ese filtro.
+ManhwaWeb conserva su conector independiente. Las búsquedas por lotes evitan saturar el dispositivo; «Buscar en más fuentes» amplía el alcance.
+La integración usa únicamente recursos públicos sin autenticación; no ejecuta JavaScript de sitios ni resuelve desafíos o páginas restringidas.
+Los adaptadores que requieren procesamiento especial de imágenes todavía no son compatibles con el puente.
+Las instalaciones existentes de Android mantienen paquete y almacenamiento; en Windows descomprimí **todo** el ZIP y abrí WitchManga.exe.
+Los archivos y el runtime deben permanecer juntos.
+
+### Compilación reproducible
+
+Requiere JDK 8/17/21, Gradle 8.14.3, Android SDK 35, Node y Go.
+```bash
+bash scripts/bootstrap-kotatsu.sh
+npm ci
+npm run build
+gradle :engine:test
+npm run apk
+gradle :engine:installDist
+bash desktop/build.sh
+```
+El workflow construye el ZIP de Windows con runtime Java integrado y el APK release no depurable, que se firma fuera de GitHub con la clave de producción. Los archivos fuente correspondientes
+de WitchManga y de la dependencia Kotatsu original se incluyen en la distribución.
+
+### Licencia y atribución
+
+WitchManga 2.0 y el código derivado se distribuyen bajo GNU GPL v3 (ver LICENSE).
+Copyright de los autores/contribuidores de Kotatsu y KotatsuApp; se conservan sus avisos originales en el código upstream.
+WitchManga, adaptación e interfaz: The Covenant, 2026. Proyecto independiente; no afirma afiliación ni derechos sobre obras de terceros.
+Las dependencias conservan sus propias licencias. La GPL del lector no otorga ningún permiso sobre las obras.

@@ -44,7 +44,7 @@ export class SourceEngine{
    if(hit.source)return [{...hit}]
    throw offlineError()
   }
-  const old=(await this.cache.list()).find(r=>r.lang===ctx.lang&&r.adult===ctx.adult&&!r.offset&&r.order==='desc'&&r.book.url===hit.url&&this.cache.now()-r.storedAt<=this.cache.fresh)
+  const old=(await this.cache.list()).find(r=>r.lang===ctx.lang&&r.adult===ctx.adult&&!r.offset&&r.order==='desc'&&r.book.url===hit.url&&(!hit.source||r.book.source===hit.source)&&this.cache.now()-r.storedAt<=this.cache.fresh)
   if(old){const b={...old.book};this.guard(b,ctx);return [b]}
   if(hit.source&&a.id===hit.source&&!hit.cachedOnly)return [{...hit}]
   const generation=this.generation

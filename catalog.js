@@ -1,11 +1,13 @@
 export const adultHost=h=>/(^|\.)(leermanhwas\.com|manhwa18\.com|manwha18\.com)\.?$/i.test(h)
+export const retiredHost=h=>/(^|\.)(mangadex\.org|mangadex\.network|vermanwha\.com|manwhaweb\.com)$/i.test(h)
+export const preferredHost=h=>/^(?:www\.)?(?:vermanhwa\.com|manhwaweb\.com)$/i.test(h)
+export const sourcePriority=h=>preferredHost(h)?1:0
 export const directSites=[
+ ['VerManhwa','vermanhwa.com','es','/',/^\/(?:manga|manhwa|manhua|manwha|series|serie|obra|title|comic)\/[^/]+\/?$/],
+ ['ManhwaWeb','www.manhwaweb.com','es','/library?buscar={q}',/^\/(?:manhwa|manga|manhua|manwha|series|serie|obra|title|comic)\/[^/]+\/?$/],
  ['Olympus','olympusxyz.com','es','/',/^\/series\/[\w-]+\/?$/],
  ['Lector XD','lectorxd.com','es','/catalogo',/^\/(?:manga|manhwa|manhua|comic)\/[\w-]+\/?$/],
  ['Ragnarok Scanlation','ragnarokscanlation.org','en','/',/^\/series\/[\w-]+\/?$/],
- ['VerManwha · sin verificar','vermanwha.com','es','/',/^\/(?:manga|manhwa|manwha|series)\/[\w-]+\/?$/],
- ['ManwhaWeb · sin verificar','manwhaweb.com','es','/',/^\/(?:manga|manhwa|manwha|series)\/[\w-]+\/?$/],
- ['ManhwaWeb','manhwaweb.com','es'],
  ['TMO · LectorTMO (alternativa)','lectortmo.online','es'],
  ['LeerManhwas','leermanhwas.com','es','/search/?s={q}',/^\/manhwa\/[\w-]+\/?$/],
  ['Manhwa18','manhwa18.com','en'],
@@ -14,7 +16,6 @@ export const directSites=[
  ['GlobalComix','globalcomix.com','en','/',/^\/c\/[\w-]+\/?$/],
  ['MangaToon','mangatoon.mobi','both','/{lang}/',/^\/(?:es|en)\/[^/]+$/],
  ['WEBTOON','www.webtoons.com','both','/{lang}/'],
- ['MangaDex','mangadex.org','both'],
  ['MANGA Plus','mangaplus.shueisha.co.jp','both','/',null,true],
  ['MoarManga','www.moarmanga.com','es','/es/'],
  ['Pepper & Carrot','www.peppercarrot.com','both','/{lang}/'],
@@ -43,6 +44,6 @@ export function configureCatalog(routes={}){
   const u=new URL(path,'https://'+host)
   if(u.hostname!==host||u.protocol!=='https:')throw Error('Dominio no permitido')
  }
- for(const site of directSites)site.path=routes[site.domain]??original.get(site.domain)
+ for(const site of directSites)site.path=(site.domain==='manhwaweb.com'&&routes[site.domain]==='/'?undefined:routes[site.domain])??original.get(site.domain)
 }
 

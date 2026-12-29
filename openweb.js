@@ -1,4 +1,4 @@
-import {adultHost} from './catalog'
+import {adultHost,siteFor,preferredHost} from './catalog'
 import {usefulTitle} from './metadata'
 // Parse inert fragments only. Never attach a provider's markup to the reader.
 export function publicLink(raw,base){
@@ -39,12 +39,12 @@ export function parseSite(html,url,lang,allow){
  if(/^(?:access denied|just a moment|attention required|checking your browser|captcha|forbidden)(?:\b|$)/i.test((root.querySelector('title,h1')?.textContent||'').trim()))throw Error('El sitio restringió el acceso. Abrí su visor o elegí otra fuente.')
  const adult=adultHost(host)||/adult|mature|restricted|rta-5042|nsfw|18\+|\+18/i.test(meta('rating')+' '+meta('contentRating')+' '+title)
  if(adult&&!allow)throw Error('Contenido restringido.')
- const language=editionLanguage(html,url)||({'lectorxd.com':'es','ragnarokscanlation.org':'en'})[host]||'und'
+ const language=editionLanguage('',url)||(preferredHost(host)?'es':editionLanguage(html,url))||(['es','en'].includes(siteFor(host)?.lang)?siteFor(host).lang:'und')
  const externalViewer=/^(?:www\.)?(?:tumanga\.org|komiwa\.net)$/.test(host)
  const rows=new Map(),pages=new Set()
  for(const a of root.querySelectorAll('a[href]')){
   const id=publicLink(a.getAttribute('href'),url)
-  if(!id||id===url||rows.has(id)||new URL(id).hostname!==host)continue
+  if(!id||id===url||rows.has(id)||(new URL(id).hostname!==host&&!(preferredHost(host)&&siteFor(new URL(id).hostname)?.domain===siteFor(host)?.domain)))continue
   if(lm&&(!series||!new URL(id).pathname.startsWith(series+'capitulo-')))continue
   const label=(a.querySelector('.chapter-name')?.textContent||a.textContent.trim()||a.title||'').replace(/\s+/g,' ').slice(0,120)
   const xd=host==='lectorxd.com'&&new URL(id).pathname.match(/^\/(?:manga|manhwa|manhua|comic)\/[\w-]+\/leer\/(\d+(?:\.\d+)?)\/?$/)

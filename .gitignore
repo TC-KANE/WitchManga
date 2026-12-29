@@ -15,3 +15,7 @@ desktop/notices.txt
 *.syso
 desktop/icon.png
 node_modules
+.gradle/
+**/build/
+.upstream/
+*.zip
