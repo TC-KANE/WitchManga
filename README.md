@@ -13,7 +13,7 @@ Lector de manga, manhwa, manhua y cómics para Android y Windows. WitchManga con
 WitchManga incorpora un núcleo de fuentes modular, caché de fichas y capítulos persistente por perfil, búsqueda en datos guardados y un modo explícito sin conexión. Las descargas y el progreso existentes se conservan. La búsqueda compara capítulos reales de la misma obra e idioma; no cuenta capítulos inferidos o bloqueados. Los servicios editoriales que requieren su propio visor se abren allí. No hay backend de WitchManga: cada proveedor se consulta desde el dispositivo cuando hay conexión. [Arquitectura y pruebas](docs/architecture.md).
 
 
-En Android instalá la APK firmada por THE COVENANT. En Windows abrí el ejecutable portátil con WebView2 instalado.
+En Android instalá la APK firmada por THE COVENANT. En Windows descomprimí WitchManga-Windows.zip y abrí WitchManga.exe con WebView2 instalado.
 
 ## Buscar una obra
 
@@ -123,7 +123,7 @@ npm run apk
 gradle :engine:installDist
 bash desktop/build.sh
 ```
-El workflow construye el ZIP de Windows con runtime Java integrado y el APK. Los archivos fuente correspondientes
+El workflow construye el ZIP de Windows con runtime Java integrado y el APK release no depurable, que se firma fuera de GitHub con la clave de producción. Los archivos fuente correspondientes
 de WitchManga y de la dependencia Kotatsu original se incluyen en la distribución.
 
 ### Licencia y atribución
