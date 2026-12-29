@@ -534,3 +534,47 @@ body:has(.series[open]){overflow:hidden}
  .seriesHead h2{font-size:clamp(17px,4.4vw,21px)}
  .series #details .seriesActions button{flex:1 1 120px}
 }
+
+/* WitchUI 4 — the shared product palette, adapted to WitchManga's own layout. */
+:root{
+ --canvas:#101217;--sheet:#191c24;--lift:#242934;--edge:#353b49;--tone:#b7bfce;
+ --ink:#f5f6fa;--signal:#ffa6ba;--hot:#ac2346;--chosen:#392330;--round:15px;
+ --w4-shadow:0 8px 22px #0002;--bg:var(--canvas);--panel:var(--sheet);
+ --surface:var(--lift);--border:var(--edge);--accent:var(--hot);--muted:var(--tone);--pink:var(--signal);
+}
+:root[data-mode=day]{
+ --canvas:#f1f3f7;--sheet:#fff;--lift:#e9edf3;--edge:#cbd2de;
+ --tone:#4d596b;--ink:#182131;--signal:#87213d;--chosen:#f3dce5;
+ --bg:var(--canvas);--panel:var(--sheet);--surface:var(--lift);--border:var(--edge);--muted:var(--tone);--pink:var(--signal);--w4-shadow:0 8px 24px #25324a10;
+}
+:root[data-mode=warm]{--chosen:#f3dce5;--signal:#87213d;--w4-shadow:0 8px 24px #25324a10}
+body[data-w4]{font-family:Montserrat,system-ui,sans-serif}
+body[data-w4] header,body[data-w4] #tabs{background:var(--panel);border-color:var(--border)}
+body[data-w4] :is(button,input,select,textarea){border-color:var(--border)}
+body[data-w4] button:not(.primary):not(:disabled):hover,
+body[data-w4] button:not(.primary):focus-visible{background:var(--chosen);color:var(--pink);border-color:var(--pink)}
+body[data-w4] :is(button,input,select,textarea):focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+body[data-w4] :is(.primary,.primary:hover){background:var(--accent);color:#fff;border-color:var(--accent)}
+body[data-w4] :is(.card,#empty,dialog,#searchFilters){background:var(--panel);border-color:var(--border);border-radius:var(--round);box-shadow:var(--w4-shadow)}
+body[data-w4] :is(h1,h2){font-family:Lora,Georgia,serif;font-weight:400;letter-spacing:-.035em}
+body[data-w4] :is(label,strong span){color:var(--pink)}
+body[data-w4] #tabs button[aria-current]{background:var(--chosen);border-radius:12px;color:var(--pink)}
+body[data-w4] #tabs button[aria-current]:before{display:none}
+body[data-w4] footer{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;color:var(--muted)}
+body[data-w4] footer small{font-size:11px}
+.panelImage.loading{min-height:132px;background:var(--surface);color:var(--muted);padding:16px;text-align:center}
+.panelImage:not(.loading):not(.failed){object-fit:contain}
+.panelImage.failed{min-height:132px;cursor:pointer;color:var(--pink);border:1px dashed var(--border);border-radius:8px}
+.strip .panelImage.loading,.strip .panelImage.failed{min-height:100%;max-height:100%;width:100%;object-fit:contain}
+@media(min-width:1000px){
+ body[data-w4] #home{padding-left:196px;padding-bottom:24px}
+ body[data-w4] #home #tabs{display:flex;top:0;bottom:0;right:auto;width:196px;flex-direction:column;justify-content:flex-start;align-items:stretch;padding:80px 12px 14px;gap:6px;border:0;border-right:1px solid var(--border)}
+ body[data-w4] #home #tabs button{flex:0 0 48px;min-height:48px;flex-direction:row;text-align:left;justify-content:flex-start;padding:0 12px;gap:10px;font-size:12px;white-space:nowrap}
+}
+@media(prefers-reduced-motion:no-preference){
+ body[data-w4] button{transition:background-color .16s,border-color .16s,color .16s,transform .16s}
+ body[data-w4] button:active{transform:translateY(1px)}
+}
+@media(prefers-reduced-motion:reduce){
+ body[data-w4] *,body[data-w4] *::before,body[data-w4] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}

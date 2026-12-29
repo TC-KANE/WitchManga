@@ -33,7 +33,7 @@ export async function recover({b,c,rows,candidates,allow,valid,decode}){
     const panels=await images(book,chapter,allow)
     if(!panels.length||!valid())continue
     const initial=await decode(panels)
-    return {panels,initial,credit:new URL(book.url).hostname+' · '+chapter.credit}
+    return {panels,initial,origin:{b:book,c:chapter},credit:new URL(book.url).hostname+' · '+chapter.credit}
    }catch{}
   }
  }

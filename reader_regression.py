@@ -1,0 +1,86 @@
+"""Deterministic regression tests: no live source or third-party artwork required."""
+import functools, http.server, json, os, subprocess, threading, urllib.parse
+from io import BytesIO
+from pathlib import Path
+from PIL import Image
+from playwright.sync_api import sync_playwright, expect
+
+server = http.server.ThreadingHTTPServer(('127.0.0.1', 8876), functools.partial(http.server.SimpleHTTPRequestHandler, directory='dist'))
+threading.Thread(target=server.serve_forever, daemon=True).start()
+raw=BytesIO()
+Image.new('RGB',(400,800),'#987b89').save(raw,format='PNG')
+picture=raw.getvalue()
+base='https://reader.example/serie/atlas'
+chapter=base+'/chapter-1'
+seen=[]
+fixed=False
+def route(r):
+    u=urllib.parse.parse_qs(urllib.parse.urlsplit(r.request.url).query).get('url',[''])[0]
+    seen.append(u)
+    if u==base:
+        return r.fulfill(body='<html lang="es"><title>Atlas</title><a href="/serie/atlas/chapter-1">Capítulo 1</a></html>')
+    if u==chapter:
+        suffix='fresh' if fixed else 'old'
+        return r.fulfill(body=f'<html lang="es"><title>Atlas Capítulo 1</title><div class="reading-content"><img alt="Página 3" src="/p3.png"><img alt="Página 1" src="/{suffix}.png"><img alt="Página 2" src="/p2.png"><img src="/covers/spam.jpg"></div></html>')
+    if u.endswith('/old.png'):
+        return r.fulfill(status=404)
+    if u.endswith(('/fresh.png','/p2.png','/p3.png')):
+        # Some CDNs legitimately send a generic content type.
+        return r.fulfill(body=picture,content_type='application/octet-stream')
+    if u.endswith('/sources.json'):
+        return r.fulfill(json=json.loads(Path('sources.json').read_text()))
+    return r.fulfill(status=503)
+
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=['--no-sandbox','--disable-gpu'])
+    page=browser.new_page(viewport={'width':360,'height':800},has_touch=True)
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.route('**/web?*',route)
+    page.route('**/remote?*',route)
+    page.add_init_script("""localStorage.setItem('wr-options',JSON.stringify({lang:'es',updates:false,fallback:false}))""")
+    page.goto('http://127.0.0.1:8876/WitchManga.html')
+    page.locator('[data-tab=all]').click()
+    for width in [360,1440]:
+        page.set_viewport_size({'width':width,'height':800})
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),width
+        if width==1440:
+            assert page.locator('#tabs').evaluate("el=>getComputedStyle(el).flexDirection==='column' && getComputedStyle(el).display==='flex'")
+            boxes=page.locator('#tabs button').evaluate_all('els=>els.map(el=>el.getBoundingClientRect().toJSON())')
+            assert all(b['width']>130 and b['height']<70 for b in boxes)
+            assert all(a['bottom']<=b['top'] for a,b in zip(boxes,boxes[1:]))
+        if os.getenv('WM_SCREENSHOTS'):
+            page.screenshot(path=f'/tmp/wm-layout-{width}.png')
+    page.set_viewport_size({'width':360,'height':800})
+    page.locator('#query').fill(base)
+    page.locator('.netHit').first.click()
+    page.locator('.episode button').first.click()
+    expect(page.locator('#total')).to_have_text('de 3')
+    expect(page.locator('#viewport img[data-page="1"]')).to_have_class('panelImage failed',timeout=6000)
+    page.locator('#next').click()
+    expect(page.locator('#viewport img[data-page="2"]')).to_have_js_property('naturalWidth',400)
+    page.locator('#prev').click()
+    expect(page.locator('#viewport img[data-page="1"]')).to_have_class('panelImage failed',timeout=6000)
+    assert not any('covers/spam.jpg' in url for url in seen)
+    fixed=True
+    page.locator('#viewport img[data-page="1"]').click()
+    expect(page.locator('#viewport img[data-page="1"]')).to_have_js_property('naturalWidth',400)
+    assert 'https://reader.example/fresh.png' in seen
+    page.locator('#pos').fill('3')
+    page.locator('#pos').dispatch_event('change')
+    expect(page.locator('#viewport img[data-page="3"]')).to_have_js_property('naturalWidth',400)
+    assert not errors,errors
+    print('PASS · página inicial fallida, orden y recuento, nuevo enlace, recuperación por página, MIME genérico, 360/1440 px')
+    # Exercise the parser directly on a clean document with inert HTML fixtures.
+    bundle=subprocess.check_output(['node_modules/.bin/esbuild','--bundle','--global-name=check','--loader=js'],input=b"export {parseSite} from './openweb'").decode()
+    fixture=browser.new_page()
+    fixture.goto('about:blank')
+    fixture.add_script_tag(content=bundle)
+    def parse(html):
+        return fixture.evaluate("(html)=>check.parseSite(html,'https://reader.example/chapter-2','es',false)",html)
+    assert parse('<main><img src="/avatar.jpg"><img src="/unrelated.jpg"></main>')['pages']==[]
+    assert parse('<div class="reader"><img alt="Page 2" src="/p2.png"><img alt="Page 3" src="/p3.png"></div>')['partial']
+    assert parse('<div class="reader"><img alt="Page 2" src="/p2.png"><img alt="Page 1" srcset="/big.png 1000w, /small.png 100w" src="/placeholder.jpg"></div>')['pages']==['web:https://reader.example/big.png','web:https://reader.example/p2.png']
+    assert parse('<script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"chapter":{"pages":["/p1.png","/p2.png"]}}}}</script>')['pages']==['web:https://reader.example/p1.png','web:https://reader.example/p2.png']
+    print('PASS · extracción inerte, imágenes ajenas excluidas, índices ausentes, srcset desordenado y JSON de capítulo')
+    browser.close()

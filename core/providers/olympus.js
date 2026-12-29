@@ -40,8 +40,8 @@ async function olympusEpisodes(b,allow){
  b.start=unique(rows.reverse())
  return b.start
 }
-async function olympusPages(b,c,allow){
- const html=await load('web:'+olympus+c.id,false)
+async function olympusPages(b,c,allow,force){
+ const html=await load('web:'+olympus+c.id,false,undefined,{force})
  const meta=olympusData(html)
  if(meta.adult&&!allow)throw Error('Contenido restringido.')
  const number=Number(c.id.split('/').pop())
@@ -67,5 +67,5 @@ export const olympusAdapter={id:'Olympus',label:'Olympus',mode:'public',
  match:hit=>['olympusxyz.com','olympusbiblioteca.com'].includes(new URL(hit.url).hostname)&&new URL(hit.url).pathname.startsWith('/series/'),
  resolve:async(hit,ctx)=>[await olympusTitle(hit.url,ctx.adult)],
  async chapters(b,ctx){if(ctx.lang==='en')return [];if(ctx.force){cache.delete(b.ref);clearRequest('web:'+b.url)}return olympusEpisodes(b,ctx.adult)},
- pages:(b,c,ctx)=>olympusPages(b,c,ctx.adult)}
+ pages:(b,c,ctx)=>olympusPages(b,c,ctx.adult,ctx.force)}
 

@@ -38,7 +38,7 @@ async function chapters(b,{lang,adult:allow,offset=0,order="desc",force}){
 }
 
 async function pages(b,c,ctx){
- const r=await load(api+'/at-home/server/'+c.id+'?forcePort443=true')
+ const r=await load(api+'/at-home/server/'+c.id+'?forcePort443=true',true,undefined,{force:ctx.force})
  const base=publicLink(r.baseUrl)
  if(!base)throw Error('Servidor de imágenes no disponible.')
  const prefix=/(^|\.)mangadex\.network$|^uploads\.mangadex\.org$/.test(new URL(base).hostname)?'':'web:'

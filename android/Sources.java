@@ -27,14 +27,25 @@ final class Sources {
   }
   return true;
  }
- static WebResourceResponse get(String address,boolean web){
+ static InputStream bounded(HttpURLConnection c,int limit)throws IOException {
+  return new FilterInputStream(c.getInputStream()){
+   private long used;
+   private void count(long size)throws IOException {if(size>0&&(used+=size)>limit)throw new IOException("Response too large");}
+   @Override public int read()throws IOException {int value=in.read();if(value!=-1)count(1);return value;}
+   @Override public int read(byte[] b,int off,int len)throws IOException {int n=in.read(b,off,len);count(n);return n;}
+   @Override public long skip(long n)throws IOException {long skipped=in.skip(n);count(skipped);return skipped;}
+   @Override public void close()throws IOException {try{super.close();}finally{c.disconnect();}}
+  };
+ }
+ static WebResourceResponse get(String address,boolean web,boolean readingImage){
   try{
    URL u=new URL(address);
    for(int hop=0;hop<=3;hop++){
    if(web?!publicWeb(u):!valid(u))throw new IOException();
    HttpURLConnection c=(HttpURLConnection)(web?u.openConnection(Proxy.NO_PROXY):u.openConnection());
    c.setInstanceFollowRedirects(false);c.setConnectTimeout(11000);c.setReadTimeout(18000);
-   c.setRequestProperty("User-Agent","WitchManga/0.3 (contacto@covenantdevs.com)");
+   c.setRequestProperty("User-Agent","WitchManga/1.1 (contacto@covenantdevs.com)");
+   if(readingImage)c.setRequestProperty("Accept","image/avif,image/webp,image/png,image/jpeg,image/gif,image/bmp,*/*;q=0.1");
    int code=c.getResponseCode();
    if(code!=200){
     String next=c.getHeaderField("Location");c.disconnect();
@@ -46,9 +57,11 @@ final class Sources {
    }
    String type=c.getContentType();
    boolean image=type!=null&&type.startsWith("image/")&&!type.contains("svg");
+   int limit=(readingImage||image)?32*1024*1024:8*1024*1024;
+   if(c.getContentLengthLong()>limit){c.disconnect();return new WebResourceResponse("text/plain","UTF-8",413,"Response too large",null,new ByteArrayInputStream(new byte[0]));}
    Map<String,String> heads=new HashMap<>();
    heads.put("X-Reader-URL",u.toURI().toASCIIString());heads.put("Cache-Control","no-store");heads.put("X-Content-Type-Options","nosniff");
-   return new WebResourceResponse(image?type.split(";")[0]:"text/plain",image?null:"UTF-8",200,"OK",heads,c.getInputStream());
+   return new WebResourceResponse(image?type.split(";")[0]:"text/plain",image?null:"UTF-8",200,"OK",heads,bounded(c,limit));
    }
    throw new IOException();
   }catch(Exception e){

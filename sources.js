@@ -33,8 +33,8 @@ export const localBooks=(lang,allow)=>core.localBooks(useContext(lang,allow))
 export const coreStats=()=>cache.stats()
 export const clearCoreCache=options=>core.clear(options)
 export const sourceInfo=()=>core.sources()
-export async function images(b,c,allow){
- try{const rows=await core.pages(b,c,useContext(c.lang==='es-la'?'es':c.lang==='und'?'both':c.lang,allow));pageListOK(b.url);return rows}
+export async function images(b,c,allow,options={}){
+ try{const rows=await core.pages(b,c,useContext(c.lang==='es-la'?'es':c.lang==='und'?'both':c.lang,allow,options));pageListOK(b.url);return rows}
  catch(e){if(e.code!=='OFFLINE')noteIssue(b.url,e.message);throw e}
 }
 export async function visit(value){

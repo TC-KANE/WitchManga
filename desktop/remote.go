@@ -43,6 +43,7 @@ var sourceClient = &http.Client{Timeout: 26 * time.Second, CheckRedirect: redire
 func remote(w http.ResponseWriter, r *http.Request) {
 	u, err := url.Parse(r.URL.Query().Get("url"))
 	web := r.URL.Path == "/web"
+	image := r.URL.Query().Get("image") == "1"
 	if err != nil || (web && !publicWeb(u)) || (!web && !allowedURL(u)) || r.Method != "GET" || r.Header.Get("Sec-Fetch-Site") != "same-origin" {
 		http.NotFound(w, r)
 		return
@@ -52,7 +53,10 @@ func remote(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	req.Header.Set("User-Agent", "WitchManga/0.3 (contacto@covenantdevs.com)")
+	req.Header.Set("User-Agent", "WitchManga/1.1 (contacto@covenantdevs.com)")
+	if image {
+		req.Header.Set("Accept", "image/avif,image/webp,image/png,image/jpeg,image/gif,image/bmp,*/*;q=0.1")
+	}
 	client := sourceClient
 	if web {
 		client = webClient
@@ -71,6 +75,23 @@ func remote(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unavailable", 502)
 		return
 	}
+	limit := int64(8 << 20)
+	if image || strings.HasPrefix(res.Header.Get("Content-Type"), "image/") {
+		limit = 32 << 20
+	}
+	if res.ContentLength > limit {
+		http.Error(w, "Response too large", http.StatusRequestEntityTooLarge)
+		return
+	}
+	body, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
+	if err != nil {
+		http.Error(w, "Incomplete response", http.StatusBadGateway)
+		return
+	}
+	if int64(len(body)) > limit {
+		http.Error(w, "Response too large", http.StatusRequestEntityTooLarge)
+		return
+	}
 	w.Header().Set("X-Reader-URL", res.Request.URL.String())
 	mime := res.Header.Get("Content-Type")
 	if !strings.HasPrefix(mime, "image/") || strings.Contains(mime, "svg") {
@@ -78,7 +99,8 @@ func remote(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Type", mime)
-	io.Copy(w, io.LimitReader(res.Body, 32<<20))
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(body)
 }
 
 var domain = regexp.MustCompile("^[a-z0-9.-]+[.][a-z]{2,}$")
