@@ -8,7 +8,7 @@ final class Sources {
  static boolean valid(URL u){
   String h=u.getHost().toLowerCase(Locale.ROOT);
   if(!"https".equals(u.getProtocol())||u.getUserInfo()!=null||u.getPort()!=-1||u.toString().contains("\\"))return false;
-  return h.equals("olympusxyz.com")||h.equals("img.imolbl1.site")||h.equals("api.mangadex.org")||h.equals("uploads.mangadex.org")||h.equals("uploads.mangadex.network")||h.endsWith(".mangadex.network")||h.equals("www.peppercarrot.com")||
+  return h.equals("olympusxyz.com")||h.equals("img.imolbl1.site")||h.equals("www.peppercarrot.com")||
    (h.equals("www.webtoons.com")&&u.getPath().endsWith("/rss"))||
    (h.equals("raw.githubusercontent.com")&&u.getPath().equals("/TC-KANE/WitchManga/main/sources.json"));
  }

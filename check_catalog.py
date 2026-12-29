@@ -1,7 +1,7 @@
 import concurrent.futures,subprocess,json,re,urllib.parse as u
 hosts=re.findall(r"\['[^']+','([^']+)'",open('catalog.js').read())
 def probe(host):
- url='https://'+host+({'lectorxd.com':'/catalogo','www.webtoons.com':'/es/genres/romance','mangatoon.mobi':'/es/','www.moarmanga.com':'/es/','www.peppercarrot.com':'/es/webcomics/peppercarrot.html','api.mangadex.org':'/manga?limit=1'}.get(host,'/'))
+ url='https://'+host+({'lectorxd.com':'/catalogo','www.webtoons.com':'/es/genres/romance','mangatoon.mobi':'/es/','www.moarmanga.com':'/es/','www.peppercarrot.com':'/es/webcomics/peppercarrot.html'}.get(host,'/'))
  p=subprocess.run(['curl','--proto','=https','--proto-redir','=https','--max-redirs','3','--max-time','18','-sSL','-w','\\n%{http_code} %{url_effective}',url],capture_output=True)
  body,_,status=p.stdout.decode('utf8','ignore').rpartition('\n')
  links=[u.urlsplit(u.urljoin(url,l)).path for l in re.findall(r'<a[^>]+href=["\x27]([^"\x27]+)',body,re.I) if not l.startswith(('#','javascript:'))]
@@ -19,6 +19,6 @@ def probe(host):
    found=len(re.findall(r'href=["\x27][^"\x27]*(?:chapter|episode|capitulo|viewer|/leer/|/r/|readcomic)',detail,re.I))
  return [host,status[:100],len(body),len(links),len(examples),found]
 with concurrent.futures.ThreadPoolExecutor(4) as pool:
- report=list(pool.map(probe,hosts+['api.mangadex.org']))
+ report=list(pool.map(probe,hosts))
 json.dump(report,open('report.json','w'))
 

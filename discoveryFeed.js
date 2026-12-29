@@ -1,7 +1,7 @@
-import {directSites,enabled,siteFor,catalogURL} from './catalog'
+import {directSites,enabled,siteFor,catalogURL,sourcePriority,retiredHost} from './catalog'
 import {publicLink} from './openweb'
 import {request} from './discovery'
-import {searchDex,pepper,isOffline,localBooks} from './sources'
+import {pepper,isOffline,localBooks} from './sources'
 import {titleKey} from './continuity'
 import {grouped} from './picks'
 import {localStorage as db} from './space'
@@ -23,7 +23,7 @@ export function mix(rows,genre,hidden){
   if(!byHost.has(host))byHost.set(host,[])
   byHost.get(host).push(group)
  }
- const pools=shuffle([...byHost.values()].map(shuffle)),result=[]
+ const pools=[...byHost.entries()].map(([host,items])=>({host,items:shuffle(items)})).sort((a,b)=>sourcePriority(b.host)-sourcePriority(a.host)).map(x=>x.items),result=[]
  while(pools.some(a=>a.length)&&result.length<24)for(const a of pools)if(a.length&&result.length<24)result.push(a.pop())
  return result
 }
@@ -39,7 +39,7 @@ export function entries(html,site,lang,url,allow){
  }
  for(const a of root.content.querySelectorAll('a[href]')){
   let link=publicLink(a.getAttribute('href'),url)
-  if(site.domain==='lectorxd.com')link=link.replace(/\/leer\/\d+(?:\.\d+)?\/?$/,'')
+  if(link&&site.domain==='lectorxd.com')link=link.replace(/\/leer\/\d+(?:\.\d+)?\/?$/,'')
   if(!link||out.has(link))continue
   const u=new URL(link),p=u.pathname
   if(siteFor(u.hostname)?.domain!==site.domain)continue
@@ -50,7 +50,7 @@ export function entries(html,site,lang,url,allow){
   }else if(!(site.pattern||/^\/(?:series|manga|manhwa|obra|biblioteca\/manga)\/[\w-]+\/?$/).test(p))continue
   const box=a.closest('li,article,.item,.card')||a
   const img=a.querySelector('img')||(site.domain==='lectorxd.com'&&a.parentElement?.querySelectorAll('img').length===1?a.parentElement.querySelector('img'):null)
-  const title=(a.querySelector('.subj,.title,h3,h2')?.textContent||a.title||img?.alt||a.getAttribute('aria-label')||a.textContent||'').trim().replace(/\s+/g,' ')
+  const title=(a.querySelector('.subj,.title,.titulo,.manga-title,.series-title,h3,h2')?.textContent||a.title||img?.alt||a.getAttribute('aria-label')||a.textContent||'').trim().replace(/\s+/g,' ')
   if(!title||!titleKey(title)||title.length>145||/^(?:chapter|capítulo|episode|episodio)\s*\d/i.test(title))continue
   const adult=site.adult||/18\+|\+18|mature|nsfw|adulto|erotic|hentai/i.test(box.textContent+' '+p+' '+title)
   if(adult&&!allow)continue
@@ -123,9 +123,7 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
   const jobs=[],pending=[]
   for(const site of directSites.filter(s=>enabled(s,prefs))){
    const state={domain:site.domain,name:site.name,state:'En espera'};results.push(state)
-   if(['manwhaweb.com','vermanwha.com'].includes(site.domain)){state.state='Sin conexión HTTPS verificada · solo búsqueda manual';continue}
    pending.push(state);jobs.push(async()=>{
-    if(site.domain==='mangadex.org')return searchDex('',lang,adult,0,genre)
     if(site.domain==='peppercarrot.com')return [{...pepper,genres:['Fantasy','Comedy','Adventure']}]
     const editions=site.lang==='both'?(lang==='both'?['es','en']:[lang]):[site.lang]
     const data=[]
@@ -183,5 +181,6 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
   else if(!busy)draw(true)
  }
  visibleFeed.options=options
+ visibleFeed.recommendations=()=>rows.filter(r=>!retiredHost(new URL(r.url).hostname))
  return visibleFeed
 }

@@ -57,3 +57,4 @@ jobs:
           python3 -m pip install playwright pillow
           CHROMIUM="$(command -v google-chrome)" python3 smoke.py
           CHROMIUM="$(command -v google-chrome)" python3 reader_regression.py
+          CHROMIUM="$(command -v google-chrome)" python3 discovery_regression.py

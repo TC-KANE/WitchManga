@@ -9,8 +9,8 @@ import (
 
 func TestRemote(t *testing.T) {
 	for raw, allowed := range map[string]bool{
-		"https://api.mangadex.org/manga":                                         true,
-		"https://example.mangadex.network/data/a":                                true,
+		"https://api.mangadex.org/manga":                                         false,
+		"https://example.mangadex.network/data/a":                                false,
 		"https://example.mangadex.network.evil.invalid/data":                     false,
 		"http://api.mangadex.org/manga":                                          false,
 		"https://api.mangadex.org@localhost/":                                    false,
@@ -52,7 +52,7 @@ func TestRedirects(t *testing.T) {
 		{webClient, "http://cdn.example.org/p.jpg", 1, false},
 		{webClient, "https://127.0.0.1/p.jpg", 1, false},
 		{sourceClient, "https://cdn.example.org/p.jpg", 1, false},
-		{sourceClient, "https://uploads.mangadex.org/p.jpg", 1, true},
+		{sourceClient, "https://uploads.mangadex.org/p.jpg", 1, false},
 	} {
 		r, _ := http.NewRequest("GET", tc.dest, nil)
 		r.Header.Set("Referer", "https://original.example/")

@@ -18,14 +18,14 @@ func allowedURL(u *url.URL) bool {
 		return false
 	}
 	switch u.Host {
-	case "olympusxyz.com", "img.imolbl1.site", "api.mangadex.org", "uploads.mangadex.org", "www.peppercarrot.com":
+	case "olympusxyz.com", "img.imolbl1.site", "www.peppercarrot.com":
 		return true
 	case "www.webtoons.com":
 		return strings.HasSuffix(u.Path, "/rss")
 	case "raw.githubusercontent.com":
 		return u.Path == "/TC-KANE/WitchManga/main/sources.json"
 	}
-	return strings.HasSuffix(u.Host, ".mangadex.network")
+	return false
 }
 
 func redirects(valid func(*url.URL) bool) func(*http.Request, []*http.Request) error {

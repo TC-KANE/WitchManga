@@ -1,3 +1,5 @@
+import {sourcePriority} from './catalog'
+const preferred=r=>{try{return sourcePriority(new URL(r.url).hostname)}catch{return 0}}
 const clean=s=>String(s||'').replace(/\s+/g,' ').trim()
 export function humanTitle(url){
  try{
@@ -33,7 +35,7 @@ export function sourceOrder(rows){
  // Prefer the most internally listed chapters of the same title and edition.
  // Unknown results and inferred counts are never treated as confirmed coverage.
  const quality=r=>r.evidence?.internal?3:r.evidence?.external?2:r.evidence?.blocked?-1:r.evidence?0:1
- return [...rows].sort((a,b)=>quality(b)-quality(a)||(b.evidence?.internal||0)-(a.evidence?.internal||0)||(b.evidence?.external||0)-(a.evidence?.external||0))
+ return [...rows].sort((a,b)=>quality(b)-quality(a)||preferred(b)-preferred(a)||(b.evidence?.internal||0)-(a.evidence?.internal||0)||(b.evidence?.external||0)-(a.evidence?.external||0))
 }
 export function evidenceLabel(e){
  if(!e)return ''

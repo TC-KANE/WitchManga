@@ -1,6 +1,6 @@
 // Shared, device-local policy. No adapter is allowed to override it.
 export const languages=lang=>lang==='es'?['es','es-la']:lang==='en'?['en']:['es','es-la','en']
-export const acceptLanguage=(lang,code)=>languages(lang).includes(code)||lang==='both'&&code==='und'
+export const acceptLanguage=(lang,code)=>languages(lang).includes(code)||code==='und'
 export const isOffline=()=>{
  if(globalThis.navigator?.onLine===false)return true
  try{return JSON.parse(localStorage.getItem('wr-options')||'{}').offline===true}catch{return false}

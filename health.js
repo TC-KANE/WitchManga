@@ -1,6 +1,7 @@
 // Device-local rolling metrics. Never retain titles, search strings or URLs.
 const key='wm-source-health-v1'
-const alias=host=>host.replace(/^www\./,'').replace(/^api\.mangadex\.org$/,'mangadex.org')
+import {sourcePriority} from './catalog'
+const alias=host=>host.replace(/^www\./,'')
 function hostname(value){
  try{return alias(new URL(value.replace(/^web:/,'')).hostname)}catch{return ''}
 }
@@ -42,4 +43,4 @@ export function health(host){
  return {label,score,at,ms}
 }
 export function clearHealth(){data.clear();localStorage.removeItem(key)}
-export function priority(hit){return (hit.score||0)+health(hostname(hit.url)).score}
+export function priority(hit){return (hit.score||0)+health(hostname(hit.url)).score+sourcePriority(hostname(hit.url))*30}

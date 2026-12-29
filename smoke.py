@@ -39,6 +39,10 @@ with sync_playwright() as p:
   if 'webtoons.com/' in url:return r.fulfill(body='<html></html>')
   if 'duckduckgo.com' in url:
    return r.fulfill(body='<a class="result__a" href="https://manga.test/manga/historia">Historia</a>')
+  if 'bing.com/search?' in url and 'Sample' in url:
+   return r.fulfill(body='<rss><channel><item><title>Sample safe</title><link>https://safe.test/manga/sample-safe</link></item><item><title>Sample erotica +18</title><link>https://adult.test/manga/sample-erotica</link></item><item><title>Sample removed</title><link>https://mangadex.org/title/sample</link></item></channel></rss>')
+  if url.endswith('/manga/sample-safe') or url.endswith('/manga/sample-erotica'):
+   return r.fulfill(body='<html lang="en"><title>Sample '+('safe' if 'safe.test' in url else 'erotica')+'</title><a href="/chapter-1">Chapter 1</a><a href="/chapter-2">Chapter 2</a></html>')
   if 'bing.com/search?' in url:
    return r.fulfill(body='<rss><channel><item><title>Sample - Wikipedia</title><link>https://en.wikipedia.org/wiki/Sample</link></item><item><title>Sample online</title><link>https://store.example.com/product/sample</link></item><item><title>Serie distinta</title><link>https://comic.test/manga/otra</link></item>'+''.join('<item><title>Historia</title><link>https://'+host+'/serie</link></item>' for host in ['example.org','comic.test','other.test'])+'</channel></rss>')
   if url.endswith(('/serie','/manga/historia')):return r.fulfill(body='<html lang="en"><title>Historia</title><meta property="og:description" content="Sinopsis de '+urllib.parse.urlsplit(url).hostname+'"><meta property="og:image" content="/cover.webp"><a href="/chapter-1">Chapter 1</a><a href="/chapter-2">Chapter 2</a><a href="javascript:alert(1)">Chapter 3</a>')
@@ -47,11 +51,6 @@ with sync_playwright() as p:
   if r.request.resource_type=='image' or '/data/' in url or 'low-res/' in url or url.endswith('.webp'):
    return r.fulfill(content_type='image/png',body=picture('coral'))
   if 'sources.json' in url:return r.fulfill(json=json.loads(Path('sources.json').read_text()))
-  if 'manga?' in url:
-   return r.fulfill(json={'data':[{'id':rate,'attributes':{'title':{'en':'Sample '+rate},'originalLanguage':'ja','contentRating':rate,'tags':[]},'relationships':[]} for rate in ('safe','erotica')]})
-  if '/feed?' in url:
-   return r.fulfill(json={'total':2,'data':[{'id':str(i),'attributes':{'chapter':str(i),'translatedLanguage':'en'},'relationships':[{'type':'scanlation_group','attributes':{'name':'Test'}}]} for i in [2,1]]})
-  if 'at-home' in url:return r.fulfill(json={'baseUrl':'https://uploads.mangadex.org','chapter':{'hash':'abc','data':['1.png','2.png']}})
   return r.fulfill(status=503)
  t.route('**/remote?*',fulfill)
  t.route('**/web?*',fulfill)
@@ -125,7 +124,7 @@ with sync_playwright() as p:
 
  t.fill('#query','Sample');expect(t.locator('.netHit')).to_have_count(1)
  assert t.get_by_text('Sample erotica').count()==0
- assert 'availableTranslatedLanguage%5B%5D=en' in next(u for u in requests if 'manga?' in u)
+ assert not any('mangadex.org' in u for u in requests)
  click('.netHit b:has-text("Sample safe")');check('.episode');t.locator('.download').first.click();check('button.download:has-text("✓")')
  t.locator('.episode button').first.click();check('#viewport .panelImage');click('#back')
  click('#appearance');exact('Contenido y privacidad');exact('Contenido +18 · Desactivado');exact('Tengo 18 años o más · Activar');click('#close')
@@ -224,15 +223,15 @@ with sync_playwright() as p:
  print('PASS · avance con rueda y gesto táctil, sin repetir la primera imagen')
  click('#back')
  t.fill('#query','Orion')
- expect(t.locator('.netHit')).to_have_count(1)
- expect(t.locator('.netHit')).to_have_attribute('data-host','english.test')
+ expect(t.locator('.netHit')).to_have_count(2)
+ assert set(t.locator('.netHit').evaluate_all('els=>els.map(el=>el.dataset.host)'))=={'english.test','unknown.test'}
  if not t.locator('#homeLang').is_visible():click('#filters')
  select('#homeLang','both')
  expect(t.locator('.netHit')).to_have_count(3)
  select('#homeLang','es')
- expect(t.locator('.netHit')).to_have_count(1)
- expect(t.locator('.netHit')).to_have_attribute('data-host','castellano.test')
- click('.netHit');click('.episode b:has-text("Chapter 3")')
+ expect(t.locator('.netHit')).to_have_count(2)
+ assert set(t.locator('.netHit').evaluate_all('els=>els.map(el=>el.dataset.host)'))=={'castellano.test','unknown.test'}
+ click('.netHit[data-host="castellano.test"]');click('.episode b:has-text("Chapter 3")')
  expect(t.locator('#total')).to_have_text('de 2')
  expect(t.locator('.strip img').last).to_have_js_property('naturalWidth',650)
  assert 'https://images.test/dir/first.webp' in requests and 'https://images.test/dir/second.webp' in requests

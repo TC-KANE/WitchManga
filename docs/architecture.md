@@ -13,7 +13,7 @@ y el proveedor puede cambiar su sitio, limitar consultas o retirar obras.
 capítulos, páginas y búsqueda. Cada proveedor declara `id`, `match`,
 `resolve`, `chapters` y, cuando corresponde, `pages` y `search`.
 No existe descarga de código de fuentes ni ejecución de scripts de sitios.
-`core/providers/` contiene MangaDex, WEBTOON, Olympus, Pepper & Carrot,
+`core/providers/` contiene WEBTOON, Olympus, Pepper & Carrot,
 catálogos web públicos y visores editoriales. El adaptador web conserva las
 reglas específicas de Lector XD, MoarManga y demás páginas ya soportadas.
 Los visores comerciales permanecen externos; se respetan permisos y bloqueos.
@@ -68,3 +68,29 @@ respetando; no se ejecuta JavaScript remoto ni se intenta superar bloqueos.
 WitchUI 4 adapta la paleta y estados del diseño compartido con Witch Studio
 a la biblioteca y el lector. Mantiene los tres modos de lectura y las
 preferencias existentes, el identificador de Android y el almacenamiento.
+
+## Descubrimiento por proveedor (1.1.1)
+
+Referencia conceptual: [Kotatsu parsers](https://github.com/KotatsuApp/kotatsu-parsers)
+y su contrato de búsqueda, detalle y páginas. Es una biblioteca Kotlin/JVM GPL-3.0
+archivada el 4 de noviembre de 2025. WitchManga conserva una implementación
+propia común a Android y Windows; no enlaza ni copia sus parsers.
+
+Cada catálogo soportado usa sus propias reglas de fichas, ruta pública de búsqueda
+y metadatos. VerManhwa (vermanhwa.com) y ManhwaWeb (www.manhwaweb.com) van
+primero, con búsquedas web independientes como respaldo. ManhwaWeb usa
+/library?buscar=, y VerManhwa puede utilizar un formulario público GET declarado
+por el sitio. Solo se recorren enlaces de paginación pública que conservan
+la consulta (hasta tres páginas, dos en ahorro). No se adivinan rutas privadas,
+no se sortean restricciones y se mantienen el resto de proveedores y visores.
+La búsqueda conserva resultados sin idioma confirmado y descarta los de idioma
+contrario conocido. La deduplicación normaliza host y parámetros de seguimiento,
+sin recortar a cinco obras por dominio. El usuario puede ir de una búsqueda a
+un capítulo con Leer, sin seleccionar una fuente manualmente.
+
+Se retiran el adaptador y los dominios de MangaDex del catálogo activo, incluidos
+resultados de proveedores externos. Los registros y archivos de lectura ya
+guardados no se borran. Los dominios mal escritos anteriores tampoco se consultan.
+El estado de una consulta no garantiza que los proveedores estén disponibles
+o que cada página pueda decodificarse. VerManhwa debe comprobarse con tráfico real
+del dispositivo: no se pudo verificar su HTML actual en el entorno de desarrollo.

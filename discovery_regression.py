@@ -1,0 +1,70 @@
+"""Discovery pipeline: direct provider search, paging, no legacy requests, and reading.
+
+All fixtures are invented and public page shapes; no third-party artwork is fetched.
+"""
+import functools, http.server, os, threading, urllib.parse, json
+from io import BytesIO
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+from PIL import Image
+
+server=http.server.ThreadingHTTPServer(('127.0.0.1',8877),functools.partial(http.server.SimpleHTTPRequestHandler,directory='dist'))
+threading.Thread(target=server.serve_forever,daemon=True).start()
+raw=BytesIO(); Image.new('RGB',(500,750),'#8f3856').save(raw,format='PNG')
+requests=[]
+def route(r):
+    u=urllib.parse.parse_qs(urllib.parse.urlsplit(r.request.url).query).get('url',[''])[0]; requests.append(u)
+    p=urllib.parse.urlsplit(u); host=p.hostname; query=urllib.parse.parse_qs(p.query)
+    if host=='www.manhwaweb.com' and p.path=='/library':
+        n=1 if query.get('page',['1'])[0]=='1' else 2
+        body=''.join(f'<article><a href="/manhwa/atlas-{i}"><h3>Atlas {i}</h3><img src="/cover-{i}.png"></a></article>' for i in range((n-1)*6+1,n*6+1))
+        if n==1:body+='<nav class="pagination"><a rel="next" href="/library?buscar=Atlas&amp;page=2">Siguiente</a></nav>'
+        return r.fulfill(body='<html lang="es">'+body+'</html>')
+    if host=='vermanhwa.com' and p.path=='/':
+        return r.fulfill(body='<html lang="es"><form method="get" action="/buscar"><input name="q" type="search"></form></html>')
+    if host=='vermanhwa.com' and p.path=='/buscar':
+        assert query.get('q')==['Atlas'],query
+        return r.fulfill(body='<a href="/manhwa/atlas-1"><h2>Atlas 1</h2></a><a href="/manhwa/atlas-ver"><h2>Atlas Ver</h2></a>')
+    if host in ('vermanhwa.com','www.manhwaweb.com') and p.path.startswith('/manhwa/'):
+        title='Atlas '+p.path.rsplit('-',1)[-1].capitalize()
+        return r.fulfill(body=f'<html lang="en"><title>{title}</title><a href="/chapter-1">Capítulo 1</a><a href="/chapter-2">Capítulo 2</a></html>')
+    if host in ('vermanhwa.com','www.manhwaweb.com') and p.path.startswith('/chapter-'):
+        return r.fulfill(body='<html lang="es"><div class="reading-content"><img src="/p1.png"><img src="/p2.png"></div></html>')
+    if p.path.endswith('.png'):return r.fulfill(body=raw.getvalue(),content_type='image/png')
+    if host=='www.bing.com':
+        return r.fulfill(body='<rss><channel><item><title>Atlas retirado</title><link>https://mangadex.org/title/atlas</link></item><item><title>Atlas externo</title><link>https://unconfirmed.test/manga/atlas</link></item></channel></rss>')
+    if host=='html.duckduckgo.com':return r.fulfill(body='<html><div class="no-results"></div></html>')
+    if host=='unconfirmed.test':return r.fulfill(status=403)
+    if u.endswith('/sources.json'):return r.fulfill(json=json.loads(Path('sources.json').read_text()))
+    return r.fulfill(status=503)
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=['--no-sandbox','--disable-gpu'])
+    page=b.new_page(viewport={'width':360,'height':800})
+    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    page.add_init_script("""localStorage.setItem('wr-options',JSON.stringify({lang:'es',updates:false,saver:false}))""")
+    page.route('**/web?*',route);page.route('**/remote?*',route)
+    page.goto('http://127.0.0.1:8877/WitchManga.html')
+    page.locator('[data-tab=all]').click()
+    page.locator('#filters').click()
+    picker=page.locator('#siteOptions')
+    expect(picker).to_contain_text('VerManhwa');expect(picker).to_contain_text('ManhwaWeb');expect(picker).not_to_contain_text('MangaDex')
+    assert picker.locator('button').first.inner_text() in ('VerManhwa','ManhwaWeb')
+    page.locator('#filters').click()
+    page.locator('#query').fill('Atlas')
+    expect(page.locator('.netHit')).to_have_count(15,timeout=18000)
+    assert len(page.locator('.netHit[data-host="www.manhwaweb.com"]').all())==12
+    assert len(page.locator('.netHit[data-host="vermanhwa.com"]').all())==2
+    expect(page.locator('.netHit[data-host="unconfirmed.test"]')).to_contain_text('Idioma por confirmar')
+    assert any('manhwaweb.com/library?buscar=Atlas&page=2' in x for x in requests)
+    assert 'https://vermanhwa.com/buscar?q=Atlas' in requests
+    assert not any('mangadex.org' in x or 'manwhaweb.com' in x or 'vermanwha.com' in x for x in requests)
+    assert page.locator('.netHit').first.get_attribute('data-host') in ('vermanhwa.com','www.manhwaweb.com')
+    # The title opens directly; no need to select a source or manually scroll through chapters.
+    page.locator('.resultGroup > .netHit').first.click()
+    expect(page.locator('.episode')).to_have_count(2)
+    page.get_by_role('button',name='Leer · Capítulo 1',exact=True).click()
+    expect(page.locator('#viewport img[data-page="1"]')).to_have_js_property('naturalWidth',500)
+    assert not errors,errors
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    print('PASS · sources first, catalog search and declared public form, paging, no 5-title cap, failed language check preserved, no retired source requests, one-click reading')
+    b.close()

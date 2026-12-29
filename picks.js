@@ -1,8 +1,8 @@
 import {health,clearHealth} from './health'
 import {titleKey} from './continuity'
 import {sourceOrder} from './metadata'
-import {searchDex,pepper,acceptLanguage} from './sources'
-import {directSites,enabled} from './catalog'
+import {localBooks,pepper,acceptLanguage} from './sources'
+import {directSites,enabled,sourcePriority,retiredHost} from './catalog'
 
 const states={ongoing:'En publicación',completed:'Finalizada',hiatus:'En pausa',cancelled:'Cancelada'}
 const genreList={Action:'Acción',Adventure:'Aventura',Comedy:'Comedia',Drama:'Drama',Fantasy:'Fantasía',Horror:'Terror',Mystery:'Misterio',Romance:'Romance','Sci-Fi':'Ciencia ficción','Slice of Life':'Vida cotidiana',Sports:'Deportes',Thriller:'Suspenso',Supernatural:'Sobrenatural',Isekai:'Isekai'}
@@ -22,7 +22,7 @@ export function grouped(rows){
  }
  return [...groups.values()].map(sourceOrder)
 }
-export function browse({el,action,select,dialog,modal,prefs,books,chapterList,kind,updateLinks}){
+export function browse({el,action,select,dialog,modal,prefs,books,chapterList,suggestions,kind,updateLinks}){
  const css=el('style',`
  .resultGroup{display:grid;gap:4px;align-self:start;min-width:0}
  .resultGroup>.netHit{width:100%}
@@ -48,7 +48,7 @@ export function browse({el,action,select,dialog,modal,prefs,books,chapterList,ki
  const records=()=>[...books.values()].filter(allowed)
  function diagnostics(){
   const data=el('div','','sourceData')
-  for(const site of directSites.filter(s=>enabled(s,prefs)).sort((a,b)=>health(b.domain).score-health(a.domain).score)){
+  for(const site of directSites.filter(s=>enabled(s,prefs)).sort((a,b)=>sourcePriority(b.domain)-sourcePriority(a.domain)||health(b.domain).score-health(a.domain).score)){
    const row=el('div'),h=health(site.domain)
    row.append(el('b',site.name+(site.adult?' +18':'')),el('small',[site.external?'Visor oficial':h.label,h.ms?h.ms+' ms':'',h.at?new Date(h.at).toLocaleString('es-AR'):''].filter(Boolean).join(' · ')))
    data.append(row)
@@ -90,7 +90,7 @@ export function browse({el,action,select,dialog,modal,prefs,books,chapterList,ki
   const min=field('Cap. final desde',{10:'10 o más',25:'25 o más',50:'50 o más',100:'100 o más'})
   const author=el('input');author.placeholder='Filtrar por autor';author.setAttribute('aria-label','Filtrar por autor');author.oninput=draw
   const pool=field('Procedencia',{saved:'Pendientes',new:'Sin guardar'})
-  let eligible=[],offset=0
+  let eligible=[]
   const random=action('Sorprendeme',()=>{if(eligible.length)chapterList(eligible[Math.floor(Math.random()*eligible.length)].book)},'primary')
   const more=action('Buscar más sugerencias',load)
   const info=el('small')
@@ -111,7 +111,7 @@ export function browse({el,action,select,dialog,modal,prefs,books,chapterList,ki
   }
   function append(b,saved=false){
    const key=titleKey(b.title)
-   if(!allowed(b)||!saved&&read.has(key))return
+   if(!allowed(b)||b.url&&retiredHost(new URL(b.url).hostname)||!saved&&read.has(key))return
    const matches=traits(b).filter(t=>weights.has(t)).sort((a,b)=>weights.get(b)-weights.get(a))
    rows.push({book:b,saved,reason:matches[0],score:matches.reduce((sum,k)=>sum+weights.get(k),0)})
    read.add(key)
@@ -119,15 +119,14 @@ export function browse({el,action,select,dialog,modal,prefs,books,chapterList,ki
   for(const b of source)if(!b.started&&!b.finished&&b.state!=='drop'&&(!b.edition||acceptLanguage(prefs.lang,b.edition)))append(b,true)
   append(pepper)
   async function load(){
-   more.disabled=true;info.textContent='Consultando títulos de MangaDex…'
+   more.disabled=true;info.textContent='Consultando catálogos disponibles…'
    try{
-    const next=await searchDex('',prefs.lang,prefs.adult,offset)
+    const next=[...(suggestions?.()||[]),...await localBooks(prefs.lang,prefs.adult)]
     if(!info.isConnected||!modal.open)return
-    offset+=20
     for(const b of next)append(b)
-    info.textContent='Los filtros de género, estado y capítulo final usan los datos publicados por la fuente.'
+    info.textContent='Sugerencias de catálogos y fichas conocidas. Género, estado y capítulos dependen de los datos de cada fuente.'
     draw()
-   }catch{info.textContent='MangaDex no respondió. Siguen disponibles las sugerencias locales.'}
+   }catch{info.textContent='Siguen disponibles las sugerencias locales.'}
    finally{more.disabled=false}
   }
   dialog(el('h2','Para vos'),el('p','Sugerencias de tu lista y de títulos populares. Tus preferencias se comparan en este dispositivo.'),filters,author,random,info,results,more)

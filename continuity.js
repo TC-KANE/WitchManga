@@ -1,6 +1,6 @@
 import {priority} from './health'
-import {episodes,resolveSource,searchDex,images,isOffline} from './sources'
-import {catalogTasks,spanishSeries} from './discovery'
+import {episodes,resolveSource,images,isOffline} from './sources'
+import {catalogTasks,spanishSeries,preferredSearchTasks} from './discovery'
 export async function wifi(){
  try{
   if(window.DeviceBooks?.wifi)return DeviceBooks.wifi()===true
@@ -55,7 +55,7 @@ export async function recover({b,c,rows,candidates,allow,valid,decode}){
  const known=await tryBooks(candidates)
  if(known||!valid()||tried.size>=5)return known
  const signal=AbortSignal.timeout(10000)
- const pending=[searchDex(name,lang,allow)]
+ const pending=preferredSearchTasks({term:name,lang,adult:allow,domains:[],signal})
  if(lang==='es')pending.push(...catalogTasks({term:name,lang,adult:allow,domains:allow?['leermanhwas.com','olympusxyz.com']:['olympusxyz.com'],signal}))
  if(lang==='es')pending.push(spanishSeries({term:name,lang,adult:allow,domains:[],signal}))
  return tryBooks((await Promise.allSettled(pending)).flatMap(r=>r.value||[]))
