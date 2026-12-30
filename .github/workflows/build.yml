@@ -154,11 +154,15 @@ jobs:
       - run: npm ci && npm run build && node --test catalog.test.mjs core.test.mjs pageImages.test.mjs source_health.test.mjs manhwaweb.test.mjs
       - run: |
           python3 -m pip install playwright pillow
-          CHROMIUM="$(command -v google-chrome)" python3 smoke.py
-          CHROMIUM="$(command -v google-chrome)" python3 reader_regression.py
-          CHROMIUM="$(command -v google-chrome)" python3 discovery_regression.py
-          CHROMIUM="$(command -v google-chrome)" python3 kotatsu_regression.py
-          CHROMIUM="$(command -v google-chrome)" python3 manhwaweb_regression.py
+      - run: CHROMIUM="$(command -v google-chrome)" python3 smoke.py
+      - if: success() || failure()
+        run: CHROMIUM="$(command -v google-chrome)" python3 reader_regression.py
+      - if: success() || failure()
+        run: CHROMIUM="$(command -v google-chrome)" python3 discovery_regression.py
+      - if: success() || failure()
+        run: CHROMIUM="$(command -v google-chrome)" python3 kotatsu_regression.py
+      - if: success() || failure()
+        run: CHROMIUM="$(command -v google-chrome)" python3 manhwaweb_regression.py
   manhwaweb-live-metadata:
     runs-on: ubuntu-latest
     timeout-minutes: 2

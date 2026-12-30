@@ -587,9 +587,9 @@ body[data-w4] footer small{font-size:11px}
  body[data-w4] .prefSection summary:after{transition:transform 150ms ease-out}
  body[data-w4] dialog[open]{animation:w4-enter 180ms cubic-bezier(.2,.75,.25,1)}
  @supports(transition-behavior:allow-discrete){
-  body[data-w4] dialog{opacity:0;transform:translateY(6px) scale(.99);transition:opacity 150ms ease,transform 170ms cubic-bezier(.2,.75,.25,1),display 170ms allow-discrete,overlay 170ms allow-discrete}
-  body[data-w4] dialog[open]{opacity:1;transform:translateY(0) scale(1);animation:none}
-  @starting-style{body[data-w4] dialog[open]{opacity:0;transform:translateY(6px) scale(.99)}}
+  body[data-w4] dialog{opacity:0;transform:translateY(6px);transition:opacity 150ms ease,transform 170ms cubic-bezier(.2,.75,.25,1),display 170ms allow-discrete,overlay 170ms allow-discrete}
+  body[data-w4] dialog[open]{opacity:1;transform:translateY(0);animation:none}
+  @starting-style{body[data-w4] dialog[open]{opacity:0;transform:translateY(6px)}}
   body[data-w4] dialog::backdrop{opacity:0;transition:opacity 150ms ease,display 170ms allow-discrete,overlay 170ms allow-discrete}
   body[data-w4] dialog[open]::backdrop{opacity:1}
   @starting-style{body[data-w4] dialog[open]::backdrop{opacity:0}}
