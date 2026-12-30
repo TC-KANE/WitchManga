@@ -1,5 +1,9 @@
 export const adultHost=h=>/(^|\.)(leermanhwas\.com|manhwa18\.com|manwha18\.com)\.?$/i.test(h)
 export const retiredHost=h=>/(^|\.)(mangadex\.org|mangadex\.network|vermanwha\.com|manwhaweb\.com)$/i.test(h)
+// Temporarily withdrawn on confirmed user-device failures (2026-12-29).
+// Existing library entries and offline chapters are preserved.
+export const pausedHost=h=>/(^|\.)(lectorxd\.com|olympusxyz\.com|olympusbiblioteca\.com)$/i.test(h)
+export const autoSource=h=>!retiredHost(h)&&!pausedHost(h)
 export const preferredHost=h=>/^(?:www\.)?(?:vermanhwa\.com|manhwaweb\.com)$/i.test(h)
 export const sourcePriority=h=>preferredHost(h)?1:0
 export const directSites=[

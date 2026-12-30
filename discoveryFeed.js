@@ -1,3 +1,5 @@
+import {manhwaWebSearch} from './core/providers/manhwaweb'
+import {autoSource} from './catalog'
 import {directSites,enabled,siteFor,catalogURL,sourcePriority,retiredHost} from './catalog'
 import {publicLink} from './openweb'
 import {request} from './discovery'
@@ -121,9 +123,10 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
    busy=false;results=[{name:'Caché local',state:'Sin conexión',ok:!!rows.length}];draw();status.textContent=order.length?order.length+' sugerencias guardadas · sin conexión':'Sin sugerencias guardadas. Tu biblioteca sigue disponible.';return
   }
   const jobs=[],pending=[]
-  for(const site of directSites.filter(s=>enabled(s,prefs))){
+  for(const site of directSites.filter(s=>autoSource(s.host)&&enabled(s,prefs))){
    const state={domain:site.domain,name:site.name,state:'En espera'};results.push(state)
    pending.push(state);jobs.push(async()=>{
+    if(site.domain==='manhwaweb.com')return manhwaWebSearch({term:'',lang,adult,signal:local.signal,saver:prefs.saver})
     if(site.domain==='peppercarrot.com')return [{...pepper,genres:['Fantasy','Comedy','Adventure']}]
     const editions=site.lang==='both'?(lang==='both'?['es','en']:[lang]):[site.lang]
     const data=[]

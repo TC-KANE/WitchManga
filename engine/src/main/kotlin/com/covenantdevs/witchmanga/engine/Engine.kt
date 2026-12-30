@@ -4,6 +4,10 @@ package com.covenantdevs.witchmanga.engine
 
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.TimeoutCancellationException
+import org.jsoup.HttpStatusException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import okhttp3.*
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONArray
@@ -29,6 +33,8 @@ internal fun publicIp(ip: InetAddress): Boolean {
     return if (b.size == 4) b[0] in 1..223 && !(b[0] == 100 && b[1] in 64..127) && !(b[0] == 198 && b[1] in 18..19)
     else b[0] in 32..63 && !(b[0] == 32 && b[1] == 2)
 }
+
+private class SourceFailure(val code: String, message: String): IOException(message)
 
 internal fun safeUrl(raw: String): HttpUrl? = raw.toHttpUrlOrNull()?.takeIf {
     it.isHttps && it.port == 443 && it.username.isEmpty() && it.password.isEmpty() &&
@@ -74,7 +80,7 @@ internal class Context(private val network: OkHttpClient? = null) : MangaLoaderC
             val response = chain.proceed(request)
             if (response.code in listOf(401, 403, 429)) {
                 response.close()
-                throw IOException("Acceso restringido por la fuente")
+                throw SourceFailure(if (response.code == 429) "HTTP_RATE_LIMIT" else "RESTRICTED", "Acceso restringido por la fuente")
             }
             if ((response.header("Content-Length")?.toLongOrNull() ?: 0L) > 8L * 1024 * 1024) {
                 response.close()
@@ -105,7 +111,7 @@ internal class Context(private val network: OkHttpClient? = null) : MangaLoaderC
     override suspend fun evaluateJs(baseUrl: String, script: String): String? = null
     override fun getConfig(source: MangaSource): MangaSourceConfig = DefaultConfig()
     override fun getPreferredLocales(): List<Locale> = listOf(Locale("es"), Locale.ENGLISH)
-    override fun getDefaultUserAgent(): String = "WitchManga/2.0 (contacto@covenantdevs.com)"
+    override fun getDefaultUserAgent(): String = "WitchManga/2.0.1 (contacto@covenantdevs.com)"
     override fun redrawImageResponse(response: Response, redraw: (Bitmap) -> Bitmap): Response {
         response.close(); throw UnsupportedOperationException("Transformación de imagen no disponible")
     }
@@ -119,7 +125,7 @@ object Engine {
     private fun adultSource(s: MangaParserSource) = s.contentType == ContentType.HENTAI
     internal fun eligible(s: MangaParserSource, adult: Boolean) =
         !s.isBroken && !s.name.contains("MANGADEX") && s.contentType in types && (adult || !adultSource(s))
-    private fun domainMatches(host: String, domain: String) = host.removePrefix("www.") == domain.removePrefix("www.")
+    private fun domainMatches(host: String, domain: String) = safeUrl("https://$domain")?.host?.removePrefix("www.") == host.removePrefix("www.")
     private fun parser(source: String, adult: Boolean): MangaParser {
         val s = MangaParserSource.valueOf(source)
         require(eligible(s, adult)) { "Fuente no disponible con estos filtros" }
@@ -144,7 +150,7 @@ object Engine {
         JSONObject().put("id", c.id.toString()).put("kotatsuUrl", c.url)
             .put("label", c.title?.takeIf { it.isNotBlank() } ?: "Capítulo " + (c.numberString() ?: c.id.toString()))
             .put("number", if (c.number.isFinite()) c.number.toDouble() else 0.0)
-            .put("volume", c.volume).put("lang", language(s)).put("credit", listOfNotNull(s.title, c.scanlator, c.branch).joinToString(" · "))
+            .put("volume", c.volume).put("scanlator", c.scanlator).put("branch", c.branch).put("uploadDate", c.uploadDate).put("lang", language(s)).put("credit", listOfNotNull(s.title, c.scanlator, c.branch).joinToString(" · "))
     private fun registry(lang: String, adult: Boolean): JSONArray {
         val rows = JSONArray()
         for (s in MangaParserSource.entries) {
@@ -152,8 +158,8 @@ object Engine {
             try {
                 val p = context.newParserInstance(s)
                 if (!p.filterCapabilities.isSearchSupported) continue
-                if (safeUrl("https://" + p.domain) == null) continue
-                rows.put(JSONObject().put("id", s.name).put("title", s.title).put("domain", p.domain)
+                val host = safeUrl("https://" + p.domain)?.host ?: continue
+                rows.put(JSONObject().put("id", s.name).put("title", s.title).put("domain", host)
                     .put("lang", language(s)).put("kind", kind(s)).put("adult", adultSource(s)))
             } catch (_: Exception) { /* an outdated parser must not break the registry */ }
         }
@@ -172,7 +178,7 @@ object Engine {
         val ref = JSONObject(payload.getString("ref"))
         require(ref.getString("source") == p.source.name)
         val public = safeUrl(payload.getString("url")) ?: error("Dirección no pública")
-        require(p.configKeyDomain.presetValues.any { domainMatches(public.host, it) }) { "Dominio ajeno a la fuente" }
+        require(domainMatches(public.host, p.domain) || p.configKeyDomain.presetValues.any { domainMatches(public.host, it) }) { "Dominio ajeno a la fuente" }
         val rel = ref.getString("url")
         val seed = Manga(id=ref.getString("id").toLong(), title=payload.getString("title"), altTitles=emptySet(),
             url=rel, publicUrl=public.toString(), rating=0f, contentRating=null, coverUrl=null, tags=emptySet(), state=null,
@@ -185,9 +191,9 @@ object Engine {
         return JSONObject().put("book", result).put("chapters", chapters)
     }
     internal suspend fun pages(p: MangaParser, payload: JSONObject): JSONArray {
-        val c = MangaChapter(payload.getString("id").toLong(), null, 0f, 0, payload.getString("chapter"), null, 0L, null, p.source)
+        val c = MangaChapter(payload.getString("id").toLong(), payload.optString("label").takeIf { it.isNotBlank() }, payload.optDouble("number", 0.0).toFloat(), payload.optInt("volume"), payload.getString("chapter"), payload.optString("scanlator").takeIf { it.isNotBlank() }, payload.optLong("uploadDate"), payload.optString("branch").takeIf { it.isNotBlank() }, p.source)
         val pages = p.getPages(c)
-        require(pages.isNotEmpty() && pages.size <= 2000) { "La fuente no devolvió páginas de lectura" }
+        if (pages.isEmpty() || pages.size > 2000) throw SourceFailure("NO_PAGES", "La fuente no devolvió páginas de lectura")
         return JSONArray(pages.map { page ->
             val url = safeUrl(p.getPageUrl(page)) ?: error("Página no disponible en HTTPS")
             "web:" + url
@@ -198,7 +204,7 @@ object Engine {
         val json = JSONObject(request)
         val adult = json.optBoolean("adult", false)
         val operation = json.getString("op")
-        require(slots.tryAcquire(5, TimeUnit.SECONDS)) { "Motor ocupado" }
+        if (!slots.tryAcquire(5, TimeUnit.SECONDS)) throw SourceFailure("MOTOR_BUSY", "Motor ocupado; esperá a que finalice otra consulta")
         val data: Any = try { runBlocking {
             withTimeout(35000) {
                 when (operation) {
@@ -219,6 +225,27 @@ object Engine {
         } finally { slots.release() }
         JSONObject().put("ok", true).put("data", data).toString()
     } catch (e: Exception) {
-        JSONObject().put("ok", false).put("error", if (e is AuthRequiredException || e.message?.contains("restringido") == true) "Acceso restringido por la fuente o los ajustes" else "La fuente no respondió o su adaptador necesita una actualización").toString()
+        val chain = generateSequence<Throwable>(e) { it.cause?.takeIf { cause -> cause !== it } }.take(8).toList()
+        val sourceError = chain.filterIsInstance<SourceFailure>().firstOrNull()
+        val status = chain.filterIsInstance<HttpStatusException>().firstOrNull()?.statusCode
+        val code = sourceError?.code ?: when {
+            chain.any { it is AuthRequiredException || it.message?.contains("restringido") == true } || status == 401 || status == 403 -> "RESTRICTED"
+            status == 429 -> "HTTP_RATE_LIMIT"
+            status == 410 -> "HTTP_GONE"
+            status == 404 -> "HTTP_NOT_FOUND"
+            chain.any { it is TimeoutCancellationException || it is SocketTimeoutException } -> "NETWORK_TIMEOUT"
+            chain.any { it is UnknownHostException } -> "SOURCE_ERROR"
+            else -> "SOURCE_ERROR"
+        }
+        val message = when (code) {
+            "RESTRICTED" -> "Acceso restringido por la fuente o los ajustes"
+            "HTTP_RATE_LIMIT" -> "La fuente limitó las consultas"
+            "NO_PAGES" -> "La fuente no devolvió páginas de lectura"
+            "MOTOR_BUSY" -> "Motor ocupado; esperá a que finalice otra consulta"
+            "NETWORK_TIMEOUT" -> "La fuente tardó demasiado en responder"
+            "HTTP_NOT_FOUND", "HTTP_GONE" -> "El enlace ya no está disponible"
+            else -> "La fuente no respondió o su adaptador necesita una actualización"
+        }
+        JSONObject().put("ok", false).put("code", code).put("error", message).toString()
     }
 }

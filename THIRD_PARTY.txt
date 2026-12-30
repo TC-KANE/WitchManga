@@ -863,3 +863,10 @@ Kotatsu parsers — KotatsuApp and its contributors. GNU GPL v3.
 Original source: https://github.com/KotatsuApp/kotatsu-parsers
 Pinned commit: 4d1e521aef7e4d9f41c65adda5e274509e93807c
 WitchManga integration: The Covenant, 2026. Full license: LICENSE.
+
+ManhwaWeb public JSON API protocol
+Endpoint and DTO references: keiyoushi/extensions-source, Apache License 2.0
+https://github.com/keiyoushi/extensions-source/tree/main/src/es/manhwaweb
+Adapter blob d774ea84c8c70b3c896b903e693433414f1a38b1; DTO blob 7a3c2a1a557dc7a2be65583276f5c0b0ae4bb9dd.
+The WitchManga JavaScript adapter is an independent GPLv3 implementation.
+Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0

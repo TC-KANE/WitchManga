@@ -578,3 +578,20 @@ body[data-w4] footer small{font-size:11px}
 @media(prefers-reduced-motion:reduce){
  body[data-w4] *,body[data-w4] *::before,body[data-w4] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+
+/* WitchUI 4 motion — short, interruptible; no movement of the actual reading pages. */
+@keyframes w4-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){
+ body[data-w4] #reader:not([hidden]),body[data-w4] #home:not([hidden]),body[data-w4] #searchFilters:not([hidden]),body[data-w4] #toast:not([hidden]){animation:w4-enter 170ms cubic-bezier(.2,.75,.25,1)}
+ body[data-w4] .prefSection[open] .prefBody,body[data-w4] .otherSources[open],body[data-w4] .editions:not([hidden]){animation:w4-enter 160ms cubic-bezier(.2,.75,.25,1)}
+ body[data-w4] .prefSection summary:after{transition:transform 150ms ease-out}
+ body[data-w4] dialog[open]{animation:w4-enter 180ms cubic-bezier(.2,.75,.25,1)}
+ @supports(transition-behavior:allow-discrete){
+  body[data-w4] dialog{opacity:0;transform:translateY(6px) scale(.99);transition:opacity 150ms ease,transform 170ms cubic-bezier(.2,.75,.25,1),display 170ms allow-discrete,overlay 170ms allow-discrete}
+  body[data-w4] dialog[open]{opacity:1;transform:translateY(0) scale(1);animation:none}
+  @starting-style{body[data-w4] dialog[open]{opacity:0;transform:translateY(6px) scale(.99)}}
+  body[data-w4] dialog::backdrop{opacity:0;transition:opacity 150ms ease,display 170ms allow-discrete,overlay 170ms allow-discrete}
+  body[data-w4] dialog[open]::backdrop{opacity:1}
+  @starting-style{body[data-w4] dialog[open]::backdrop{opacity:0}}
+ }
+}

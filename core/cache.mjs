@@ -13,7 +13,7 @@ export function bookMetadata(b){
  for(const k of ['aliases','genres'])if(Array.isArray(b[k]))out[k]=b[k].filter(x=>typeof x==='string').slice(0,100).map(x=>x.slice(0,500))
  return out
 }
-export function chapterMetadata(c){return select(c,['id','label','number','num','lang','volume','credit','external','locked','inferred','nav','kotatsuUrl'])}
+export function chapterMetadata(c){return select(c,['id','label','number','num','lang','volume','credit','external','locked','inferred','nav','kotatsuUrl','manhwaWebChapter','scanlator','uploadDate','branch'])}
 export function profileDB(){
  let profile='main'
  try{profile=globalThis.window?.localStorage?.getItem('@profile')||'main'}catch{}

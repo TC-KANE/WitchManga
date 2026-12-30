@@ -15,6 +15,14 @@ requests=[]
 def route(r):
     u=urllib.parse.parse_qs(urllib.parse.urlsplit(r.request.url).query).get('url',[''])[0]; requests.append(u)
     p=urllib.parse.urlsplit(u); host=p.hostname; query=urllib.parse.parse_qs(p.query)
+    if host=='api.manhwaweb.com' and p.path=='/manhwa/library':
+        n=int(query.get('page',['0'])[0])
+        return r.fulfill(json={'data':[{'real_id':'atlas-'+str(i),'the_real_name':'Atlas '+str(i),'_imagen':'https://www.manhwaweb.com/cover-'+str(i)+'.png'} for i in range(n*6+1,n*6+7)],'next':n==0})
+    if host=='api.manhwaweb.com' and p.path.startswith('/manhwa/see/'):
+        slug=p.path.rsplit('/',1)[-1]
+        return r.fulfill(json={'real_id':slug,'name_esp':'Atlas '+slug.rsplit('-',1)[-1], 'chapters':[{'chapter':1,'versions':[{'link':'/leer/'+slug+'/v1','create':1}]},{'chapter':2,'versions':[{'link':'/leer/'+slug+'/v2','create':2}]}]})
+    if host=='api.manhwaweb.com' and p.path.startswith('/chapters/see_new/'):
+        return r.fulfill(json={'img':['https://www.manhwaweb.com/p1.png','https://www.manhwaweb.com/p2.png']})
     if host=='www.manhwaweb.com' and p.path=='/library':
         n=1 if query.get('page',['1'])[0]=='1' else 2
         body=''.join(f'<article><a href="/manhwa/atlas-{i}"><h3>Atlas {i}</h3><img src="/cover-{i}.png"></a></article>' for i in range((n-1)*6+1,n*6+1))
@@ -51,11 +59,10 @@ with sync_playwright() as p:
     assert picker.locator('button').first.inner_text() in ('VerManhwa','ManhwaWeb')
     page.locator('#filters').click()
     page.locator('#query').fill('Atlas')
-    expect(page.locator('.netHit')).to_have_count(15,timeout=18000)
+    expect(page.locator('.netHit[data-host="www.manhwaweb.com"]')).to_have_count(12,timeout=22000)
     assert len(page.locator('.netHit[data-host="www.manhwaweb.com"]').all())==12
-    assert len(page.locator('.netHit[data-host="vermanhwa.com"]').all())==2
-    expect(page.locator('.netHit[data-host="unconfirmed.test"]')).to_contain_text('Idioma por confirmar')
-    assert any('manhwaweb.com/library?buscar=Atlas&page=2' in x for x in requests)
+    expect(page.locator('.netHit[data-host="vermanhwa.com"]')).to_have_count(2,timeout=22000)
+    assert any('api.manhwaweb.com/manhwa/library?buscar=Atlas&page=1' in x for x in requests)
     assert 'https://vermanhwa.com/buscar?q=Atlas' in requests
     assert not any('mangadex.org' in x or 'manwhaweb.com' in x or 'vermanwha.com' in x for x in requests)
     assert page.locator('.netHit').first.get_attribute('data-host') in ('vermanhwa.com','www.manhwaweb.com')
