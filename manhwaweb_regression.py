@@ -39,8 +39,14 @@ with sync_playwright() as p:
     page.locator('[data-tab=all]').click()
     page.locator('#query').fill('Atlas')
     expect(page.locator('.netHit[data-host="www.manhwaweb.com"]')).to_have_count(1,timeout=22000)
-    page.locator('.netHit[data-host="www.manhwaweb.com"]').click()
-    expect(page.locator('.episode')).to_have_count(2)
+    result=page.locator('.netHit[data-host="www.manhwaweb.com"]')
+    expect(result).to_be_visible()
+    result.click()
+    try:
+        expect(page.locator('.episode')).to_have_count(2,timeout=20000)
+    except AssertionError:
+        print('DIAGNOSTIC ·',json.dumps({'modal':page.locator('#modal').evaluate('(d)=>({open:d.open,html:d.innerText})'),'errors':errors,'calls':calls,'status':page.locator('#online').inner_text()},ensure_ascii=False),flush=True)
+        raise
     expect(page.get_by_role('button',name='Leer · Capítulo 1',exact=True)).to_be_visible()
     page.get_by_role('button',name='Leer · Capítulo 1',exact=True).click()
     expect(page.locator('#viewport img[data-page="1"]')).to_have_js_property('naturalWidth',600,timeout=18000)
