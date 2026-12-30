@@ -4,7 +4,7 @@ En **Biblioteca → Colecciones** están **Terminadas** y **Abandonados**. Marc�
 
 En **Inicio**, tocá la lupa para buscar y filtrar por sitio. **Sorprendeme** elige una obra y abre su primer capítulo compatible si está disponible. La flecha circular renueva las sugerencias. En **Configuración → Inicio** podés cambiar la vista, elegir el género y revisar la disponibilidad de cada fuente. Las obras guardadas y abandonadas quedan fuera de las sugerencias. El idioma y el filtro de contenido se mantienen. Algunos sitios requieren su propio visor.
 
-Lector de manga, manhwa, manhua y cómics para Android y Windows. WitchManga continúa el legado de Kotatsu mediante su biblioteca GPLv3 de parsers, conservando WitchUI 4 y la biblioteca local de WitchReader. Versión 2.0.0 · Powered By The Covenant.
+Lector de manga, manhwa, manhua y cómics para Android y Windows. WitchManga continúa el legado de Kotatsu mediante su biblioteca GPLv3 de parsers, conservando WitchUI 4 y la biblioteca local de WitchReader. Versión 2.0.1 · Powered By The Covenant.
 
 **[Descargar para Android](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.apk)** · **[Descargar para Windows x64](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga-Windows.zip)** · [Todas las versiones](https://github.com/TC-KANE/WitchManga/releases)
 
@@ -132,3 +132,14 @@ WitchManga 2.0 y el código derivado se distribuyen bajo GNU GPL v3 (ver LICENSE
 Copyright de los autores/contribuidores de Kotatsu y KotatsuApp; se conservan sus avisos originales en el código upstream.
 WitchManga, adaptación e interfaz: The Covenant, 2026. Proyecto independiente; no afirma afiliación ni derechos sobre obras de terceros.
 Las dependencias conservan sus propias licencias. La GPL del lector no otorga ningún permiso sobre las obras.
+
+### 2.0.1 — lectura, ManhwaWeb y salud de fuentes
+
+ManhwaWeb usa su API JSON pública para búsqueda, detalles, versiones publicadas de capítulos y listas ordenadas de imágenes. Los campos opcionales ausentes se toleran. No se inventan capítulos ni se saltan restricciones de acceso. Olympus y LectorXD quedan suspendidos de la búsqueda automática por los fallos reportados en el dispositivo; las descargas y fichas existentes se preservan. El motor distingue páginas detectadas de simples coincidencias, y pausa temporalmente los parsers con fallos repetidos. Se mantienen las preferencias de idioma y contenido.
+
+`tools/SourceAudit.java` permite inventariar los 1.256 parsers fijados por la versión upstream:
+```sh
+gradle :engine:installDist
+java -cp 'engine/build/install/engine/lib/*' tools/SourceAudit.java
+```
+La salud en vivo no se infiere de las marcas upstream ni de respuestas HTTP aisladas. La auditoría opcional consulta solo metadatos públicos; no descarga imágenes ni prueba fuentes principalmente adultas no solicitadas.

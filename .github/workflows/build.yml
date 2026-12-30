@@ -48,20 +48,24 @@ jobs:
           if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt2" ]]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
           fi
-      - run: gradle --no-daemon :engine:test
+      - run: gradle --no-daemon :engine:test :engine:installDist
+      - name: Validate exact upstream source inventory
+        run: |
+          java -cp 'engine/build/install/engine/lib/*' tools/SourceAudit.java > inventory.jsonl
+          test "$(wc -l < inventory.jsonl)" -eq 1256
       - run: npm run apk
       - name: Bundle complete corresponding source
         run: |
           mkdir -p source-bundle/WitchManga source-bundle/kotatsu-parsers
           git archive HEAD | tar -xf - -C source-bundle/WitchManga
           git -C .upstream/kotatsu-parsers archive 4d1e521aef7e4d9f41c65adda5e274509e93807c | tar -xf - -C source-bundle/kotatsu-parsers
-          tar -czf WitchManga-2.0.0-source.tar.gz -C source-bundle .
+          tar -czf WitchManga-2.0.1-source.tar.gz -C source-bundle .
       - uses: actions/upload-artifact@v6
         with:
           name: WitchManga-Android
           path: |
             WitchManga.apk
-            WitchManga-2.0.0-source.tar.gz
+            WitchManga-2.0.1-source.tar.gz
           if-no-files-found: error
       - run: cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" apksigner.jar
       - uses: actions/upload-artifact@v6
@@ -147,10 +151,23 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: npm ci && npm run build && node --test catalog.test.mjs core.test.mjs pageImages.test.mjs
+      - run: npm ci && npm run build && node --test catalog.test.mjs core.test.mjs pageImages.test.mjs source_health.test.mjs manhwaweb.test.mjs
       - run: |
           python3 -m pip install playwright pillow
-          CHROMIUM="$(command -v google-chrome)" python3 smoke.py
-          CHROMIUM="$(command -v google-chrome)" python3 reader_regression.py
-          CHROMIUM="$(command -v google-chrome)" python3 discovery_regression.py
-          CHROMIUM="$(command -v google-chrome)" python3 kotatsu_regression.py
+      - run: CHROMIUM="$(command -v google-chrome)" python3 smoke.py
+      - if: success() || failure()
+        run: CHROMIUM="$(command -v google-chrome)" python3 reader_regression.py
+      - if: success() || failure()
+        run: CHROMIUM="$(command -v google-chrome)" python3 discovery_regression.py
+      - if: success() || failure()
+        run: CHROMIUM="$(command -v google-chrome)" python3 kotatsu_regression.py
+      - if: success() || failure()
+        run: CHROMIUM="$(command -v google-chrome)" python3 manhwaweb_regression.py
+  manhwaweb-live-metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 tools/check_manhwaweb.py

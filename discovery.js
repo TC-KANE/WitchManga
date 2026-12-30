@@ -1,3 +1,4 @@
+import {manhwaWebSearch} from './core/providers/manhwaweb'
 import {noteResponse,priority} from './health'
 import {editionLanguage,publicLink} from './openweb'
 import {requestSource} from './requests'
@@ -63,7 +64,7 @@ export function candidate(title,link,context,explicit=false){
  const url=publicLink(link)
  if(!title||!url)return
  const u=new URL(url),host=u.hostname,path=u.pathname.toLowerCase()
- if(retiredHost(host)||!enabled(siteFor(host),context)||!matchDomain(host,domains)||irrelevant.test(host)||!path.slice(1)||notSeries.test(path)||/^(?:www\.)?webnovel.com$/.test(host)&&!path.includes('/comic/'))return
+ if(!autoSource(host)||!enabled(siteFor(host),context)||!matchDomain(host,domains)||irrelevant.test(host)||!path.slice(1)||notSeries.test(path)||/^(?:www\.)?webnovel.com$/.test(host)&&!path.includes('/comic/'))return
  if(lang==='es'&&/^\/en(?:\/|$)/.test(path)||lang==='en'&&/^\/es(?:\/|$)/.test(path))return
  const declared=editionLanguage('',url)
  if(declared&&declared!=='es'&&declared!=='en'||declared&&lang!=='both'&&declared!==lang)return
@@ -141,12 +142,12 @@ export function ranked(hits){
  const kept=[],seen=new Map()
  for(const hit of [...hits].sort((a,b)=>priority(b)-priority(a))){
   const u=new URL(hit.url),host=u.hostname.replace(/^www\./,'')
-  if(retiredHost(u.hostname))continue
+  if(!autoSource(u.hostname)&&!hit.cachedOnly)continue
   const params=new URLSearchParams(u.search);for(const k of [...params.keys()])if(/^utm_|^(?:ref|fbclid|gclid)$/.test(k))params.delete(k)
   params.sort()
   const id=host+u.pathname.replace(/\/$/,'')+(params.size?'?'+params:'')
   const prior=seen.get(id)
-  if(prior){if(hit.source==='Kotatsu'&&prior.source!=='Kotatsu'){const j=kept.indexOf(prior);const result={...prior,...hit,poster:hit.poster||prior.poster,evidence:hit.evidence||prior.evidence};kept[j]=result;seen.set(id,result);continue}if(!prior.poster&&hit.poster)prior.poster=hit.poster;if(!prior.evidence&&hit.evidence)prior.evidence=hit.evidence;if(!prior.edition&&hit.edition)prior.edition=hit.edition;continue}
+  if(prior){if(['Kotatsu','ManhwaWeb'].includes(hit.source)&&!['Kotatsu','ManhwaWeb'].includes(prior.source)){const j=kept.indexOf(prior);const result={...prior,...hit,poster:hit.poster||prior.poster,evidence:hit.evidence};kept[j]=result;seen.set(id,result);continue}if(!prior.poster&&hit.poster)prior.poster=hit.poster;if(!prior.evidence&&hit.evidence)prior.evidence=hit.evidence;if(!prior.edition&&hit.edition)prior.edition=hit.edition;continue}
   seen.set(id,hit);kept.push(hit)
  }
  return kept
@@ -217,7 +218,7 @@ export function languageGate({lang,signal}){
  }
 }
 
-import {adultHost,siteFor,enabled,directSites,catalogURL,retiredHost,preferredHost} from './catalog'
+import {adultHost,siteFor,enabled,directSites,catalogURL,retiredHost,preferredHost,autoSource} from './catalog'
 export function preferredSearchTasks(ctx){
  // Individually scoped searches are essential: combined site: expressions can be ignored.
  const tasks=[]
@@ -288,9 +289,17 @@ export function catalogTasks(ctx,{preferredOnly=false,excludePreferred=false}={}
  if(ctx.domains.includes('olympusxyz.com'))sources.push({...siteFor('olympusxyz.com'),path:'/series'})
  for(const s of sources){
   if(preferredOnly&&!preferredHost(s.host)||excludePreferred&&preferredHost(s.host))continue
-  if(s.external||!s.pattern||!enabled(s,ctx)||!matchDomain(s.host,ctx.domains))continue
+  if(!autoSource(s.host)||s.external||!s.pattern||!enabled(s,ctx)||!matchDomain(s.host,ctx.domains))continue
   if(ctx.saver&&!ctx.domains.length&&!s.path.includes('{q}')&&!preferredHost(s.host))continue
   if(!ctx.domains.length&&!s.path.includes('{q}')&&s.name!=='Olympus'&&!preferredHost(s.host)&&!['Asura Scans','Lector XD','Ragnarok Scanlation'].includes(s.name))continue
+  if(s.domain==='manhwaweb.com'){
+   tasks.push(manhwaWebSearch(ctx).then(rows=>{
+    const ranked=rankCatalog(rows,ctx.term,'')
+    const matched=new Set(ranked.map(r=>r.url))
+    return [...ranked,...rows.filter(r=>!matched.has(r.url)).slice(0,4).map(r=>({...r,score:30}))].map(r=>({...r,score:r.score+35}))
+   }))
+   continue
+  }
   for(const lang of s.lang!=='both'?[s.lang]:ctx.lang==='both'?['es','en']:[ctx.lang]){
    tasks.push(indexSite(s,lang,ctx).then(links=>{
     const hits=[]
