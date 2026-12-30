@@ -5,7 +5,7 @@ import {clearRequest,pauseRequests} from './requests'
 import {siteFor,enabled,adultHost,directSites,catalogURL,retiredHost,sourcePriority,preferredHost,autoSource,pausedHost} from './catalog'
 import {catalogTasks,preferredSearchTasks} from './discovery'
 import {kotatsuRegistry,searchKotatsuBatch} from './core/providers/kotatsu'
-import {recover,wifi} from './continuity'
+import {recover,wifi,titleKey} from './continuity'
 import {validate} from './restore'
 import {journal,grouping,saga} from './journal'
 import {languageGate,spanishSeries,webSearch,splitQuery,rankCatalog,ranked,siteSearch,webtoonSearch,domainsOf,matchDomain} from './discovery'
@@ -896,7 +896,14 @@ function scheduleSearch(now=false){
  const direct=/^https?:/i.test(term)
  statusNet.textContent=direct?'Enlace de la obra':isOffline()?'Buscando en el dispositivo…':'Buscando en Internet…'
  const controller=netController=new AbortController()
- const rendered=new Map()
+ const rendered=new Map(),groupNodes=new Map()
+ // Keep already rendered controls attached while other sources respond. Moving a
+ // pressed button out of the tree between pointerdown and pointerup loses the click.
+ function reconcile(parent,children){
+  const wanted=new Set(children)
+  for(const node of [...parent.children])if(!wanted.has(node))node.remove()
+  children.forEach((node,index)=>{if(parent.children[index]!==node)parent.insertBefore(node,parent.children[index]||null)})
+ }
  function render(hit){
   if(id!==netID)return
   if(rendered.has(hit)){const existing=rendered.get(hit);existing.querySelector('.availability').textContent=[hit.edition==='und'?'Idioma por confirmar':'',(evidenceLabel(hit.evidence)||'Lectura sin comprobar')].filter(Boolean).join(' · ');return existing}
@@ -937,25 +944,32 @@ function scheduleSearch(now=false){
   const groups=grouped(rows.filter(r=>!r.evidence?.blocked)).sort((a,b)=>Number(!!b[0].evidence?.readable)-Number(!!a[0].evidence?.readable))
   const expanded=new Set([...net.querySelectorAll('.toggleSources[aria-expanded=true]')].map(btn=>btn.dataset.work))
   otherEditions.clear()
-  net.replaceChildren(...groups.map(group=>{
+  const visibleGroups=new Set()
+  reconcile(net,groups.map(group=>{
    const [main,...rest]=group
-   const block=el('div','','resultGroup')
-   block.append(render(main))
+   const key=(main.adult?'adult:':'safe:')+(titleKey(main.title)||main.url)
+   visibleGroups.add(key)
+   let block=groupNodes.get(key)
+   if(!block){block=el('div','','resultGroup');groupNodes.set(key,block)}
+   const children=[render(main)]
    if(rest.length){
-    const options=el('div','','editions')
+    const options=block.querySelector('.editions')||el('div','','editions')
     options.hidden=hosts.length<2&&!expanded.has(main.title)
-    options.append(...rest.map(render))
-    const toggle=action('',()=>{options.hidden=!options.hidden;label()},'toggleSources')
+    reconcile(options,rest.map(render))
+    const toggle=block.querySelector('.toggleSources')||action('',()=>{},'toggleSources')
+    toggle.onclick=()=>{options.hidden=!options.hidden;label()}
     function label(){
      toggle.textContent=options.hidden?'Ver '+rest.length+(rest.length===1?' alternativa':' alternativas'):'Ocultar alternativas'
      toggle.setAttribute('aria-expanded',String(!options.hidden))
     }
     label();toggle.dataset.work=main.title
-    block.append(toggle,options)
+    children.push(toggle,options)
     for(const row of group)otherEditions.set(row.url,group.filter(x=>x!==row).map(x=>({url:x.url,open:()=>render(x)?.click()})))
    }
+   reconcile(block,children)
    return block
   }))
+  for(const key of groupNodes.keys())if(!visibleGroups.has(key))groupNodes.delete(key)
   if(!$('searchFilters').hidden)siteButtons()
   if(groups.length)statusNet.textContent=groups.length+(isOffline()?' · en el dispositivo':' · buscando más…')
  }
