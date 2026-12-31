@@ -82,7 +82,7 @@ with sync_playwright() as pw:
     assert parse('<div class="reader"><img alt="Page 2" src="/p2.png"><img alt="Page 3" src="/p3.png"></div>')['partial']
     assert parse('<div class="reader"><img alt="Page 2" src="/p2.png"><img alt="Page 1" srcset="/big.png 1000w, /small.png 100w" src="/placeholder.jpg"></div>')['pages']==['web:https://reader.example/big.png','web:https://reader.example/p2.png']
     assert parse('<script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"chapter":{"pages":["/p1.png","/p2.png"]}}}}</script>')['pages']==['web:https://reader.example/p1.png','web:https://reader.example/p2.png']
-    data=fixture.evaluate("(html)=>check.parseSite(html,'https://vermanhwa.com/manhwa/atlas','es',false)",'<html><a href="https://www.vermanhwa.com/manhwa/atlas/leer/1">1</a><a class="locked" href="/manhwa/atlas/leer/2">Capítulo 2</a></html>')
+    data=fixture.evaluate("(html)=>check.parseSite(html,'https://vermanhwa.com/manhwa/atlas','es',false)",'<html><a href="https://www.vermanhwa.com/manhwa/atlas/leer/1">1</a><a class="locked" href="/manhwa/atlas/leer/2">Capítulo 2</a><a href="/manhwa/otra/leer/0">Capítulo 0</a><script type="application/json">{"chapters":[{"url":"/manhwa/otra/leer/3","number":3}]}</script></html>')
     assert [c['number'] for c in data['chapters']]==[1],data
     assert parse('<script type="application/json">{"chapter":{"chapterNumber":2,"images":["/1.png","/2.png"]}}</script>')['pages']==['web:https://reader.example/1.png','web:https://reader.example/2.png']
     print('PASS · extracción inerte, imágenes ajenas excluidas, índices ausentes, srcset desordenado y JSON de capítulo')

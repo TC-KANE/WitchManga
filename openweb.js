@@ -43,6 +43,14 @@ export function parseSite(html,url,lang,allow){
  const externalViewer=/^(?:www\.)?(?:tumanga\.org|komiwa\.net)$/.test(host)
  const rows=new Map(),pages=new Set()
  const sameSite=id=>new URL(id).hostname.replace(/^www\./,'')===host.replace(/^www\./,'')
+ // A catalogue may contain related titles and recommended chapter links.
+ // When both URLs identify a work structurally, require the same work.
+ const workPath=path=>path.match(/^\/(?:manga|manhwa|manhua|manwha|series|serie|obra|title|comic|comics)\/[^/]+(?=\/|$)/i)?.[0]
+ const work=workPath(new URL(url).pathname)
+ const sameWork=id=>{
+  const other=workPath(new URL(id).pathname)
+  return !work||!other||work===other
+ }
  const numberedPath=/\/(?:leer|read|chapter|capitulo|episode|episodio)\/(\d+(?:[.,]\d+)?)\/?$/i
  // Some public catalogues deliver inert data rather than rendered links.
  // Restrict decoding to explicit chapter/page containers; never execute scripts.
@@ -62,9 +70,9 @@ export function parseSite(html,url,lang,allow){
  }
  for(const a of root.querySelectorAll('a[href]')){
   const id=publicLink(a.getAttribute('href'),url)
-  if(!id||id===url||rows.has(id)||!sameSite(id))continue
+  if(!id||id===url||rows.has(id)||!sameSite(id)||!sameWork(id))continue
   if(lm&&(!series||!new URL(id).pathname.startsWith(series+'capitulo-')))continue
-  if(a.closest('[data-locked=true],[data-paid=true],.locked,.paywall,.premium-only'))continue
+  if(a.closest('[data-locked=true],[data-paid=true],.locked,.paywall,.premium-only,.related,.recommendations,.recommended,.related-series'))continue
   const label=(a.querySelector('.chapter-name')?.textContent||a.textContent.trim()||a.title||'').replace(/\s+/g,' ').slice(0,120)
   const xd=host==='lectorxd.com'&&new URL(id).pathname.match(/^\/(?:manga|manhwa|manhua|comic)\/[\w-]+\/leer\/(\d+(?:\.\d+)?)\/?$/)
   if(host==='lectorxd.com'&&(!xd||new URL(id).pathname.split('/leer/')[0]!==new URL(url).pathname.split('/leer/')[0].replace(/\/$/,'')))continue
@@ -83,7 +91,7 @@ export function parseSite(html,url,lang,allow){
   for(const entry of list.slice(0,2000)){
    if(!entry||typeof entry!=='object'||entry.locked||entry.paid||entry.isLocked)continue
    const id=publicLink(entry.url||entry.href||entry.link||entry.path,url)
-   if(!id||id===url||rows.has(id)||new URL(id).hostname.replace(/^www\./,'')!==host.replace(/^www\./,''))continue
+   if(!id||id===url||rows.has(id)||!sameSite(id)||!sameWork(id))continue
    const val=String(entry.number??entry.chapterNumber??entry.episodeNumber??entry.chapter??'').replace(',','.')
    const label=String(entry.title||entry.name||entry.label||'').trim().slice(0,120)
    const match=label.match(chapter)||new URL(id).pathname.match(chapter)||new URL(id).pathname.match(numberedPath)
