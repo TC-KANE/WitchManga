@@ -34,7 +34,8 @@ test('public API search, detail variants, ordered pages, legacy migration, restr
   assert.equal(chapters[1].id,'https://www.manhwaweb.com/leer/atlas/version-1')
   assert.equal(chapters[1].manhwaWebChapter,'version-1')
   assert.deepEqual(await manhwaWebAdapter.pages(book,chapters[1],ctx),['web:https://cdn.test/1.png','web:https://cdn.test/2.png'])
-  await assert.rejects(manhwaWebAdapter.pages(book,chapters[0],ctx),/restringió/)
+  await assert.rejects(manhwaWebAdapter.pages(book,chapters[0],ctx),e=>e.status===403&&e.stage==='API de páginas'&&e.requestHost==='api.manhwaweb.com')
+  await assert.rejects(manhwaWebAdapter.pages(book,chapters[0],{...ctx,force:true}),e=>e.status===403&&e.stage==='API de páginas')
   assert.equal(calls.filter(u=>u.pathname.endsWith('version-2')).length,1)
   const core=new SourceEngine({adapters:[manhwaWebAdapter],cache:new MetadataCache({indexedDB:null}),isOffline:()=>false,safeURL:s=>s.startsWith('https://'),contentRestricted:()=>false,title:(_u,t)=>t})
   const migrated={...hit,source:'Web',ref:hit.url}

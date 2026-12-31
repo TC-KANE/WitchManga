@@ -112,32 +112,18 @@ export function parseSite(html,url,lang,allow,{chapterRequest=false}={}){
  const unavailable=root.querySelector('.paywall,.premium-only,[data-locked="true"],[data-paid="true"]')
  const excluded='header,footer,nav,aside,.related,.comments,.recommendations,.cover,.thumbnail,.advertisement,.ads,.ad-container,.navigation,.chapter-nav,.social-share,.locked,.paywall,.premium-only,[data-locked=true],[data-paid=true],[aria-hidden="true"]'
  let imagesSeen=0,filteredImages=0,readerImages=0
- // Explicit non-scripted reader containers are more reliable than a site's
- // historic CDN path or English alt text. Noscript is a normal HTML fallback.
- const usefulReaderImage=img=>!!(img.closest(reader)&&!img.closest(excluded)&&['src','data-src','data-original','data-lazy-src','data-url','data-image','data-full'].some(k=>clean(img.getAttribute(k)))||img.closest(reader)&&(img.getAttribute('srcset')||img.getAttribute('data-srcset')))
- if(chapterPage&&!unavailable&&![...root.querySelectorAll('img')].some(usefulReaderImage)){
-  for(const ns of root.querySelectorAll('noscript')){
-   if(!ns.closest(reader)||ns.closest(excluded))continue
-   const t=document.createElement('template')
-   t.innerHTML=ns.innerHTML
-   for(const img of t.content.querySelectorAll('img')){
-    // Keep the fallback within its original reader position, as inert markup.
-    const copy=document.createElement('img')
-    for(const attr of ['src','data-src','data-original','srcset','data-srcset','alt','width','height','data-page','data-page-index']){
-     if(img.hasAttribute(attr))copy.setAttribute(attr,img.getAttribute(attr))
-    }
-    ns.before(copy)
-   }
-  }
+ const isReaderImage=img=>!!(img.closest(reader)||img.matches('.wp-manga-chapter-img,.reader-image,.page-image,._images'))
+ const coverLabel=img=>/^(?:portada de |cover of )|cover image/i.test(img.getAttribute('alt')||'')
+ const pageNumber=img=>{
+  const label=img.getAttribute('alt')?.match(/\b(?:page|página|pagina)\s*#?\s*(\d+)\b/i)?.[1]
+  const index=img.getAttribute('data-page-index'),raw=label??img.getAttribute('data-page')
+  const n=raw!=null&&raw.trim()!==''?Number(raw):index!=null&&index.trim()!==''?Number(index)+1:NaN
+  return Number.isInteger(n)&&n>0&&n<=500?n:undefined
  }
- let declaredPages=0
- for(const img of root.querySelectorAll('img')){
-  if(img.closest(excluded))continue
-  imagesSeen++
-  const inReader=!!(img.closest(reader)||img.matches('.wp-manga-chapter-img,.reader-image,.page-image,._images'))
-  if(inReader)readerImages++
+ // Use one image resolver for both normal and fallback markup. This keeps
+ // lazy attributes, picture sources, size checks and filtering consistent.
+ const imageData=img=>{
   const attr=k=>img.getAttribute(k)
-  if(/^(?:portada de |cover of )|cover image/i.test(attr('alt')||''))continue
   const lazy=['data-src','data-lazy-src','data-original','data-url','data-original-src','data-lazy','data-cfsrc','data-image','data-echo','data-full','data-original-url','data-image-url'].map(attr).map(clean).find(Boolean)
   const sources=[...img.closest('picture')?.querySelectorAll('source')||[]]
   // srcset order is not a resolution guarantee. Prefer the largest valid candidate.
@@ -147,16 +133,50 @@ export function parseSite(html,url,lang,allow,{chapterRequest=false}={}){
    return {src:clean(raw),size:parseFloat(descriptor)||1}
   })).filter(x=>x.src).sort((a,b)=>b.size-a.size)
   const src=lazy||candidates[0]?.src||clean(attr('src'))
+  if(!src||coverLabel(img)||!lazy&&!candidates.length&&['width','height'].some(k=>parseInt(attr(k))<100))return null
+  return {src,lazy,candidates}
+ }
+ // The inert template may expose the children of noscript as real nodes.
+ // Never count those as primary images: they are alternate representations.
+ // Promote a fallback only if there are no usable primary reader images, or
+ // if a numbered primary placeholder actually identifies a missing page.
+ if(chapterPage&&!unavailable){
+  const primary=[...root.querySelectorAll('img')].filter(img=>!img.closest('noscript')&&!img.closest(excluded)&&isReaderImage(img)&&!coverLabel(img))
+  const usable=primary.filter(img=>imageData(img)),present=new Set(usable.map(pageNumber).filter(Boolean))
+  const missing=new Set(usable.every(img=>pageNumber(img))?primary.filter(img=>!imageData(img)).map(pageNumber).filter(n=>n&&!present.has(n)):[])
+  if(!usable.length||missing.size){
+   for(const ns of root.querySelectorAll('noscript')){
+    if(!ns.closest(reader)||ns.closest(excluded)||ns.parentElement?.closest('noscript'))continue
+    const t=document.createElement('template')
+    t.innerHTML=ns.innerHTML
+    for(const img of t.content.querySelectorAll('img')){
+     if(img.closest(excluded)||img.closest('noscript'))continue
+     const data=imageData(img),number=pageNumber(img)
+     if(!data||usable.length&&!missing.has(number)||number&&present.has(number))continue
+     const copy=document.createElement('img')
+     copy.setAttribute('data-src',data.src)
+     for(const attr of ['alt','data-page','data-page-index'])if(img.hasAttribute(attr))copy.setAttribute(attr,img.getAttribute(attr))
+     ns.before(copy)
+     if(number){present.add(number);missing.delete(number)}
+    }
+   }
+  }
+ }
+ let declaredPages=0
+ for(const img of root.querySelectorAll('img')){
+  if(img.closest(excluded)||img.closest('noscript'))continue
+  imagesSeen++
+  const inReader=isReaderImage(img)
+  if(inReader)readerImages++
+  const attr=k=>img.getAttribute(k),data=imageData(img)
+  if(!data){filteredImages++;continue}
+  const {src,lazy,candidates}=data
   // Keep the historical layout as a conservative fallback outside an explicit
   // reader, but do not require a particular CDN or English label inside it.
   const legacyLM=lm&&!!src&&new URL(src).pathname.startsWith('/online/')&&/\bPage \d+/i.test(attr('alt')||'')
   if(lm&&!inReader&&!legacyLM){filteredImages++;continue}
-  if(!src||!lazy&&!candidates.length&&['width','height'].some(k=>parseInt(attr(k))<100)){filteredImages++;continue}
-  const labelNumber=(attr('alt')||'').match(/\b(?:page|página|pagina)\s*#?\s*(\d+)\b/i)?.[1]
-  const index=attr('data-page-index')
-  const rawNumber=labelNumber??attr('data-page')
-  const number=rawNumber!=null&&rawNumber.trim()!==''?Number(rawNumber):index!=null&&index.trim()!==''?Number(index)+1:NaN
-  if(Number.isInteger(number)&&number>0&&number<=500)ordinals.set('web:'+src,number)
+  const number=pageNumber(img)
+  if(number)ordinals.set('web:'+src,number)
   if(inReader||legacyLM||!lm&&/\b(?:page|página|pagina)\s*#?\d+/i.test(attr('alt')||''))pages.add('web:'+src)
   else if(/\/(?:pages?|chapters?|comics?)\/|\/\d+(?:[-_]\w+)?\.(jpe?g|webp|png|avif)/i.test(src))fallback.add('web:'+src)
   const group=img.closest('article,main')

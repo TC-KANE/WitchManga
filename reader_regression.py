@@ -21,7 +21,7 @@ def route(r):
         return r.fulfill(body='<html lang="es"><title>Atlas</title><a href="/serie/atlas/chapter-1">Capítulo 1</a></html>')
     if u==chapter:
         suffix='fresh' if fixed else 'old'
-        return r.fulfill(body=f'<html lang="es"><title>Atlas Capítulo 1</title><main><article><img alt="Página 3" src="/p3.png"><img alt="Página 1" src="/{suffix}.png"><img alt="Página 2" src="/p2.png"><img src="/covers/spam.jpg"></article></main></html>')
+        return r.fulfill(body=f'<html lang="es"><title>Atlas Capítulo 1</title><main><article class="reader"><img alt="Página 3" src="/p3.png"><img alt="Página 1" src="/{suffix}.png"><img alt="Página 2" src="/placeholder.gif"><noscript><img alt="Página 1" src="/duplicate.png"><img alt="Página 2" src="/p2.png"></noscript><img src="/covers/spam.jpg"></article></main></html>')
     if u.endswith('/old.png'):
         return r.fulfill(status=404)
     if u.endswith(('/fresh.png','/p2.png','/p3.png')):
@@ -62,6 +62,7 @@ with sync_playwright() as pw:
     page.locator('#prev').click()
     expect(page.locator('#viewport img[data-page="1"]')).to_have_class('panelImage failed',timeout=6000)
     assert not any('covers/spam.jpg' in url for url in seen)
+    assert not any('duplicate.png' in url or 'placeholder.gif' in url for url in seen)
     fixed=True
     page.locator('#viewport img[data-page="1"]').click()
     expect(page.locator('#viewport img[data-page="1"]')).to_have_js_property('naturalWidth',400)
@@ -101,6 +102,12 @@ with sync_playwright() as pw:
     assert parse_lm(lm_modern.replace('chapter-reader','chapter-reader paywall'))['pages']==[]
     assert parse_lm('<div class="reader"><img src="/placeholder.gif"><noscript><img data-src="https://cdn.example/a.png" data-page-index="1"><img data-src="https://cdn.example/b.png" data-page-index="0"></noscript></div>')['pages']==['web:https://cdn.example/b.png','web:https://cdn.example/a.png']
     assert parse_lm('<div class="reader"><img src="/online/a.webp" alt="Page 1"><noscript><img src="/online/other-resolution.webp" alt="Page 1"></noscript></div>')['pages']==['web:https://leermanhwas.com/online/a.webp']
+    assert parse_lm('<div class="reader"><img data-lazy="/modern/one.webp" alt="Página 1"><noscript><img src="/modern/alternative.webp" alt="Página 1"></noscript></div>')['pages']==['web:https://leermanhwas.com/modern/one.webp']
+    mixed='<div class="reader"><img src="/panels/one.webp" alt="Página 1"><img src="/placeholder.gif" alt="Página 2"><noscript><img src="/alternate/one.webp" alt="Página 1"><picture><source srcset="/panels/small.webp 400w, /panels/two.webp 1200w"><img src="/placeholder.gif" alt="Página 2"></picture><img src="/panels/unexpected.webp" alt="Página 3"></noscript></div>'
+    assert parse_lm(mixed)['pages']==['web:https://leermanhwas.com/panels/one.webp','web:https://leermanhwas.com/panels/two.webp']
+    assert parse_lm(mixed.replace('alt="Página 1"','alt=""'))['pages']==['web:https://leermanhwas.com/panels/one.webp']
+    assert parse_lm('<div class="reader"><noscript><aside><img src="/advert.webp" alt="Página 1"></aside><img data-lazy-src="/panels/good.webp" alt="Página 1"></noscript></div>')['pages']==['web:https://leermanhwas.com/panels/good.webp']
+    assert parse_lm('<div class="reader paywall"><noscript><img src="/panels/locked.webp" alt="Página 1"></noscript></div>')['pages']==[]
     assert parse_lm('<main><img src="/online/a.webp" alt="Page 1"></main>')['pages']==['web:https://leermanhwas.com/online/a.webp']
     print('PASS · explicit reader markup, alternate CDN path, Spanish labels, noscript fallback; protected and unrelated content rejected')
     print('PASS · extracción inerte, imágenes ajenas excluidas, índices ausentes, srcset desordenado y JSON de capítulo')

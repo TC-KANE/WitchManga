@@ -11,7 +11,10 @@ async function webData(url,lang,allow,options={}){
  if(old&&old.until>Date.now()&&!options.force&&!(old.priority==='background'&&options.priority!=='background'))return old.value
  if(parsed.size>=36)parsed.delete(parsed.keys().next().value)
  let base=url
- const value=load('web:'+url,false,final=>base=publicLink(final)||url,options).then(html=>{
+ const value=load('web:'+url,false,final=>base=publicLink(final)||url,options).catch(e=>{
+  if(e&&typeof e==='object'&&!e.stage&&e.name!=='AbortError')e.stage='consulta HTML'
+  throw e
+ }).then(html=>{
   const d=parseSite(html,base,lang,allow,{chapterRequest:options.chapterRequest})
   if(!d.pages.length&&!d.chapters.length)parsed.delete(key)
   return d
