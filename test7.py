@@ -18,8 +18,8 @@ with sync_playwright() as p:
  def fulfill(r):
   url=urllib.parse.parse_qs(urllib.parse.urlsplit(r.request.url).query)['url'][0]
   requests.append(url)
-  if url=="https://lectorxd.com/catalogo":return r.fulfill(body='<a href="/manhwa/estrella"><h3>Estrella</h3><span class="genre">Acción</span></a>')
-  if url=="https://lectorxd.com/manhwa/estrella":return r.fulfill(body='<h1>Estrella</h1><a href="/manhwa/otra/leer/0">0</a><a href="/manhwa/estrella/leer/9">9</a><a href="/manhwa/estrella/leer/1">1</a>')
+  if url=="https://vermanhwa.com/":return r.fulfill(body='<a href="/manhwa/estrella"><h3>Estrella</h3><span class="genre">Acción</span></a>')
+  if url=="https://vermanhwa.com/manhwa/estrella":return r.fulfill(body='<h1>Estrella</h1><a href="/manhwa/otra/leer/0">0</a><a href="/manhwa/estrella/leer/9">9</a><a href="/manhwa/estrella/leer/1">1</a>')
   if url.endswith("/leer/1"):return r.fulfill(body='<div class="reader"><img src="/1.webp"><img src="/2.webp"></div>')
   if url=="https://primary.test/chapter-1":return r.fulfill(status=404)
   if 'bing.com/search?' in url and 'Orion' in url:
@@ -86,7 +86,9 @@ with sync_playwright() as p:
    if tab=='home':t.click('#findSeries')
  t.set_viewport_size(dict(width=360,height=800))
  t.click('#findSeries');t.click('#filters')
- expect(t.locator('#siteOptions')).to_contain_text('Lector XD')
+ expect(t.locator('#siteOptions')).to_contain_text('VerManhwa')
+ expect(t.locator('#siteOptions')).to_contain_text('ManhwaWeb')
+ expect(t.locator('#siteOptions')).not_to_contain_text('Lector XD')
  t.screenshot(path='search.png')
  t.click('#findSeries')
  t.click('#appearance')
@@ -99,7 +101,7 @@ with sync_playwright() as p:
  print(t.locator('#suggestions').inner_text(),errors)
  t.screenshot(path='home.png')
  t.click('#surprise')
- t.wait_for_timeout(550)
+ expect(t.locator('#reader')).to_be_visible(timeout=15000)
  print(requests[-6:],errors,t.locator('#details').inner_text()[:100])
  assert any(u.endswith('/estrella/leer/1') for u in requests)
  assert t.locator('#reader').is_visible()

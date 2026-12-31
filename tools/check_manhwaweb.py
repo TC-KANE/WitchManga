@@ -37,7 +37,14 @@ try:
     if urllib.parse.urlsplit(url).hostname not in ('www.manhwaweb.com','manhwaweb.com'):raise ValueError('unexpected_chapter_host')
     slug=urllib.parse.urlsplit(url).path.rstrip('/').rsplit('/',1)[-1]
     if not safe_token(slug):raise ValueError('invalid_chapter_link')
-    payload=get(('/chapters/see/' if versions[-1]['protocol']=='legacy' else '/chapters/see_new/')+urllib.parse.quote(slug,safe=''))
+    path='/chapters/see/' if versions[-1]['protocol']=='legacy' else '/chapters/see_new/'
+    encoded=urllib.parse.quote(slug,safe='')
+    try:
+        payload=get(path+encoded)
+    except urllib.error.HTTPError as e:
+        if e.code!=404:raise
+        print(json.dumps({'source':'ManhwaWeb','stage':'pages','status':'route_not_found','route':path}))
+        payload=get(('/chapters/see_new/' if path=='/chapters/see/' else '/chapters/see/')+encoded)
     pages=payload.get('img') or (payload.get('chapter') or {}).get('img',[])
     if not isinstance(pages,list) or not pages or any(not isinstance(p,str) or urllib.parse.urlsplit(p).scheme!='https' for p in pages):raise ValueError('empty_or_invalid_page_list')
     print(json.dumps({'source':'ManhwaWeb','status':'metadata_chain_ok','search_results':len(matches),'released_versions':len(versions),'page_urls':len(pages)}))
