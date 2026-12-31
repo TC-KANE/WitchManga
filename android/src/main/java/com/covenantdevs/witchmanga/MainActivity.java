@@ -168,7 +168,7 @@ public final class MainActivity extends Activity {
      extras.putInt("android.support.customtabs.extra.TITLE_VISIBILITY",1);
      intent.putExtras(extras);
      startActivity(intent);
-    }catch(Exception ignored){notifyUser("No se encontró navegador.")}
+    }catch(Exception ignored){notifyUser("No se encontró navegador.");}
    });
   }
  }
