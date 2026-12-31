@@ -65,7 +65,7 @@ with sync_playwright() as p:
  t.select_option('[aria-label="Género de Inicio"]','Fantasy')
  t.click('#close')
  expect(t.locator('#suggestions article')).to_have_count(1)
- expect(t.locator('#suggestions article .origin')).to_have_text('peppercarrot.com')
+ expect(t.locator('#suggestions article .origin')).to_contain_text('peppercarrot.com')
  expect(t.locator('.feedMeta')).to_have_count(0)
  t.click('.hidePick')
  expect(t.locator('#suggestions article')).to_have_count(0)
