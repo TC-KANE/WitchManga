@@ -16,6 +16,7 @@ import {chapterQueue} from './chapterQueue'
 import {autoReader,fitPanel} from './panelTools'
 import {createImagePool,refreshable} from './pageImages.mjs'
 import {createCoverLoader} from './coverLoader.mjs'
+import {createNativeImages} from './nativeImage.mjs'
 import {migrateReaderPrefs,nativeChapter,remoteChapter,accessDenied} from './readerMode.mjs'
 import {zipSync} from 'fflate'
 import {createIcons,House,Bookmark,RefreshCw,UserRound,Plus,CircleCheck,Library,BookOpen,GraduationCap,ArrowLeft,Settings,ChevronRight,ChevronLeft,NotebookPen,X,ShieldCheck,Search,SlidersHorizontal,CircleQuestionMark} from 'lucide'
@@ -31,7 +32,7 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 function softEnter(node){if(!reducedMotion.matches&&node?.animate){node.getAnimations?.().filter(a=>a.id==='w4-content').forEach(a=>a.cancel());const a=node.animate([{opacity:.72,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:150,easing:'cubic-bezier(.2,.75,.25,1)'});a.id='w4-content'}}
 function dialog(...children){const already=modal.open;modal.classList.remove('series','loadingSeries');details.replaceChildren(...children);if(!already)modal.showModal();else softEnter(details);modal.scrollTop=0}
 $('close').onclick=()=>modal.close()
-$('help').onclick=()=>dialog(el('h2','WitchManga 2.2.5'),el('small','Powered By The Covenant · WitchUI 4'),el('p','Escribí un título en Inicio para buscar en Internet y en tu lista. En Filtros podés indicar uno o varios sitios. Mantené presionada una portada o hacé clic derecho para cambiar su categoría o estado.'),el('p','La rueda de ajustes permite elegir lectura vertical, de izquierda a derecha o al estilo manga. Tocá para ocultar los controles. Guardá capítulos con la flecha de descarga para leer sin conexión.'),action('Probar lector interno · Pepper & Carrot',()=>chapterList(pepper,undefined,true)),action('Exportar anotaciones y progreso',backup),el('small','Fuentes y traducciones acreditadas en cada capítulo. Consultas y retiros · contacto@covenantdevs.com'))
+$('help').onclick=()=>dialog(el('h2','WitchManga 2.2.6'),el('small','Powered By The Covenant · WitchUI 4'),el('p','Escribí un título en Inicio para buscar en Internet y en tu lista. En Filtros podés indicar uno o varios sitios. Mantené presionada una portada o hacé clic derecho para cambiar su categoría o estado.'),el('p','La rueda de ajustes permite elegir lectura vertical, de izquierda a derecha o al estilo manga. Tocá para ocultar los controles. Guardá capítulos con la flecha de descarga para leer sin conexión.'),action('Probar lector interno · Pepper & Carrot',()=>chapterList(pepper,undefined,true)),action('Exportar anotaciones y progreso',backup),el('small','Fuentes y traducciones acreditadas en cada capítulo. Consultas y retiros · contacto@covenantdevs.com'))
 const books=new Map(),covers=new Map()
 let active,book,epoch=0,busy=false,available=true
 const key=b=>'witchmanga:'+b.id
@@ -42,10 +43,11 @@ if(window.ResizeObserver)new ResizeObserver(([entry])=>{
  const rail=entry.target
  if(rail.offsetHeight)$('home').style.setProperty('--rail-space',rail.offsetHeight+'px')
 }).observe($('tabs'))
+const browserImages=createNativeImages({offline:isOffline})
 const coverLoad=createCoverLoader({offline:isOffline,fetcher:(url,options)=>fetch(url,{...options,priority:'low'})})
 const coverNodes=new Map()
 const localCoverReads=new Map(),posterMetadata=new Map()
-let metadataTail=Promise.resolve(),metadataQueued=0
+const metadataSlots=Array.from({length:3},()=>Promise.resolve());let metadataQueued=0,metadataNext=0
 function coverState(wrap,state){
  wrap.dataset.coverState=state
  const label={loading:'Cargando portada…',missing:'Sin portada publicada',unavailable:'Portada no disponible',deferred:'Carga en espera',saver:'Ahorro de datos',offline:'Sin conexión',ready:''}[state]
@@ -73,19 +75,26 @@ function discoverPoster(b,wrap){
  if(metadataQueued>=24)return Promise.resolve('')
  const lang=prefs.lang,allow=prefs.adult
  metadataQueued++
- const task=metadataTail.then(()=>{
+ const slot=metadataNext++%metadataSlots.length
+ const task=metadataSlots[slot].then(()=>{
   if(!wrap.isConnected||isOffline()||prefs.lang!==lang||prefs.adult!==allow||prefs.saver||navigator.connection?.saveData){
    if(posterMetadata.get(key)?.task===task)posterMetadata.delete(key)
    return ''
   }
   return coverMetadata(b,lang,allow)
  }).catch(()=> '').finally(()=>metadataQueued--)
- metadataTail=task
+ metadataSlots[slot]=task
  if(posterMetadata.size>=72)posterMetadata.delete(posterMetadata.keys().next().value)
  posterMetadata.set(key,{task,until:Date.now()+120000})
  return task
 }
-function posterRequest(poster){return coverLoad(via(poster)+'&image=1',{noRetry:prefs.saver||navigator.connection?.saveData})}
+function imageRoute(poster){return via(poster)+'&image=1'}
+function posterRequest(poster){const u=imageRoute(poster),error=browserImages.failure(u);return error?Promise.reject(error):coverLoad(u,{noRetry:prefs.saver||navigator.connection?.saveData})}
+async function showPoster(wrap,poster){
+ const img=new Image();img.alt='';img.decoding='async';img.fetchPriority='low'
+ await browserImages.load(img,imageRoute(poster),{background:true,guard:()=>wrap.isConnected})
+ if(wrap.isConnected){wrap.append(img);coverState(wrap,'ready')}
+}
 function appendCover(wrap,src,temporary=false){
  if(!wrap.isConnected&&temporary){URL.revokeObjectURL(src);return}
  const img=new Image();img.alt='';img.decoding='async';img.fetchPriority='low'
@@ -107,14 +116,12 @@ async function loadCoverNode(wrap,{b,resolveMissing}){
   if(!poster){coverState(wrap,'missing');return}
   // Refresh stale artwork metadata only when the image was removed (404/410).
   // Never try another URL or alter headers for a denial (401/403/429).
-  let blob
-  try{blob=await posterRequest(poster)}catch(e){
+  try{await showPoster(wrap,poster)}catch(e){
    if(![404,410].includes(e.status)||!resolveMissing||prefs.saver||!wrap.isConnected)throw e
    const current=await discoverPoster(b,wrap)
    if(!current||current===poster||!wrap.isConnected)throw e
-   blob=await posterRequest(current)
+   await showPoster(wrap,current)
   }
-  if(wrap.isConnected)appendCover(wrap,URL.createObjectURL(blob),true)
  }catch{if(wrap.isConnected)coverState(wrap,'unavailable')}
 }
 const coverObserver=window.IntersectionObserver?new IntersectionObserver(entries=>{
@@ -1209,7 +1216,7 @@ async function chapterList(entry,provided,auto=false){
   if(save(b)){
    const fresh=!books.has(id)
    books.set(id,b);list()
-   if(fresh&&b.poster)cacheCover(b)
+   if(fresh&&b.poster&&!browserImages.failure(imageRoute(b.poster)))cacheCover(b)
    return true
   }
  }
@@ -1376,7 +1383,9 @@ async function downloadChapter(b,c,btn,job){
   while(next<urls.length&&!controller.signal.aborted){
    const i=next++
    if(!await permitted())throw Error('Descarga cancelada.')
-   const blob=await imagePool.load(via(urls[i])+'&image=1',{signal:controller.signal,noRetry:!manual})
+   const url=imageRoute(urls[i]),failure=browserImages.failure(url)
+   if(failure)throw failure
+   const blob=await imagePool.load(url,{signal:controller.signal,noRetry:!manual})
    const bytes=new Uint8Array(await blob.arrayBuffer())
    if((total+=bytes.length)>128*1024*1024)throw Error('Este capítulo supera 128 MB.')
    if(!bytes.length||bytes.length>32*1024*1024)throw Error('La página está vacía o supera 32 MB.')
@@ -1523,20 +1532,12 @@ view.addEventListener('keydown',e=>{
  }
 })
 
-// Validate actual image bytes, then decode before showing or saving progress.
-async function assignPanel(img,src,{signal,priority=true,force=false}={}){
- const blob=await imagePool.load(via(src)+'&image=1',{signal,priority,force,noRetry:prefs.saver||navigator.connection?.saveData})
- if(signal?.aborted)throw new DOMException('Carga cancelada','AbortError')
- const url=URL.createObjectURL(blob)
- if(img.pageBlob)URL.revokeObjectURL(img.pageBlob)
- img.pageBlob=url;img.panelSource=src;img.src=url
- let timer
- try{
-  await Promise.race([img.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tiempo de decodificación agotado.')),12000)})])
-  if(signal?.aborted||!img.naturalWidth)throw Error('No se pudo decodificar la imagen.')
-  return img
- }catch(e){if(img.pageBlob===url){URL.revokeObjectURL(url);img.pageBlob=null;img.removeAttribute('src')}throw Object.assign(e,{stage:'decodificación'})}
- finally{clearTimeout(timer)}
+// Remote reading uses the embedded browser's raster decoder directly. The
+// binary transport is reserved for local files / explicit offline downloads.
+async function assignPanel(img,src,{signal}={}){
+ img.panelSource=src
+ await browserImages.load(img,imageRoute(src),{signal})
+ return img
 }
 async function firstPanel(src,signal){
  const img=new Image();img.decoding='async'
@@ -1587,7 +1588,7 @@ async function readChapter(b,c,location,continuous=false,force=false){
    const index=Math.min(items.length,Math.max(1,Math.round(page)||1))-1
    if(typeof items[index]!=='string')return null
    try{return await firstPanel(items[index],controller.signal)}catch(e){
-    if([401,403,429].includes(e.status)||controller.signal.aborted||items.length===1)throw e
+    if([401,403,429].includes(e.status)||e.code==='IMAGE_UNCONFIRMED'||controller.signal.aborted||items.length===1)throw e
     // An individual missing page must not block an otherwise readable chapter.
     const neighbor=index+1<items.length?index+1:index-1
     try{return await firstPanel(items[neighbor],controller.signal)}catch{throw e}
@@ -1605,7 +1606,7 @@ async function readChapter(b,c,location,continuous=false,force=false){
   }catch(error){
    if(!valid())return
    panelIssue(b.url,error)
-   if(!prefs.fallback||local||[401,403,429].includes(error.status)||['RESTRICTED','SOURCE_RESTRICTED','PARTIAL_PAGES'].includes(error.code)||/contenido restringido|restringido por los ajustes|restringió el acceso|limitó las consultas/i.test(error.message)||isOffline())throw error
+   if(!prefs.fallback||local||[401,403,429].includes(error.status)||['RESTRICTED','SOURCE_RESTRICTED','PARTIAL_PAGES','IMAGE_UNCONFIRMED'].includes(error.code)||/contenido restringido|restringido por los ajustes|restringió el acceso|limitó las consultas/i.test(error.message)||isOffline())throw error
    status.textContent='Buscando el mismo capítulo en otra fuente…'
    const found=await recover({b,c,rows:sessionChapters.get(latestKey(b,prefs.lang))||[],candidates:[...books.values(),...known],allow:prefs.adult,valid,decode}).catch(()=>null)
    if(!found)throw error
@@ -1617,7 +1618,6 @@ async function readChapter(b,c,location,continuous=false,force=false){
   releaseCarry();carry=initial
   if(!books.has(b.id)){
    books.set(b.id,b)
-   if(b.poster)cacheCover(b)
   }
   upcoming=null
   if(b.chapter){
@@ -1654,7 +1654,7 @@ async function readChapter(b,c,location,continuous=false,force=false){
   if(status.isConnected){
    const blocked=accessDenied(e)
    const limited=e.status===429
-   const noAutomaticRetry=blocked||e.code==='PARTIAL_PAGES'
+   const noAutomaticRetry=blocked||['PARTIAL_PAGES','IMAGE_UNCONFIRMED'].includes(e.code)
    status.textContent=blocked?(e.stage==='imagen'?'La fuente publicó el capítulo, pero el servidor de imágenes rechazó el acceso.':'La fuente rechazó el acceso al capítulo.'):(e.message||'No se pudo abrir el capítulo.')
    if(!noAutomaticRetry&&!limited){
     parsedRetry(c,prefs.adult)
@@ -1664,7 +1664,7 @@ async function readChapter(b,c,location,continuous=false,force=false){
    details.append(alternative(b))
    details.append(action('Ver capítulos',()=>chapterList(b)))
    const safeCounts=e.details?Object.entries(e.details).filter(([,v])=>Number.isFinite(v)).map(([k,v])=>k+'='+v).join(', '):''
-   const diagnostic=['WitchManga 2.2.5',new URL(b.url).hostname,b.source,c.label,e.stage||'lectura',e.requestHost?'servidor '+e.requestHost:null,e.code||e.status||'ERROR',safeCounts,e.message].filter(Boolean).join(' · ')
+   const diagnostic=['WitchManga 2.2.6',new URL(b.url).hostname,b.source,c.label,e.stage||'lectura',e.requestHost?'servidor '+e.requestHost:null,e.code||e.status||'ERROR',safeCounts,e.message].filter(Boolean).join(' · ')
    details.append(el('small',diagnostic),action('Copiar diagnóstico',async()=>{
     try{await navigator.clipboard.writeText(diagnostic);toast('Diagnóstico copiado.')}
     catch{const field=el('textarea');field.value=diagnostic;field.readOnly=true;details.append(field);field.select();toast('Copiá el diagnóstico seleccionado.')}
@@ -1683,8 +1683,8 @@ function panelImage(item,page,urls){
  const failed=error=>{
   if(book!==source||!mountedPanels.has(img))return
   source.failedPages?.add(page)
-  denied=accessDenied(error)
-  img.alt='Página '+page+(denied?' · Acceso restringido':' no disponible · Tocá para reintentar')
+  denied=accessDenied(error)||error?.code==='IMAGE_UNCONFIRMED'||error?.status===429
+  img.alt='Página '+page+(denied?(accessDenied(error)?' · Acceso restringido':' · Imagen no disponible'):' no disponible · Tocá para reintentar')
   img.title=error?.message||img.alt;img.classList.remove('loading');img.classList.add('failed')
   if(denied){img.removeAttribute('tabindex');img.removeAttribute('role');img.removeAttribute('aria-label');img.classList.add('denied')}
   else{img.tabIndex=0;img.setAttribute('role','button');img.setAttribute('aria-label',img.alt)}

@@ -76,9 +76,21 @@ with sync_playwright() as p:
         card=cards.filter(has_text=title)
         card.scroll_into_view_if_needed()
         expect(card.locator('.cover img')).to_have_js_property('naturalWidth',500,timeout=25000)
+        assert '/web?url=' in card.locator('.cover img').get_attribute('src')
     denied=cards.filter(has_text='Home Blocked')
-    denied.scroll_into_view_if_needed()
+    if denied.locator('.cover').get_attribute('data-cover-state') not in ('unavailable','missing'):
+        denied.scroll_into_view_if_needed()
     expect(denied.locator('.cover')).to_have_attribute('data-cover-state','unavailable',timeout=15000)
+    summary=page.locator('.unavailableSuggestions summary')
+    expect(summary).to_contain_text('Sin portada disponible')
+    assert not page.locator('.unavailableSuggestions').evaluate('(d)=>d.open')
+    summary.click()
+    expect(denied).to_be_visible()
+    compact=page.locator('.suggestFallback')
+    assert compact.bounding_box()['width'] - denied.bounding_box()['width'] < 2
+    assert denied.bounding_box()['height'] < 100
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    summary.click()
     expect(page.locator('.suggestFallback article').filter(has_text='Home Blocked')).to_have_count(1)
     expect(page.locator('.suggestGrid article').filter(has_text='Home Stale').locator('img')).to_have_js_property('naturalWidth',500)
     assert 'https://manwhas.net/new-cover.png' in requests
@@ -136,6 +148,7 @@ with sync_playwright() as p:
     expect(page.locator('.episode')).to_have_count(2)
     page.get_by_role('button',name='Leer · Capítulo 1',exact=True).click()
     expect(page.locator('#viewport img[data-page="1"]')).to_have_js_property('naturalWidth',500)
+    assert '/web?url=' in page.locator('#viewport img[data-page="1"]').get_attribute('src')
     assert not errors,errors
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     print('PASS · sources first, catalog search and declared public form, paging, no 5-title cap, failed language check preserved, no retired source requests, one-click reading')

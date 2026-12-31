@@ -37,6 +37,44 @@ final class Sources {
    @Override public void close()throws IOException {try{super.close();}finally{c.disconnect();}}
   };
  }
+ // Only image responses already received by the reader are recorded.
+ static final Map<String,long[]> imageStatuses=new LinkedHashMap<>();
+ static synchronized void noteImageStatus(String address,int code){
+  if(address==null)return;
+  if(imageStatuses.size()>=128)imageStatuses.remove(imageStatuses.keySet().iterator().next());
+  imageStatuses.put(address,new long[]{System.currentTimeMillis(),code});
+ }
+ static synchronized int imageStatus(String address,double started){
+  long[] record=imageStatuses.get(address);
+  return record!=null&&record[0]>=started-5&&System.currentTimeMillis()-record[0]<30000?(int)record[1]:0;
+ }
+ static String raster(byte[] b){
+  if(b.length<12)return null;
+  if((b[0]&255)==255&&(b[1]&255)==216&&(b[2]&255)==255)return "image/jpeg";
+  if((b[0]&255)==137&&b[1]=='P'&&b[2]=='N'&&b[3]=='G'&&b[4]==13&&b[5]==10&&b[6]==26&&b[7]==10)return "image/png";
+  String prefix=new String(b,java.nio.charset.StandardCharsets.ISO_8859_1);
+  if(prefix.startsWith("GIF87a")||prefix.startsWith("GIF89a"))return "image/gif";
+  if(prefix.startsWith("RIFF")&&prefix.substring(8,12).equals("WEBP"))return "image/webp";
+  if(prefix.substring(4,8).equals("ftyp")&&(prefix.substring(8,12).equals("avif")||prefix.substring(8,12).equals("avis")))return "image/avif";
+  if(prefix.startsWith("BM"))return "image/bmp";
+  return null;
+ }
+ static WebResourceResponse imageResponse(String address,URL u,HttpURLConnection c,int limit,Map<String,String> heads)throws IOException{
+  PushbackInputStream in=new PushbackInputStream(bounded(c,limit),16);
+  byte[] prefix=new byte[16];int count=0,n;
+  try{
+   while(count<prefix.length&&(n=in.read(prefix,count,prefix.length-count))>0)count+=n;
+   String type=raster(Arrays.copyOf(prefix,count));
+   if(type==null){in.close();return new WebResourceResponse("text/plain","UTF-8",415,"Not a raster image",null,new ByteArrayInputStream(new byte[0]));}
+   in.unread(prefix,0,count);
+   return new WebResourceResponse(type,null,200,"OK",heads,in);
+  }catch(IOException e){in.close();throw e;}
+ }
+ static WebResourceResponse request(String address,boolean web,boolean readingImage){
+  WebResourceResponse response=get(address,web,readingImage);
+  if(readingImage)noteImageStatus(address,response.getStatusCode());
+  return response;
+ }
  static WebResourceResponse get(String address,boolean web,boolean readingImage){
   try{
    URL u=new URL(address);
@@ -44,7 +82,7 @@ final class Sources {
    if(web?!publicWeb(u):!valid(u))throw new IOException();
    HttpURLConnection c=(HttpURLConnection)(web?u.openConnection(Proxy.NO_PROXY):u.openConnection());
    c.setInstanceFollowRedirects(false);c.setConnectTimeout(11000);c.setReadTimeout(18000);
-   c.setRequestProperty("User-Agent","WitchManga/2.2.5 (contacto@covenantdevs.com)");
+   c.setRequestProperty("User-Agent","WitchManga/2.2.6 (contacto@covenantdevs.com)");
    if("api.manhwaweb.com".equals(u.getHost()))c.setRequestProperty("Accept","application/json");
    if(readingImage)c.setRequestProperty("Accept","image/avif,image/webp,image/png,image/jpeg,image/gif,image/bmp,*/*;q=0.1");
    int code=c.getResponseCode();
@@ -62,6 +100,7 @@ final class Sources {
    if(c.getContentLengthLong()>limit){c.disconnect();return new WebResourceResponse("text/plain","UTF-8",413,"Response too large",null,new ByteArrayInputStream(new byte[0]));}
    Map<String,String> heads=new HashMap<>();
    heads.put("X-Reader-URL",u.toURI().toASCIIString());heads.put("Cache-Control","no-store");heads.put("X-Content-Type-Options","nosniff");
+   if(readingImage)return imageResponse(address,u,c,limit,heads);
    return new WebResourceResponse(image?type.split(";")[0]:"text/plain",image?null:"UTF-8",200,"OK",heads,bounded(c,limit));
    }
    throw new IOException();

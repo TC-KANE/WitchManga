@@ -20,7 +20,7 @@ def route(r):
     if target.scheme!='https' or target.hostname!='www.peppercarrot.com' or target.port:
         return r.fulfill(status=503)
     try:
-        req=urllib.request.Request(u,headers={'User-Agent':'WitchManga/2.2.5 (contacto@covenantdevs.com)'})
+        req=urllib.request.Request(u,headers={'User-Agent':'WitchManga/2.2.6 (contacto@covenantdevs.com)'})
         with opener.open(req,timeout=15) as response:
             limit=32*1024*1024
             body=response.read(limit+1)
@@ -43,5 +43,6 @@ with sync_playwright() as pw:
     page.get_by_role('button',name='Leer ·',exact=False).first.click()
     expect(page.locator('#viewport img[data-page="1"]')).not_to_have_class('panelImage failed',timeout=35000)
     page.wait_for_function("document.querySelector('#viewport img[data-page=\"1\"]')?.naturalWidth > 0",timeout=35000)
-    print('PASS · live public metadata, chapter and real CC BY 4.0 image decode')
+    assert page.locator('#viewport img[data-page="1"]').get_attribute('src').startswith(('/remote?url=','/web?url='))
+    print('PASS · live public metadata, chapter and direct CC BY 4.0 raster image in embedded browser')
     browser.close()

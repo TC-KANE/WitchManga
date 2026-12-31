@@ -57,6 +57,8 @@ with sync_playwright() as p:
     page.get_by_role('button',name='Leer · Capítulo 1',exact=True).click()
     assert page.evaluate('!window.lastOpened')
     expect(page.locator('#viewport img[data-page="1"]')).to_have_js_property('naturalWidth',600,timeout=18000)
+    assert '/web?url=' in page.locator('#viewport img[data-page="1"]').get_attribute('src')
+    assert page.evaluate("performance.getEntriesByType('resource').some(e=>e.initiatorType==='img'&&e.name.includes('page-1.png'))")
     assert not any(h in ('lectorxd.com','olympusxyz.com') for h,_,_ in calls),calls
     assert any(path=='/chapters/see/version-one' for _,path,_ in calls)
     assert not any('unreleased' in path for _,path,_ in calls)

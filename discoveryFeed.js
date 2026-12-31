@@ -88,7 +88,7 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
  const filter=select(genres,genre,v=>{genre=v;db.setItem('wm-genre',v);refresh()})
  filter.setAttribute('aria-label','Género de Inicio')
  const status=el('small'),grid=el('div','','suggestGrid')
- const noArt=el('section','','unavailableSuggestions'),noArtTitle=el('h3'),compact=el('div','','suggestFallback')
+ const noArt=el('details','','unavailableSuggestions'),noArtTitle=el('summary'),compact=el('div','','suggestFallback')
  noArt.hidden=true;noArt.append(noArtTitle,compact)
  status.setAttribute('role','status')
  const dice=by('surprise'),again=by('reloadFeed')
@@ -123,7 +123,7 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
   const urls=new Set([...books.values()].map(b=>b.url).filter(Boolean))
   const capacity=busy?Math.max(order.length,Math.min(24,Math.max(4,results.filter(x=>x.ok).length*4))):24
   const failures=[...cards.values()].filter(s=>unavailable(s.art)).length
-  order=mix(rows.filter(r=>!urls.has(r.url)),genre,blocked,{seed,limit:capacity+(busy?0:Math.min(12,failures))})
+  order=mix(rows.filter(r=>!urls.has(r.url)),genre,blocked,{seed,limit:capacity+(busy?0:Math.min(6,failures))})
   dice.disabled=!order.length
   again.setAttribute('aria-busy',String(busy))
   again.disabled=busy

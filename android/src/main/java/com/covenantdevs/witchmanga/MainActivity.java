@@ -47,6 +47,7 @@ public final class MainActivity extends Activity {
   public Uri insert(Uri uri,android.content.ContentValues v){return null;}
  }
  public final class WitchDevice {
+  @JavascriptInterface public int imageStatus(String address,double started){return Sources.imageStatus(address,started);}
   @JavascriptInterface public boolean pickAvatar(){
    if(android.os.Build.VERSION.SDK_INT<28)return false;
    runOnUiThread(()->{
@@ -207,8 +208,8 @@ public final class MainActivity extends Activity {
   web.setWebViewClient(new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest req){return true;}
    @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest req){
-    if(req.getUrl().toString().startsWith("https://appassets.androidplatform.net/remote?url="))return Sources.get(req.getUrl().getQueryParameter("url"),false,"1".equals(req.getUrl().getQueryParameter("image")));
-    if(req.getUrl().toString().startsWith("https://appassets.androidplatform.net/web?url="))return Sources.get(req.getUrl().getQueryParameter("url"),true,"1".equals(req.getUrl().getQueryParameter("image")));
+    if(req.getUrl().toString().startsWith("https://appassets.androidplatform.net/remote?url="))return Sources.request(req.getUrl().getQueryParameter("url"),false,"1".equals(req.getUrl().getQueryParameter("image")));
+    if(req.getUrl().toString().startsWith("https://appassets.androidplatform.net/web?url="))return Sources.request(req.getUrl().getQueryParameter("url"),true,"1".equals(req.getUrl().getQueryParameter("image")));
     try{if(HOME.equals(req.getUrl().toString()))return new WebResourceResponse("text/html","utf-8",getAssets().open("WitchManga.html"));}catch(IOException ignored){}
     return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));
    }

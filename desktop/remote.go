@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+ "bytes"
 	"errors"
 	"io"
 	"net"
@@ -40,6 +41,20 @@ func redirects(valid func(*url.URL) bool) func(*http.Request, []*http.Request) e
 
 var sourceClient = &http.Client{Timeout: 26 * time.Second, CheckRedirect: redirects(allowedURL)}
 
+// Read the actual raster magic, never reinterpret HTML or script as an image.
+func rasterType(b []byte) string {
+ if len(b)<12 { return "" }
+ switch {
+ case bytes.HasPrefix(b,[]byte{255,216,255}): return "image/jpeg"
+ case bytes.HasPrefix(b,[]byte{137,80,78,71,13,10,26,10}): return "image/png"
+ case bytes.HasPrefix(b,[]byte("GIF87a"))||bytes.HasPrefix(b,[]byte("GIF89a")): return "image/gif"
+ case string(b[:4])=="RIFF"&&string(b[8:12])=="WEBP": return "image/webp"
+ case string(b[4:8])=="ftyp"&&(string(b[8:12])=="avif"||string(b[8:12])=="avis"): return "image/avif"
+ case bytes.HasPrefix(b,[]byte("BM")): return "image/bmp"
+ }
+ return ""
+}
+
 func remote(w http.ResponseWriter, r *http.Request) {
 	u, err := url.Parse(r.URL.Query().Get("url"))
 	web := r.URL.Path == "/web"
@@ -53,7 +68,7 @@ func remote(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	req.Header.Set("User-Agent", "WitchManga/2.2.5 (contacto@covenantdevs.com)")
+	req.Header.Set("User-Agent", "WitchManga/2.2.6 (contacto@covenantdevs.com)")
 	if u.Host == "api.manhwaweb.com" { req.Header.Set("Accept", "application/json") }
 	if image {
 		req.Header.Set("Accept", "image/avif,image/webp,image/png,image/jpeg,image/gif,image/bmp,*/*;q=0.1")
@@ -95,7 +110,10 @@ func remote(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("X-Reader-URL", res.Request.URL.String())
 	mime := res.Header.Get("Content-Type")
-	if !strings.HasPrefix(mime, "image/") || strings.Contains(mime, "svg") {
+	if image {
+  mime=rasterType(body)
+  if mime=="" { http.Error(w,"Not a raster image",415);return }
+ } else if !strings.HasPrefix(mime, "image/") || strings.Contains(mime, "svg") {
 		mime = "text/plain; charset=utf-8"
 	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
