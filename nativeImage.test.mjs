@@ -23,13 +23,13 @@ test('embedded browser receives the original guarded image URL, no blob construc
 test('known 403 is preserved; a new image cannot repeat the denial',async()=>{
  const pool=createNativeImages({statusFor:()=>403}),img=new Picture('error'),next=new Picture('load')
  await assert.rejects(pool.load(img,route),e=>e.status===403&&e.requestHost==='images.example')
- await assert.rejects(pool.load(next,route),e=>e.status===403)
+ await assert.rejects(pool.load(next,route,{force:true}),e=>e.status===403)
  assert.equal(next.requests,0)
 })
 test('unknown browser failure does not trigger a new request or fabricate HTTP status',async()=>{
  const pool=createNativeImages({statusFor:()=>0}),img=new Picture('error'),next=new Picture('load')
  await assert.rejects(pool.load(img,route),e=>e.status===0&&e.code==='IMAGE_UNCONFIRMED')
- await assert.rejects(pool.load(next,route),e=>e.code==='IMAGE_UNCONFIRMED')
+ await assert.rejects(pool.load(next,route,{force:true}),e=>e.code==='IMAGE_UNCONFIRMED')
  assert.equal(next.requests,0)
 })
 test('queued background covers cannot outlive an invalidated card or block foreground',async()=>{
@@ -40,4 +40,13 @@ test('queued background covers cannot outlive an invalidated card or block foreg
  const c=pool.load(reader,route)
  await a; await c;await assert.rejects(b,{name:'AbortError'})
  assert.equal(stale.requests,0)
+})
+
+test('manual retry of a known missing image is allowed after ordinary recovery',async()=>{
+ const pool=createNativeImages({statusFor:()=>404}),img=new Picture('error'),next=new Picture('load')
+ await assert.rejects(pool.load(img,route),e=>e.status===404)
+ await assert.rejects(pool.load(next,route),e=>e.status===404)
+ assert.equal(next.requests,0)
+ await pool.load(next,route,{force:true})
+ assert.equal(next.requests,1);assert.equal(next.naturalWidth,500);assert.equal(pool.failure(route),undefined)
 })

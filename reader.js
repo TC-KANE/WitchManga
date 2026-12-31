@@ -1534,14 +1534,14 @@ view.addEventListener('keydown',e=>{
 
 // Remote reading uses the embedded browser's raster decoder directly. The
 // binary transport is reserved for local files / explicit offline downloads.
-async function assignPanel(img,src,{signal}={}){
+async function assignPanel(img,src,{signal,force=false}={}){
  img.panelSource=src
- await browserImages.load(img,imageRoute(src),{signal})
+ await browserImages.load(img,imageRoute(src),{signal,force})
  return img
 }
-async function firstPanel(src,signal){
+async function firstPanel(src,signal,force=false){
  const img=new Image();img.decoding='async'
- return assignPanel(img,src,{signal})
+ return assignPanel(img,src,{signal,force})
 }
 async function renewPanels(source){
  if(!source?.origin||source.local||isOffline())return false
@@ -1587,11 +1587,11 @@ async function readChapter(b,c,location,continuous=false,force=false){
    if(!items.length)throw Error('El capítulo no tiene páginas disponibles.')
    const index=Math.min(items.length,Math.max(1,Math.round(page)||1))-1
    if(typeof items[index]!=='string')return null
-   try{return await firstPanel(items[index],controller.signal)}catch(e){
+   try{return await firstPanel(items[index],controller.signal,force)}catch(e){
     if([401,403,429].includes(e.status)||e.code==='IMAGE_UNCONFIRMED'||controller.signal.aborted||items.length===1)throw e
     // An individual missing page must not block an otherwise readable chapter.
     const neighbor=index+1<items.length?index+1:index-1
-    try{return await firstPanel(items[neighbor],controller.signal)}catch{throw e}
+    try{return await firstPanel(items[neighbor],controller.signal,force)}catch{throw e}
    }
   }
   try{

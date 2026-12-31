@@ -39,10 +39,10 @@ export function createNativeImages({offline=()=>false,limit=4,backgroundLimit=2,
    run(job).then(job.resolve,job.reject).finally(()=>{running--;if(job.background)background--;pump()})
   }
  }
- async function run({img,url,signal,guard}){
+ async function run({img,url,signal,guard,force}){
   if(offline()||!guard())throw cancelled()
   const prior=failure(url)
-  if(prior)throw prior
+  if(prior&&!(force&&[404,408,410,500,502,503,504].includes(prior.status)))throw prior
   const start=performance.now()
   try{
    await new Promise((resolve,reject)=>{
@@ -63,15 +63,15 @@ export function createNativeImages({offline=()=>false,limit=4,backgroundLimit=2,
     if(img.complete&&img.naturalWidth)loaded()
    })
    if(signal?.aborted||!guard())throw cancelled()
-   return img
+   failures.delete(url);return img
   }catch(e){note(url,e);throw e}
  }
  return {
   failure,
-  load(img,url,{signal,guard=()=>true,background=false}={}){
+  load(img,url,{signal,guard=()=>true,background=false,force=false}={}){
    if(signal?.aborted)return Promise.reject(cancelled())
    return new Promise((resolve,reject)=>{
-    const job={img,url,signal,guard,background,resolve,reject}
+    const job={img,url,signal,guard,background,force,resolve,reject}
     job.cancel=()=>{const index=queue.indexOf(job);if(index>=0){queue.splice(index,1);reject(cancelled())}}
     signal?.addEventListener('abort',job.cancel,{once:true})
     if(background)queue.push(job);else queue.unshift(job)
