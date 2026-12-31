@@ -5,7 +5,7 @@
 // Also supports public legacy link/create and chapter.img contract documented
 // in keiyoushi PR #19959 (441af0e14af3145c20688009f211a52b77158d4f).
 import {load} from '../transport'
-import {publicLink} from '../../openweb'
+import {publicLink,artworkURL} from '../../openweb'
 const SITE='https://www.manhwaweb.com',API='https://api.manhwaweb.com'
 const token=s=>typeof s==='string'&&/^[\p{L}\p{N}_.-]{1,180}$/u.test(s)&&s!=='.'&&s!=='..'?s:''
 const decode=s=>{try{return decodeURIComponent(s)}catch{return ''}}
@@ -13,6 +13,18 @@ const string=s=>typeof s==='string'?s.trim():''
 const hostOK=u=>['manhwaweb.com','www.manhwaweb.com'].includes(u.hostname)
 const array=v=>Array.isArray(v)?v:[]
 const image=v=>{const u=publicLink(typeof v==='string'?v:'');return u?'web:'+u:''}
+function posterOf(row){
+ for(const value of [row?._imagen,row?.imagen,row?.cover,row?.coverUrl,row?.image]){
+  const url=artworkURL(typeof value==='string'?value:value?.url||value?.src,SITE)
+  if(url)return 'web:'+url
+ }
+ return ''
+}
+export async function manhwaWebPoster(hit,ctx){
+ const slug=slugOf(hit.url),data=await get('/manhwa/see/'+encodeURIComponent(slug),{...ctx,priority:'background'})
+ if(!data||token(data.real_id)&&data.real_id!==slug||!ctx.adult&&mature(data))return ''
+ return posterOf(data)
+}
 function slugOf(url){
  const u=new URL(url)
  if(!hostOK(u))throw Error('Enlace de ManhwaWeb inválido.')
@@ -47,7 +59,7 @@ export async function manhwaWebSearch(ctx){
    const slug=token(row?.real_id),title=string(row?.the_real_name||row?.name_esp||row?.name)
    if(!slug||!title||(!ctx.adult&&mature(row)))continue
    const url=bookURL(slug)
-   results.set(url,{source:'ManhwaWeb',ref:slug,url,title,kind:kind(row),edition:'es',adult:mature(row),poster:image(row._imagen||row.imagen),aliases:[string(row._name),string(row.name_esp)].filter(Boolean)})
+   results.set(url,{source:'ManhwaWeb',ref:slug,url,title,kind:kind(row),edition:'es',adult:mature(row),poster:posterOf(row),aliases:[string(row._name),string(row.name_esp)].filter(Boolean)})
   }
   if(!result.next||!result.data.length)break
  }
@@ -89,7 +101,7 @@ async function details(b,ctx){
  if(token(data.real_id)&&data.real_id!==slug)throw Error('ManhwaWeb devolvió otra obra.')
  const adult=mature(data)||!!b.adult
  if(adult&&!ctx.adult)throw Object.assign(Error('Contenido restringido por los ajustes.'),{code:'RESTRICTED'})
- Object.assign(b,{source:'ManhwaWeb',ref:slug,title:string(data.name_esp)||b.title,original:string(data._name),description:string(data._sinopsis),poster:image(data._imagen)||b.poster,edition:'es',adult,author:array(data.autor).map(x=>string(x?.name)).filter(Boolean).join(', '),genres:array(data._categoris).flatMap(x=>typeof x==='string'?[x]:Object.values(x||{})).filter(x=>typeof x==='string')})
+ Object.assign(b,{source:'ManhwaWeb',ref:slug,title:string(data.name_esp)||b.title,original:string(data._name),description:string(data._sinopsis),poster:posterOf(data)||b.poster,edition:'es',adult,author:array(data.autor).map(x=>string(x?.name)).filter(Boolean).join(', '),genres:array(data._categoris).flatMap(x=>typeof x==='string'?[x]:Object.values(x||{})).filter(x=>typeof x==='string')})
  delete b.issue
  const rows=chapterRows(data,slug)
  if(!rows.length)b.issue='ManhwaWeb no devolvió versiones públicas disponibles para esta obra. Volvé a consultar o elegí otra edición.'

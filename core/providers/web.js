@@ -5,6 +5,10 @@ import {publicLink,parseSite} from '../../openweb'
 import {acceptLanguage} from '../policy.mjs'
 import {clearRequest} from '../../requests'
 const parsed=new Map()
+export async function webPoster(hit,ctx){
+ const data=await webData(hit.url,ctx.lang,ctx.adult,{...ctx,priority:'background'})
+ return data.poster&&(!data.adult||ctx.adult)?'web:'+data.poster:''
+}
 async function webData(url,lang,allow,options={}){
  if(!allow&&adultHost(new URL(url).hostname))throw Error("Contenido restringido.")
  const key=[lang,allow,url,options.chapterRequest?'chapter':'work'].join('|'),old=parsed.get(key)

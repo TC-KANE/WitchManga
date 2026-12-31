@@ -6,8 +6,8 @@ import {publicLink} from './openweb'
 import {MetadataCache} from './core/cache.mjs'
 import {SourceEngine} from './core/engine.mjs'
 import {useContext,isOffline} from './core/policy.mjs'
-import {webAdapter} from './core/providers/web'
-import {manhwaWebAdapter} from './core/providers/manhwaweb'
+import {webAdapter,webPoster} from './core/providers/web'
+import {manhwaWebAdapter,manhwaWebPoster} from './core/providers/manhwaweb'
 import {legacyAdapter} from './core/providers/kotatsu'
 import {webtoonAdapter} from './core/providers/webtoon'
 import {pepperAdapter} from './core/providers/pepper'
@@ -36,6 +36,11 @@ export const localBooks=async(lang,allow)=>(await core.localBooks(useContext(lan
 export const coreStats=()=>cache.stats()
 export const clearCoreCache=options=>core.clear(options)
 export const sourceInfo=()=>core.sources()
+export async function coverMetadata(hit,lang,allow){
+ if(isOffline()||!publicLink(hit.url)||retiredHost(new URL(hit.url).hostname)||!allow&&(hit.adult||adultHost(new URL(hit.url).hostname)))return ''
+ const ctx=useContext(lang,allow,{priority:'background'})
+ return manhwaWebAdapter.match(hit)?manhwaWebPoster(hit,ctx):webPoster(hit,ctx)
+}
 export async function images(b,c,allow,options={}){
  try{if(retiredHost(new URL(b.url).hostname))throw Error('Fuente retirada. Buscá otra edición.');const rows=await core.pages(b,c,useContext(c.lang==='es-la'?'es':c.lang==='und'?'both':c.lang,allow,options));return rows}
  catch(e){if(e.code!=='OFFLINE')noteIssue(b.url,e);throw e}
@@ -48,4 +53,12 @@ export async function visit(value){
   const r=await fetch('/visit?url='+encodeURIComponent(u.href),{method:'POST',headers:{'X-Reader':window.readerScanKey}})
   if(!r.ok)throw Error('No se pudo abrir el navegador.')
  }else window.open(u.href,'_blank','noopener,noreferrer')
+}
+// The site viewer uses the ordinary browser session; no extraction, request
+// header rewriting, or interaction with its document from the library.
+export async function visitReader(value){
+ const url=publicLink(value)
+ if(!url)throw Error('Enlace de lectura no válido.')
+ if(window.DeviceBooks?.siteViewer)return DeviceBooks.siteViewer(url)
+ return visit(url)
 }

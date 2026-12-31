@@ -513,6 +513,8 @@ body:has(.series[open]){overflow:hidden}
 #grid .chapterSummary span{min-width:0;overflow-wrap:anywhere}
 #grid .chapterSummary em{color:var(--pink);font-style:normal;font-size:12px;font-weight:700;margin:0;flex:none}
 #grid .card .cover span,.suggestGrid .cover span{font-size:28px}
+.suggestGrid .cover[data-feed-cover=true] span{font:600 11px/1.45 Montserrat,system-ui;text-align:center;color:var(--muted);padding:8px;max-width:95%;overflow-wrap:anywhere}
+.suggestGrid .cover[data-cover-state=loading]{opacity:.86}
 
 /* 0.8.8 — compact, readable series information and source availability */
 .series #details .seriesHead{align-items:start;gap:16px}

@@ -68,6 +68,16 @@ with sync_playwright() as p:
     page.locator('.episode').filter(has_text='Capítulo 2').locator('button').first.click()
     expect(page.locator('#details')).to_contain_text('servidor de imágenes rechazó el acceso')
     assert sum(path=='/denied.png' for _,path,_ in calls)==before==1,calls
+    # Exercise the Android bridge branch without navigating off the test page.
+    page.evaluate("window.DeviceBooks={siteViewer:(url)=>{window.siteViewerURL=url}}")
+    page.get_by_role('button',name='Usar visor para esta obra').click()
+    assert page.evaluate('window.siteViewerURL')=='https://www.manhwaweb.com/leer/atlas-real/version-two'
+    page.get_by_role('button',name='Ver capítulos',exact=True).click()
+    page.locator('.episode').filter(has_text='Capítulo 2').locator('button').first.click()
+    assert page.evaluate('window.siteViewerURL')=='https://www.manhwaweb.com/leer/atlas-real/version-two'
+    assert sum(path=='/denied.png' for _,path,_ in calls)==before==1,calls
+    page.get_by_role('button',name='Usar lector interno',exact=True).click()
+    assert page.get_by_role('button',name='Preferir visor del sitio',exact=True).count()==1
     assert not any(path=='/chapters/see/version-two' for _,path,_ in calls),calls
     print('PASS · 403 de imagen diferenciado del API, sin reintento de acceso denegado, enlace real, progreso preservado')
     assert not errors,errors

@@ -4,7 +4,7 @@ import {build} from 'esbuild'
 const data=await build({stdin:{resolveDir:process.cwd(),contents:"export * from './core/providers/manhwaweb';export * from './core/engine.mjs';export * from './core/cache.mjs';export * from './catalog'"},bundle:true,write:false,format:'esm'})
 const storage=new Map()
 globalThis.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}
-const {manhwaWebAdapter,manhwaWebSearch,SourceEngine,MetadataCache,autoSource}=await import('data:text/javascript;base64,'+Buffer.from(data.outputFiles[0].text).toString('base64'))
+const {manhwaWebAdapter,manhwaWebSearch,manhwaWebPoster,SourceEngine,MetadataCache,autoSource}=await import('data:text/javascript;base64,'+Buffer.from(data.outputFiles[0].text).toString('base64'))
 const ctx={lang:'es',adult:false,term:'Atlas',saver:true}
 test('public API search, detail variants, ordered pages, legacy migration, restriction',async()=>{
  let calls=[]
@@ -114,5 +114,25 @@ test('404 does not substitute another scanlator or ambiguous published versions'
   const c={id:'https://www.manhwaweb.com/leer/ambiguous/gone-ambiguous',label:'Capítulo 1',number:1,lang:'es',credit:'ManhwaWeb'}
   await assert.rejects(manhwaWebAdapter.pages(b,c,ctx),e=>e.code==='CHAPTER_VERSION_MISSING')
   assert.equal(calls.length,3);assert.ok(!calls.some(x=>x.includes('variant-')))
+ }finally{globalThis.fetch=old}
+})
+
+
+test('cover metadata accepts published relative and protocol-relative art, rejects placeholders',async()=>{
+ const old=globalThis.fetch
+ globalThis.fetch=async raw=>{
+  const u=new URL(new URL(raw,'https://reader.test').searchParams.get('url'))
+  if(u.pathname==='/manhwa/library')return new Response(JSON.stringify({data:[
+   {real_id:'relative-art',the_real_name:'Relative Art',_imagen:'/cover-a.webp'},
+   {real_id:'cdn-art',the_real_name:'CDN Art',_imagen:'//cdn.test/cover-b.webp'},
+   {real_id:'missing-art',the_real_name:'Missing Art',_imagen:'/placeholder.png'}
+  ]}))
+  if(u.pathname==='/manhwa/see/missing-art')return new Response(JSON.stringify({real_id:'missing-art',cover:{url:'//cdn.test/actual.webp'}}))
+  throw Error(u.pathname)
+ }
+ try{
+  const rows=await manhwaWebSearch({...ctx,term:'Artwork'})
+  assert.deepEqual(rows.map(b=>b.poster),['web:https://www.manhwaweb.com/cover-a.webp','web:https://cdn.test/cover-b.webp',''])
+  assert.equal(await manhwaWebPoster(rows[2],ctx),'web:https://cdn.test/actual.webp')
  }finally{globalThis.fetch=old}
 })

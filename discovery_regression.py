@@ -12,6 +12,7 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',8877),functools.partial(http
 threading.Thread(target=server.serve_forever,daemon=True).start()
 raw=BytesIO(); Image.new('RGB',(500,750),'#8f3856').save(raw,format='PNG')
 requests=[]
+home_failed=False
 def route(r):
     u=urllib.parse.parse_qs(urllib.parse.urlsplit(r.request.url).query).get('url',[''])[0]; requests.append(u)
     p=urllib.parse.urlsplit(u); host=p.hostname; query=urllib.parse.parse_qs(p.query)
@@ -34,10 +35,17 @@ def route(r):
         assert query.get('q')==['Atlas'],query
         return r.fulfill(body='<a href="/manhwa/atlas-1"><h2>Atlas 1</h2></a><a href="/manhwa/atlas-ver"><h2>Atlas Ver</h2></a>')
     if host=='manwhas.net' and p.path=='/':
-        return r.fulfill(body='<form method="get" action="/buscar"><input name="q" type="search"></form>')
+        if home_failed:return r.fulfill(status=503)
+        return r.fulfill(body='<form method="get" action="/buscar"><input name="q" type="search"></form>'
+            '<article><a href="/manhwa/home-art"><picture><source data-srcset="/home-small.png 300w, /home-large.png 800w"><img src="/placeholder.png"></picture></a><a href="/manhwa/home-art"><h2>Home Art</h2></a></article>'
+            '<article><a href="/manhwa/home-metadata"><h2>Home Metadata</h2></a></article>'
+            '<article><a href="/manhwa/home-blocked"><h2>Home Blocked</h2><img src="/blocked.png"></a></article>')
     if host=='manwhas.net' and p.path=='/buscar':
         assert query.get('q')==['Atlas'],query
         return r.fulfill(body='<a href="/manhwa/atlas-net"><h2>Atlas Net</h2><img src="/cover.png"></a>')
+    if host=='manwhas.net' and p.path=='/manhwa/home-metadata':
+        return r.fulfill(body='<html lang="es"><head><meta property="og:image" content="/home-detail.png"><title>Home Metadata</title></head><a href="/chapter-1">Capítulo 1</a></html>')
+    if host=='manwhas.net' and p.path=='/blocked.png':return r.fulfill(status=403)
     if host in ('vermanhwa.com','www.manhwaweb.com','manwhas.net') and p.path.startswith('/manhwa/'):
         title='Atlas '+p.path.rsplit('-',1)[-1].capitalize()
         return r.fulfill(body=f'<html lang="en"><title>{title}</title><a href="/chapter-1">Capítulo 1</a><a href="/chapter-2">Capítulo 2</a></html>')
@@ -57,6 +65,27 @@ with sync_playwright() as p:
     page.add_init_script("""localStorage.setItem('wr-options',JSON.stringify({lang:'es',updates:false,saver:false}))""")
     page.route('**/web?*',route);page.route('**/remote?*',route)
     page.goto('http://127.0.0.1:8877/WitchManga.html')
+    cards=page.locator('.suggestGrid article')
+    for title in ('Home Art','Home Metadata'):
+        card=cards.filter(has_text=title)
+        card.scroll_into_view_if_needed()
+        expect(card.locator('.cover img')).to_have_js_property('naturalWidth',500,timeout=25000)
+    denied=cards.filter(has_text='Home Blocked')
+    denied.scroll_into_view_if_needed()
+    expect(denied.locator('.cover')).to_have_attribute('data-cover-state','unavailable',timeout=15000)
+    assert requests.count('https://manwhas.net/blocked.png')==1
+    assert 'https://manwhas.net/home-large.png' in requests
+    assert 'https://manwhas.net/placeholder.png' not in requests
+    assert 'https://manwhas.net/home-detail.png' in requests
+    home_failed=True
+    page.locator('#reloadFeed').scroll_into_view_if_needed()
+    expect(page.locator('#reloadFeed')).to_be_enabled(timeout=20000)
+    page.locator('#reloadFeed').click()
+    expect(page.locator('#reloadFeed')).to_be_enabled(timeout=20000)
+    expect(page.locator('#suggestions')).to_contain_text('fichas anteriores')
+    expect(cards.filter(has_text='Home Art').locator('img')).to_have_js_property('naturalWidth',500)
+    assert requests.count('https://manwhas.net/blocked.png')==1
+    home_failed=False
     page.locator('[data-tab=all]').click()
     page.locator('#filters').click()
     picker=page.locator('#siteOptions')

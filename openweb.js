@@ -9,6 +9,28 @@ export function publicLink(raw,base){
   u.hash='';return u.href
  }catch{return ''}
 }
+// Public artwork metadata only. Ignore placeholders instead of considering
+// them valid covers. The chapter-image extractor keeps its own stricter rules.
+export function artworkURL(raw,base){
+ const u=publicLink(typeof raw==='string'?raw:'',base)
+ if(!u)return ''
+ const path=new URL(u).pathname
+ return /(?:^|[\/_.-])(?:placeholder|no[-_]?image|no[-_]?cover|default[-_]?cover|loading|spinner|pixel|transparent|blank)(?:[\/_.-]|$)|\.svg$/i.test(path)?'':u
+}
+export function imageArtwork(img,base){
+ if(!img)return ''
+ const picture=img.closest('picture')
+ const nodes=[img,...(picture?.querySelectorAll('source')||[])]
+ const attrs=['data-src','data-lazy-src','data-original','data-lazy','data-image','data-cover','data-url','data-original-src']
+ for(const attr of attrs)for(const node of nodes){
+  const u=artworkURL(node.getAttribute(attr),base);if(u)return u
+ }
+ for(const attr of ['data-srcset','data-lazy-srcset','srcset'])for(const node of nodes){
+  const options=(node.getAttribute(attr)||'').split(',').map(s=>s.trim().split(/\s+/)).map(([url,size])=>({url:artworkURL(url,base),size:parseFloat(size)||1})).filter(x=>x.url)
+  if(options.length)return (options.filter(x=>x.size<=1000).sort((a,b)=>b.size-a.size)[0]||options.sort((a,b)=>a.size-b.size)[0]).url
+ }
+ return artworkURL(img.getAttribute('src'),base)
+}
 export function externalSearch(term,lang,adult,site=''){
  if(site.includes('{q}'))return publicLink(site.replaceAll('{q}',encodeURIComponent(term)))
  const u=new URL('https://www.google.com/search')
@@ -232,7 +254,7 @@ export function parseSite(html,url,lang,allow,{chapterRequest=false}={}){
  if((pages.size||partial||externalViewer&&chapter.test(url))&&(directXD||!rows.size||partial||chapter.test(url)||root.querySelector(reader)))chapters.unshift({id:url,external:partial||externalViewer?url:undefined,label:title||'Capítulo '+(new URL(url).pathname.match(chapter)?.[1]||new URL(url).pathname.match(numberedPath)?.[1]||'actual'),lang:language,credit:host})
  const description=(meta('og:description')||meta('description')||root.querySelector('[itemprop="description"],.summary__content,.synopsis,.description')?.textContent||'').trim().slice(0,4000)
  const img=root.querySelector('[itemprop="image"],.cover img,.summary_image img,.thumb img')
- const poster=publicLink(meta('og:image')||meta('twitter:image')||img?.getAttribute('data-src')||img?.getAttribute('src'),url)
+ const poster=[meta('og:image'),meta('og:image:secure_url'),meta('twitter:image')].map(value=>artworkURL(value,url)).find(Boolean)||imageArtwork(img,url)
  return {title,adult,language,chapters,partial,uncertain,restricted:!!(unavailable&&chapterPage),pages:[...pages],poster,description,diagnostics:{imagesSeen,readerImages,filteredImages,structuredLists:payloads.length,declaredPages,expectedPages:expected||0,explicitPages:explicitPages.size,numberedPages:indices.length,uniqueOrdinals,minOrdinal:indices.length?Math.min(...indices):0,maxOrdinal:indices.length?Math.max(...indices):0}}
 }
 

@@ -10,7 +10,7 @@ import {journal,grouping,saga} from './journal'
 import {languageGate,spanishSeries,webSearch,splitQuery,rankCatalog,ranked,siteSearch,webtoonSearch,domainsOf,matchDomain} from './discovery'
 import {pageMotion} from './motion'
 import {publicLink,externalSearch} from "./openweb"
-import {acceptLanguage,parsedRetry,via,visit,updateLinks,pepper,episodes,images,resolveSource,isOffline,localBooks,coreStats,clearCoreCache,sourceInfo} from './sources'
+import {acceptLanguage,parsedRetry,via,visit,visitReader,updateLinks,pepper,episodes,images,resolveSource,isOffline,localBooks,coreStats,clearCoreCache,sourceInfo,coverMetadata} from './sources'
 import {noteIssue as panelIssue,pageDecoded} from './health'
 import {chapterQueue} from './chapterQueue'
 import {autoReader,fitPanel} from './panelTools'
@@ -30,7 +30,7 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 function softEnter(node){if(!reducedMotion.matches&&node?.animate){node.getAnimations?.().filter(a=>a.id==='w4-content').forEach(a=>a.cancel());const a=node.animate([{opacity:.72,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:150,easing:'cubic-bezier(.2,.75,.25,1)'});a.id='w4-content'}}
 function dialog(...children){const already=modal.open;modal.classList.remove('series','loadingSeries');details.replaceChildren(...children);if(!already)modal.showModal();else softEnter(details);modal.scrollTop=0}
 $('close').onclick=()=>modal.close()
-$('help').onclick=()=>dialog(el('h2','WitchManga 2.2.2'),el('small','Powered By The Covenant · WitchUI 4'),el('p','Escribí un título en Inicio para buscar en Internet y en tu lista. En Filtros podés indicar uno o varios sitios. Mantené presionada una portada o hacé clic derecho para cambiar su categoría o estado.'),el('p','La rueda de ajustes permite elegir lectura vertical, de izquierda a derecha o al estilo manga. Tocá para ocultar los controles. Guardá capítulos con la flecha de descarga para leer sin conexión.'),action('Exportar anotaciones y progreso',backup),el('small','Fuentes y traducciones acreditadas en cada capítulo. Consultas y retiros · contacto@covenantdevs.com'))
+$('help').onclick=()=>dialog(el('h2','WitchManga 2.2.3'),el('small','Powered By The Covenant · WitchUI 4'),el('p','Escribí un título en Inicio para buscar en Internet y en tu lista. En Filtros podés indicar uno o varios sitios. Mantené presionada una portada o hacé clic derecho para cambiar su categoría o estado.'),el('p','La rueda de ajustes permite elegir lectura vertical, de izquierda a derecha o al estilo manga. Tocá para ocultar los controles. Guardá capítulos con la flecha de descarga para leer sin conexión.'),action('Exportar anotaciones y progreso',backup),el('small','Fuentes y traducciones acreditadas en cada capítulo. Consultas y retiros · contacto@covenantdevs.com'))
 const books=new Map(),covers=new Map()
 let active,book,epoch=0,busy=false,available=true
 const key=b=>'witchmanga:'+b.id
@@ -43,19 +43,71 @@ if(window.ResizeObserver)new ResizeObserver(([entry])=>{
 }).observe($('tabs'))
 const coverLoad=createCoverLoader({offline:isOffline,fetcher:(url,options)=>fetch(url,{...options,priority:'low'})})
 const coverNodes=new Map()
+const localCoverReads=new Map(),posterMetadata=new Map()
+let metadataTail=Promise.resolve(),metadataQueued=0
+function coverState(wrap,state){
+ wrap.dataset.coverState=state
+ const label={loading:'Cargando portada…',missing:'Sin portada publicada',unavailable:'Portada no disponible',deferred:'Carga en espera',saver:'Ahorro de datos',offline:'Sin conexión',ready:''}[state]
+ wrap.title=label||''
+ if(wrap.dataset.feedCover==='true')wrap.querySelector('span').textContent=label||''
+}
+function savedCover(b){
+ if(covers.has(b.id))return Promise.resolve(covers.get(b.id))
+ if(!b.id||!books.has(b.id))return Promise.resolve('')
+ if(localCoverReads.has(b.id))return localCoverReads.get(b.id)
+ const task=Promise.resolve().then(async()=>{
+  try{
+   const jpg=await disk.read(b.id+'.jpg')
+   if(!books.has(b.id)||!jpg.length||jpg.length>4*1024*1024)return ''
+   if(!covers.has(b.id))covers.set(b.id,URL.createObjectURL(new Blob([jpg])))
+   return covers.get(b.id)
+  }catch{return ''}
+ }).finally(()=>localCoverReads.delete(b.id))
+ localCoverReads.set(b.id,task);return task
+}
+function discoverPoster(b,wrap){
+ const key=JSON.stringify([b.url,prefs.lang,prefs.adult])
+ const prior=posterMetadata.get(key)
+ if(prior&&prior.until>Date.now())return prior.task
+ if(metadataQueued>=24)return Promise.resolve('')
+ const lang=prefs.lang,allow=prefs.adult
+ metadataQueued++
+ const task=metadataTail.then(()=>{
+  if(!wrap.isConnected||isOffline()||prefs.lang!==lang||prefs.adult!==allow||prefs.saver||navigator.connection?.saveData){
+   if(posterMetadata.get(key)?.task===task)posterMetadata.delete(key)
+   return ''
+  }
+  return coverMetadata(b,lang,allow)
+ }).catch(()=> '').finally(()=>metadataQueued--)
+ metadataTail=task
+ if(posterMetadata.size>=72)posterMetadata.delete(posterMetadata.keys().next().value)
+ posterMetadata.set(key,{task,until:Date.now()+120000})
+ return task
+}
 function posterRequest(poster){return coverLoad(via(poster)+'&image=1',{noRetry:prefs.saver||navigator.connection?.saveData})}
 function appendCover(wrap,src,temporary=false){
  if(!wrap.isConnected&&temporary){URL.revokeObjectURL(src);return}
  const img=new Image();img.alt='';img.decoding='async';img.fetchPriority='low'
- img.onload=()=>{if(temporary)URL.revokeObjectURL(src);wrap.dataset.coverState='ready'}
- img.onerror=()=>{if(temporary)URL.revokeObjectURL(src);img.remove();wrap.dataset.coverState='unavailable';wrap.title='Portada no disponible'}
+ img.onload=()=>{if(temporary)URL.revokeObjectURL(src);coverState(wrap,'ready')}
+ img.onerror=()=>{if(temporary)URL.revokeObjectURL(src);img.remove();coverState(wrap,'unavailable')}
  img.src=src;wrap.append(img)
 }
-async function loadCoverNode(wrap,poster){
+async function loadCoverNode(wrap,{b,resolveMissing}){
  if(!wrap.isConnected)return
- wrap.dataset.coverState='loading'
- try{const blob=await posterRequest(poster);if(wrap.isConnected)appendCover(wrap,URL.createObjectURL(blob),true)}
- catch{if(wrap.isConnected){wrap.dataset.coverState='unavailable';wrap.title='Portada no disponible'}}
+ coverState(wrap,'loading')
+ try{
+  const cached=await savedCover(b)
+  if(!wrap.isConnected)return
+  if(cached){appendCover(wrap,cached);return}
+  if(isOffline()||prefs.saver&&resolveMissing){coverState(wrap,isOffline()?'offline':'saver');return}
+  let poster=b.poster
+  if(!poster&&resolveMissing&&!navigator.connection?.saveData)poster=await discoverPoster(b,wrap)
+  if(!wrap.isConnected)return
+  if(!poster){coverState(wrap,'missing');return}
+  // A denied image is not retried with rewritten headers or another URL.
+  const blob=await posterRequest(poster)
+  if(wrap.isConnected)appendCover(wrap,URL.createObjectURL(blob),true)
+ }catch{if(wrap.isConnected)coverState(wrap,'unavailable')}
 }
 const coverObserver=window.IntersectionObserver?new IntersectionObserver(entries=>{
  for(const entry of entries){const node=entry.target;if(!node.isConnected||entry.isIntersecting){coverObserver.unobserve(node);const poster=coverNodes.get(node);coverNodes.delete(node);if(poster&&node.isConnected)loadCoverNode(node,poster)}}
@@ -63,13 +115,15 @@ const coverObserver=window.IntersectionObserver?new IntersectionObserver(entries
 if(coverObserver)new MutationObserver(()=>{
  for(const node of coverNodes.keys())if(!node.isConnected){coverObserver.unobserve(node);coverNodes.delete(node)}
 }).observe(document.body,{childList:true,subtree:true})
-function cover(b){
+function cover(b,{resolveMissing=false}={}){
  const wrap=el('div','','cover');wrap.append(el('span',b.title.slice(0,64)))
+ if(resolveMissing)wrap.dataset.feedCover='true'
  if(covers.has(b.id))appendCover(wrap,covers.get(b.id))
- else if(b.poster&&!isOffline()&&(!b.url||!retiredHost(new URL(b.url).hostname))){
-  const poster=b.poster
-  requestAnimationFrame(()=>{if(!wrap.isConnected)return;if(coverObserver){coverNodes.set(wrap,poster);coverObserver.observe(wrap)}else loadCoverNode(wrap,poster)})
- }
+ else if((books.has(b.id)||!isOffline()&&(b.poster||resolveMissing))&&(!b.url||!retiredHost(new URL(b.url).hostname))){
+  coverState(wrap,'deferred')
+  const item={b,resolveMissing}
+  requestAnimationFrame(()=>{if(!wrap.isConnected)return;if(coverObserver){coverNodes.set(wrap,item);coverObserver.observe(wrap)}else loadCoverNode(wrap,item)})
+ }else coverState(wrap,'missing')
  return wrap
 }
 import {extras} from './extras'
@@ -531,10 +585,13 @@ async function init(){
  if(b.finished==null)b.finished=b.state==='done'||!b.source&&!!b.started&&b.count>1&&b.page===b.count
 
  books.set(b.id,b)
- const jpg=await disk.read(b.id+'.jpg');covers.set(b.id,URL.createObjectURL(new Blob([jpg])))
  }catch{}
  }
  list()
+ // The home screen does not wait for a sequential read of every saved cover.
+ // Warm just the most recent local edition for the widget and current-reading UI.
+ const recent=[...books.values()].sort((a,b)=>(b.time||0)-(a.time||0))[0]
+ if(recent)await savedCover(recent)
 }
 
 function backup(){
@@ -1145,6 +1202,16 @@ async function chapterList(entry,provided,auto=false){
  more.hidden=(b.description||'').length<=140
  const sourceActions=el('div','','seriesActions')
  sourceActions.append(alternative(b));if(!retiredHost(new URL(b.url).hostname))sourceActions.append(action('Abrir fuente ↗',()=>visit(b.url)))
+ if(!retiredHost(new URL(b.url).hostname)){
+  const toggle=action(siteReaderMode.has(b.url)?'Usar lector interno':'Preferir visor del sitio',()=>{
+   if(siteReaderMode.has(b.url))siteReaderMode.delete(b.url);else siteReaderMode.add(b.url)
+   toggle.textContent=siteReaderMode.has(b.url)?'Usar lector interno':'Preferir visor del sitio'
+   toggle.setAttribute('aria-pressed',String(siteReaderMode.has(b.url)))
+   toast(siteReaderMode.has(b.url)?'Los capítulos web de esta obra abrirán el visor del sitio.':'Los capítulos volverán al lector interno.')
+  })
+  toggle.setAttribute('aria-pressed',String(siteReaderMode.has(b.url)))
+  sourceActions.append(toggle)
+ }
  profile.append(head,synopsis,more,row,sourceActions)
  if(publication(b))caption.append(el('small',publication(b)))
  const alternatives=otherEditions.get(entry.url)
@@ -1224,7 +1291,7 @@ async function chapterList(entry,provided,auto=false){
     if(isOffline()&&!b.offline?.[c.id]){status.textContent='Este capítulo no está descargado. Activá la conexión para leerlo.';return}
     if(c.locked||c.inferred){status.textContent='Capítulo no disponible para lectura interna.';return}
     if(c.external){
-     try{await visit(c.external)}catch(e){status.textContent=e.message}
+     try{await visitReader(c.external)}catch(e){status.textContent=e.message}
      return
     }
     await readChapter(b,c)
@@ -1352,6 +1419,7 @@ setInterval(()=>refresh(false),1800000)
 async function cacheCover(b){
  if(isOffline()||covers.has(b.id)||!b.poster||b.url&&retiredHost(new URL(b.url).hostname))return
  try{
+  if(await savedCover(b))return
   const blob=await posterRequest(b.poster)
   if(blob.size>4*1024*1024||!books.has(b.id))return
   await disk.write(b.id+'.jpg',new Uint8Array(await blob.arrayBuffer()))
@@ -1478,6 +1546,11 @@ async function renewPanels(source){
  return source.renewing
 }
 const recentDenials=new Map()
+const siteReaderMode=new Set()
+const chapterPublicURL=(b,c)=>{
+ const raw=c.external||c.manhwaWebResolvedURL||c.kotatsuUrl||c.id
+ return raw&&!(/^\d+$/.test(raw))?publicLink(raw,b.url):''
+}
 const chapterKey=(b,c)=>JSON.stringify([b.url,c.id])
 function deniedRecently(b,c){
  const record=recentDenials.get(chapterKey(b,c))
@@ -1486,6 +1559,12 @@ function deniedRecently(b,c){
 }
 async function readChapter(b,c,location,continuous=false,force=false){
  if(busy||b.adult&&!prefs.adult)return
+ // A user-selected site mode opens only the public chapter URL, in the site's
+ // own browser session. It never marks reading progress or downloads pages.
+ if(!continuous&&!b.offline?.[c.id]&&!isOffline()&&siteReaderMode.has(b.url)&&chapterPublicURL(b,c)){
+  try{await visitReader(chapterPublicURL(b,c))}catch(e){toast(e.message)}
+  return
+ }
  const continueGlide=continuous&&glide.running()
  const task=busy={},controller=new AbortController()
  const cancel=()=>{controller.abort();if(busy===task)busy=false}
@@ -1579,14 +1658,17 @@ async function readChapter(b,c,location,continuous=false,force=false){
     parsedRetry(c,prefs.adult)
     details.append(action('Reintentar',()=>readChapter(b,c,location,false,true)))
    }
-   const chapterURL=publicLink(c.manhwaWebResolvedURL||c.kotatsuUrl||c.id,b.url)
-   const validLink=chapterURL&&(!/^\d+$/.test(c.id)||c.kotatsuUrl)
-   if(validLink&&browserOnly)details.append(action('Abrir visor del sitio ↗',()=>visit(chapterURL),'primary'))
+   const chapterURL=chapterPublicURL(b,c)
+   const validLink=chapterURL
+   if(validLink&&browserOnly){
+    details.append(action('Abrir visor del sitio ↗',()=>visitReader(chapterURL),'primary'))
+    details.append(action('Usar visor para esta obra',()=>{siteReaderMode.add(b.url);visitReader(chapterURL).catch(e=>toast(e.message))}))
+   }
    details.append(alternative(b))
    if(validLink&&!browserOnly)details.append(action('Abrir capítulo en el navegador',()=>visit(chapterURL)))
    details.append(action('Ver capítulos',()=>chapterList(b)))
    const safeCounts=e.details?Object.entries(e.details).filter(([,v])=>Number.isFinite(v)).map(([k,v])=>k+'='+v).join(', '):''
-   const diagnostic=['WitchManga 2.2.2',new URL(b.url).hostname,b.source,c.label,e.stage||'lectura',e.requestHost?'servidor '+e.requestHost:null,e.code||e.status||'ERROR',safeCounts,e.message].filter(Boolean).join(' · ')
+   const diagnostic=['WitchManga 2.2.3',new URL(b.url).hostname,b.source,c.label,e.stage||'lectura',e.requestHost?'servidor '+e.requestHost:null,e.code||e.status||'ERROR',safeCounts,e.message].filter(Boolean).join(' · ')
    details.append(el('small',diagnostic),action('Copiar diagnóstico',async()=>{
     try{await navigator.clipboard.writeText(diagnostic);toast('Diagnóstico copiado.')}
     catch{const field=el('textarea');field.value=diagnostic;field.readOnly=true;details.append(field);field.select();toast('Copiá el diagnóstico seleccionado.')}
