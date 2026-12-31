@@ -32,6 +32,7 @@ with sync_playwright() as p:
     expect(page.locator('.episode')).to_have_count(2,timeout=15000)
     page.get_by_role('button',name='Continuar',exact=True).click()
     expect(page.locator('#viewport img[data-page="2"]')).to_have_js_property('naturalWidth',640,timeout=15000)
+    page.wait_for_timeout(450)
     saved=page.evaluate("JSON.parse(localStorage.getItem('witchmanga:legacy-fixture'))")
     assert saved['chapter']['id']=='83' and saved['id']=='legacy-fixture' and saved['page']==2,saved
     assert base+'/chapter-1' in calls and not native,(calls,native)

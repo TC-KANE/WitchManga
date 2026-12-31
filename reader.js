@@ -224,7 +224,7 @@ function discard(key){
  for(const url of entry.urls)URL.revokeObjectURL(url)
 }
 function clearPages(){
- stripObserver?.disconnect();stripObserver=null;stripUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));clearTimeout(warmTimer);gesture=null;queued=0;motion.cancel()
+ stripAnchor=null;stripObserver?.disconnect();stripObserver=null;stripUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));clearTimeout(warmTimer);gesture=null;queued=0;motion.cancel()
  for(const key of cache.keys())discard(key)
  for(const img of mountedPanels)releasePanel(img)
 }
@@ -699,6 +699,7 @@ function toggleFocus(){
 }
 
 function advance(){
+ stripAnchor=null
  if(view.scrollHeight-view.clientHeight-view.scrollTop>3)view.scrollBy(0,view.clientHeight*.88)
  else turn(1)
 }
@@ -813,7 +814,7 @@ init().then(()=>{device.ready();if(prefs.updates)refresh(false)})
 const editions={es:'Español',en:'Inglés',both:'Ambos'}
 const ln=l=>l==='und'?'Idioma sin confirmar':l==='en'?'EN':l==='es-la'?'ES-LA':'ES'
 const sessionChapters=new Map()
-let refreshing=false,stripObserver,stripUrls=[],stripTick
+let refreshing=false,stripObserver,stripUrls=[],stripTick,stripAnchor=null
 function languageField(fn){
  const field=select(editions,prefs.lang,l=>{
   domains.value='';prefs.lang=l;clearNet();localStorage.setItem('wr-options',JSON.stringify(prefs));fn()
@@ -1620,10 +1621,16 @@ function showStrip(page,offset){
     const img=panelImage(src.panels[index],index+1,stripUrls)
     img.onload=()=>{
      if(!target.isConnected||!img.naturalWidth)return
-     const anchor=column.children[active.page-1],y=anchor.offsetTop
+     const restore=stripAnchor?.source===src&&!glide.running()?stripAnchor:null
+     const anchor=column.children[(restore?.page||active.page)-1],y=anchor.offsetTop
      fitPanel(target,img,active.trim)
-     view.scrollTop+=anchor.offsetTop-y
-     if(anchor===target&&active.offset)view.scrollTop=anchor.offsetTop+active.offset*anchor.offsetHeight
+     // The requested page is our reading anchor until the reader actually moves.
+     // Lazy image dimensions must not replace it with the previous visible page.
+     if(restore)view.scrollTop=anchor.offsetTop+restore.offset*anchor.offsetHeight
+     else{
+      view.scrollTop+=anchor.offsetTop-y
+      if(anchor===target&&active.offset)view.scrollTop=anchor.offsetTop+active.offset*anchor.offsetHeight
+     }
     }
     target.append(img)
     if(img.complete&&img.naturalWidth)img.onload()
@@ -1637,14 +1644,19 @@ function showStrip(page,offset){
  view.classList.toggle('pan',view.scrollWidth>view.clientWidth+2)
  active.page=desired;active.started=true;active.offset=offset||0
  const target=view.firstChild.children[desired-1]
+ stripAnchor={source:book,page:desired,offset:active.offset}
  view.scrollTop=target.offsetTop+active.offset*target.offsetHeight
  syncPosition()
 }
+// Direct gestures relinquish the programmatic restore anchor. Automatic
+// scrolling also tracks normally; previous-page placeholders never steal it.
+for(const event of ['pointerdown','touchstart','wheel','keydown'])view.addEventListener(event,()=>{stripAnchor=null},{passive:true})
 function trackStrip(){
  cancelAnimationFrame(stripTick)
  stripTick=requestAnimationFrame(()=>{
   if(mode()!=='strip'||!view.querySelector('.strip'))return
   const column=view.firstChild,top=view.scrollTop+1
+  if(stripAnchor?.source===book){if(!glide.running())return;stripAnchor=null}
   let i=0,hi=column.children.length
   while(i+1<hi){
    const mid=(i+hi)>>1
