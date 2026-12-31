@@ -14,20 +14,21 @@ const fold=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerC
 function hasGenre(row,g){
  return g==='all'||(row.genres||[]).some(tag=>[g,genres[g]].some(x=>fold(tag)===fold(x)))
 }
-function shuffle(a){
- for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
- return a
+function stableRank(value,seed){
+ let hash=seed|0
+ for(const ch of value)hash=Math.imul(hash^ch.charCodeAt(0),16777619)
+ return hash>>>0
 }
 function source(row){return new URL(row.url).hostname.replace(/^www\./,'')}
-export function mix(rows,genre,hidden){
+export function mix(rows,genre,hidden,{seed=0,limit=24}={}){
  const byHost=new Map()
  for(const group of grouped(rows.filter(r=>hasGenre(r,genre)&&!hidden.has(titleKey(r.title))))){
   const main=group[0],host=source(main)
   if(!byHost.has(host))byHost.set(host,[])
   byHost.get(host).push(group)
  }
- const pools=[...byHost.entries()].map(([host,items])=>({host,items:shuffle(items).sort((a,b)=>Number(!!a[0].poster)-Number(!!b[0].poster))})).sort((a,b)=>sourcePriority(b.host)-sourcePriority(a.host)).map(x=>x.items),result=[]
- while(pools.some(a=>a.length)&&result.length<24)for(const a of pools)if(a.length&&result.length<24)result.push(a.pop())
+ const pools=[...byHost.entries()].map(([host,items])=>({host,items:items.sort((a,b)=>Number(!!a[0].poster)-Number(!!b[0].poster)||stableRank(a[0].url,seed)-stableRank(b[0].url,seed))})).sort((a,b)=>sourcePriority(b.host)-sourcePriority(a.host)||a.host.localeCompare(b.host)).map(x=>x.items),result=[]
+ while(pools.some(a=>a.length)&&result.length<limit)for(const a of pools)if(a.length&&result.length<limit)result.push(a.pop())
  return result
 }
 const categories={Action:'action',Adventure:'adventure',Comedy:'comedy',Drama:'drama',Fantasy:'fantasy',Horror:'horror',Romance:'romance',Sports:'sports',Thriller:'thriller',Supernatural:'supernatural','Sci-Fi':'sf','Slice of Life':'slice-of-life'}
@@ -82,11 +83,13 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
  const by=id=>document.getElementById(id),panel=by('suggestions')
  let genre=db.getItem('wm-genre')||'all',hidden=new Set(JSON.parse(db.getItem('wm-hidden')||'[]'))
  if(!Object.hasOwn(genres,genre))genre='all'
- let key='',ctrl,rows=[],order=[],busy=false,results=[],last=0
+ let key='',ctrl,rows=[],order=[],busy=false,results=[],last=0,seed=(Math.random()*2147483647)|0
  const cards=new Map()
  const filter=select(genres,genre,v=>{genre=v;db.setItem('wm-genre',v);refresh()})
  filter.setAttribute('aria-label','Género de Inicio')
  const status=el('small'),grid=el('div','','suggestGrid')
+ const noArt=el('section','','unavailableSuggestions'),noArtTitle=el('h3'),compact=el('div','','suggestFallback')
+ noArt.hidden=true;noArt.append(noArtTitle,compact)
  status.setAttribute('role','status')
  const dice=by('surprise'),again=by('reloadFeed')
  dice.onclick=()=>{if(order.length)open(order[Math.floor(Math.random()*order.length)][0],true)}
@@ -101,7 +104,16 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
   return [el('h3','Inicio'),view,filter,sources]
  }
  function layout(){grid.classList.toggle('feedList',db.getItem('feedMode')==='list')}
- layout();panel.append(status,grid)
+ layout();panel.append(status,grid,noArt)
+ // Track actual image outcomes, not the presence of a URL. Failed cards move
+ // into a compact accessible list; new suggestions fill available slots.
+ const unavailable=node=>['unavailable','missing','offline','saver'].includes(node?.dataset.coverState)
+ let paintScheduled=false
+ if(window.MutationObserver)new MutationObserver(records=>{
+  if(!records.some(r=>r.target.closest('article'))||paintScheduled)return
+  paintScheduled=true
+  requestAnimationFrame(()=>{paintScheduled=false;if(!panel.hidden)draw(true)})
+ }).observe(panel,{attributes:true,subtree:true,attributeFilter:['data-cover-state']})
  function show(group){
   if(group.length===1)return open(group[0])
   dialog(el('h2',group[0].title),...group.map(r=>action(source(r)+' · '+(r.edition||prefs.lang).toUpperCase(),()=>open(r))))
@@ -109,18 +121,16 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
  function draw(keep=false){
   const blocked=new Set([...hidden,...[...books.values()].map(b=>titleKey(b.title))])
   const urls=new Set([...books.values()].map(b=>b.url).filter(Boolean))
-  const next=mix(rows.filter(r=>!urls.has(r.url)),genre,blocked)
-  const current=new Set(rows.map(r=>r.url))
-  const front=keep?order.filter(g=>!blocked.has(titleKey(g[0].title))&&!g.some(r=>urls.has(r.url))).map(g=>next.find(n=>n[0].title===g[0].title)||g.filter(r=>current.has(r.url))).filter(g=>g.length):[]
-  const pinned=new Set(front.map(g=>titleKey(g[0].title)))
-  order=[...front,...next.filter(g=>!pinned.has(titleKey(g[0].title)))].slice(0,busy?Math.max(front.length,4,results.filter(x=>x.ok).length*4):24)
+  const capacity=busy?Math.max(order.length,Math.min(24,Math.max(4,results.filter(x=>x.ok).length*4))):24
+  const failures=[...cards.values()].filter(s=>unavailable(s.art)).length
+  order=mix(rows.filter(r=>!urls.has(r.url)),genre,blocked,{seed,limit:capacity+(busy?0:Math.min(12,failures))})
   dice.disabled=!order.length
   again.setAttribute('aria-busy',String(busy))
   again.disabled=busy
   const count=results.filter(r=>r.ok).length
   const retained=results.filter(r=>r.previous).length
-  status.textContent=order.length?order.length+(order.length===1?' sugerencia · ':' sugerencias · ')+(busy?'Actualizando catálogos…':count+(count===1?' fuente con resultados':' fuentes con resultados')+(retained?' · '+retained+' con fichas anteriores':'')):busy?'Consultando catálogos…':'Sin coincidencias. Probá otro género o revisá Configuración.'
   const cardKeys=new Set()
+  let artIndex=0,compactIndex=0,ready=0
   order.forEach((group,index)=>{
    const r=group[0],id=(r.adult?'adult:':'safe:')+(titleKey(r.title)||r.url)
    cardKeys.add(id)
@@ -137,11 +147,18 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
     if(state.art)state.art.replaceWith(art);else state.btn.prepend(art)
     state.art=art;state.posterKey=posterKey
    }
-   state.title.textContent=r.title;state.origin.textContent=source(r)
+   const failed=unavailable(state.art)
+   state.title.textContent=r.title;state.origin.textContent=source(r)+(failed?' · '+(state.art.title||'Sin portada'):'')
+   if(state.art?.dataset.coverState==='ready')ready++
    state.hide.setAttribute('aria-label','Ocultar '+r.title);state.btn.setAttribute('aria-label',[r.title,source(r),r.adult?'+18':''].filter(Boolean).join(' · '))
-   if(grid.children[index]!==state.card)grid.insertBefore(state.card,grid.children[index]||null)
+   const destination=failed?compact:grid,at=failed?compactIndex++:artIndex++
+   if(destination.children[at]!==state.card)destination.insertBefore(state.card,destination.children[at]||null)
   })
   for(const [id,state] of cards)if(!cardKeys.has(id)){state.card.remove();cards.delete(id)}
+  noArt.hidden=!compactIndex
+  noArtTitle.textContent='Sin portada disponible ('+compactIndex+')'
+  const message=order.length?order.length+(order.length===1?' sugerencia · ':' sugerencias · ')+(busy?'Actualizando catálogos…':ready+' con portada · '+count+(count===1?' fuente con resultados':' fuentes con resultados')+(retained?' · '+retained+' con fichas anteriores':'')):busy?'Consultando catálogos…':'Sin coincidencias. Probá otro género o revisá Configuración.'
+  if(status.textContent!==message)status.textContent=message
  }
  async function refresh(force=false){
   ctrl?.abort()
@@ -149,7 +166,7 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
   const nextKey=JSON.stringify([lang,adult,genre,isOffline()])
   const keep=key===nextKey&&!isOffline()
   key=nextKey;last=Date.now()
-  if(!keep)rows=[]
+  if(!keep){rows=[];order=[];seed=(Math.random()*2147483647)|0}
   results=[];busy=true;draw(keep)
   if(isOffline()){
    rows=await localBooks(lang,adult)
@@ -206,7 +223,7 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
      if(data.length){rows=rows.filter(r=>source(r)!==state.domain);rows.push(...data);state.previous=false}
      else if(state.previous)state.state+=' · se conservan fichas anteriores'
      if(!painted&&data.some(r=>hasGenre(r,genre))){draw();painted=!!order.length}
-     else if(painted&&order.length<24&&count)draw(true)
+     else if(painted&&count)draw(true)
     }catch(e){state.state=e.message||'Sin respuesta'}
    }
   }

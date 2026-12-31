@@ -679,3 +679,40 @@ body[data-w4] #modal:not(.series) #close{border-radius:12px;min-height:40px;min-
 body[data-w4] #modal:not(.series) #close svg{width:19px;height:19px}
 body[data-w4] .prefSection summary{min-height:48px;padding:12px 14px}
 body[data-w4] .prefSection .prefBody{padding:0 14px 14px}
+
+/* WitchUI 4 · compact search configuration (no catalogue-sized settings grid). */
+body[data-w4] #searchFilters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px}
+#searchFilters .filterHeading{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#searchFilters .filterHeading h2{font:600 17px/1.2 Lora,serif;margin:0}
+#searchFilters .filterHeading #resetSites{width:auto;min-height:38px;background:transparent;border:0;color:var(--pink);font-size:11px;padding:4px 6px}
+#searchFilters :is(#filter,#homeLang,#domains){min-height:44px;font-size:12px}
+#searchFilters #domains{grid-column:1/-1;min-width:0}
+#searchFilters #siteOptions{display:block;max-height:none;overflow:visible;grid-column:1/-1}
+#siteOptions .sourceChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:center}
+#siteOptions .sourceChoices .sourceLabel{grid-column:1/-1;font-weight:600;font-size:11px;padding:4px 0;color:var(--muted)}
+#siteOptions .sourceChoices .resetScope{grid-column:1/-1;min-height:36px;background:transparent;color:var(--pink);border:0}
+#siteOptions .sitePair{display:grid;grid-template-columns:minmax(0,1fr) 38px;min-width:0}
+#siteOptions .sitePair button{padding:5px 4px;min-height:44px;font-size:11px;line-height:1.25;text-wrap:balance}
+#siteOptions .sitePair button+button{font-size:15px;min-width:38px}
+#siteOptions .sourceChoices button[aria-pressed=true]{border-color:var(--pink);background:#86203b;color:white}
+#siteOptions #moreSources,#searchFilters #filterTools{margin:6px 0 0;border-top:1px solid var(--border);grid-column:1/-1}
+#siteOptions #moreSources summary,#searchFilters #filterTools summary{min-height:44px;padding:11px 2px;font-size:12px;color:var(--muted);cursor:pointer;font-weight:600;line-height:1.5}
+#siteOptions #otherSites{max-height:min(35vh,280px);overflow:auto;overscroll-behavior:contain;padding:2px}
+#searchFilters #filterTools .discoveryActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#searchFilters #filterTools button{min-height:40px}
+#searchFilters :is(summary,button,select,input):focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+@media(min-width:740px){
+ body[data-w4] #searchFilters{grid-template-columns:1fr 1fr}
+ #siteOptions .sourceChoices{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+/* Portadas realmente disponibles primero. Las demás fichas siguen accesibles. */
+#suggestions .unavailableSuggestions{border-top:1px solid var(--border);padding:12px 0 0;margin-top:16px}
+#suggestions .unavailableSuggestions h3{font:600 16px/1.3 Lora,serif;margin:0 0 8px}
+.suggestFallback{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.suggestFallback article{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;border:1px solid var(--border);border-radius:10px;background:var(--panel);overflow:hidden;min-width:0}
+.suggestFallback article>button:first-child{display:grid;text-align:left;justify-items:start;justify-content:stretch;gap:4px;min-height:50px;padding:9px 12px;background:transparent;border:0;white-space:normal;min-width:0;line-height:1.35}
+.suggestFallback article>b,.suggestFallback article b{font-size:12px;overflow-wrap:anywhere}
+.suggestFallback .origin{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.suggestFallback .cover{display:none}
+.suggestFallback .hidePick{margin:0 3px 0 0;width:38px;min-height:44px;justify-self:end;border:0;background:transparent;color:var(--muted)}

@@ -16,6 +16,7 @@ import {chapterQueue} from './chapterQueue'
 import {autoReader,fitPanel} from './panelTools'
 import {createImagePool,refreshable} from './pageImages.mjs'
 import {createCoverLoader} from './coverLoader.mjs'
+import {readerMode,setReaderMode} from './readerMode.mjs'
 import {zipSync} from 'fflate'
 import {createIcons,House,Bookmark,RefreshCw,UserRound,Plus,CircleCheck,Library,BookOpen,GraduationCap,ArrowLeft,Settings,ChevronRight,ChevronLeft,NotebookPen,X,ShieldCheck,Search,SlidersHorizontal,CircleQuestionMark} from 'lucide'
 import * as disk from './storage'
@@ -30,7 +31,7 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 function softEnter(node){if(!reducedMotion.matches&&node?.animate){node.getAnimations?.().filter(a=>a.id==='w4-content').forEach(a=>a.cancel());const a=node.animate([{opacity:.72,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:150,easing:'cubic-bezier(.2,.75,.25,1)'});a.id='w4-content'}}
 function dialog(...children){const already=modal.open;modal.classList.remove('series','loadingSeries');details.replaceChildren(...children);if(!already)modal.showModal();else softEnter(details);modal.scrollTop=0}
 $('close').onclick=()=>modal.close()
-$('help').onclick=()=>dialog(el('h2','WitchManga 2.2.3'),el('small','Powered By The Covenant · WitchUI 4'),el('p','Escribí un título en Inicio para buscar en Internet y en tu lista. En Filtros podés indicar uno o varios sitios. Mantené presionada una portada o hacé clic derecho para cambiar su categoría o estado.'),el('p','La rueda de ajustes permite elegir lectura vertical, de izquierda a derecha o al estilo manga. Tocá para ocultar los controles. Guardá capítulos con la flecha de descarga para leer sin conexión.'),action('Exportar anotaciones y progreso',backup),el('small','Fuentes y traducciones acreditadas en cada capítulo. Consultas y retiros · contacto@covenantdevs.com'))
+$('help').onclick=()=>dialog(el('h2','WitchManga 2.2.4'),el('small','Powered By The Covenant · WitchUI 4'),el('p','Escribí un título en Inicio para buscar en Internet y en tu lista. En Filtros podés indicar uno o varios sitios. Mantené presionada una portada o hacé clic derecho para cambiar su categoría o estado.'),el('p','La rueda de ajustes permite elegir lectura vertical, de izquierda a derecha o al estilo manga. Tocá para ocultar los controles. Guardá capítulos con la flecha de descarga para leer sin conexión.'),action('Exportar anotaciones y progreso',backup),el('small','Fuentes y traducciones acreditadas en cada capítulo. Consultas y retiros · contacto@covenantdevs.com'))
 const books=new Map(),covers=new Map()
 let active,book,epoch=0,busy=false,available=true
 const key=b=>'witchmanga:'+b.id
@@ -104,8 +105,15 @@ async function loadCoverNode(wrap,{b,resolveMissing}){
   if(!poster&&resolveMissing&&!navigator.connection?.saveData)poster=await discoverPoster(b,wrap)
   if(!wrap.isConnected)return
   if(!poster){coverState(wrap,'missing');return}
-  // A denied image is not retried with rewritten headers or another URL.
-  const blob=await posterRequest(poster)
+  // Refresh stale artwork metadata only when the image was removed (404/410).
+  // Never try another URL or alter headers for a denial (401/403/429).
+  let blob
+  try{blob=await posterRequest(poster)}catch(e){
+   if(![404,410].includes(e.status)||!resolveMissing||prefs.saver||!wrap.isConnected)throw e
+   const current=await discoverPoster(b,wrap)
+   if(!current||current===poster||!wrap.isConnected)throw e
+   blob=await posterRequest(current)
+  }
   if(wrap.isConnected)appendCover(wrap,URL.createObjectURL(blob),true)
  }catch{if(wrap.isConnected)coverState(wrap,'unavailable')}
 }
@@ -606,7 +614,7 @@ function backup(){
  modal.close()
 }
 // Preferences are shared by the library and the reading view of this profile.
-const prefs={offline:false,wifi:false,ahead:1,prune:false,saver:false,alerts:false,fallback:true,lang:'es',adult:false,updates:true,layout:'auto',mode:'night',font:'serif',leading:1.8,original:false,...JSON.parse(localStorage.getItem('wr-options')||'{}')}
+const prefs={offline:false,wifi:false,ahead:1,prune:false,saver:false,alerts:false,fallback:true,lang:'es',adult:false,updates:true,layout:'auto',mode:'night',font:'serif',leading:1.8,original:false,manhwaReader:'site',readerWorks:{},...JSON.parse(localStorage.getItem('wr-options')||'{}')}
 const downloads=chapterQueue({books,transfer,prefs,el,action,dialog,toast,save,remove:disk.remove})
 const glide=autoReader({view,active:()=>active,canMove:()=>mode()==='strip'&&!modal.open&&!busy,atEnd:edgeReady,follow,toast})
 function applyPrefs(){
@@ -691,6 +699,9 @@ function settings(){
   const toggles=[[true,'Sí'],[false,'No']]
   choices('Avisos del sistema al detectar capítulos','alerts',toggles)
   choices('Cambiar de fuente si falla el capítulo','fallback',toggles)
+  group('Modo de lectura por fuente')
+  choices('Lector de ManhwaWeb','manhwaReader',[['site','Visor del sitio'],['internal','Lector interno']])
+  destination.append(el('small','El visor del sitio usa tu navegador y no registra páginas leídas. Las descargas guardadas se abren en el lector interno. Las preferencias de cada obra tienen prioridad.'))
   group('Descargas y datos')
   destination.append(action('Descargas y almacenamiento',()=>downloads.manager(settings)))
   choices('Modo sin conexión','offline',[[false,'Automático'],[true,'Solo dispositivo']])
@@ -913,27 +924,34 @@ function clearNet(){query.value='';scheduleSearch()}
 let discovered=new Set(),lastKey='',known=[]
 $('chooseSite').onclick=()=>{
  if($('searchFilters').hidden)$('filters').click()
- domains.focus();domains.select()
+ $('moreSources').open=true
 }
 browse({el,action,select,dialog,modal,prefs,books,chapterList,suggestions:()=>feed.recommendations(),kind:()=>$('filter').value,updateLinks})
 let otherEditions=new Map()
 function siteButtons(){
- const box=$('siteOptions')
- box.replaceChildren()
+ const preferred=$('preferredSites'),other=$('otherSites'),more=$('moreSources')
+ const focused=document.activeElement?.dataset?.siteHost
+ preferred.replaceChildren();other.replaceChildren()
  let selected=[]
  try{selected=domainsOf(domains.value)}catch{}
  const hosts=new Set([...selected,...discovered,...sites.map(s=>new URL(s.url).hostname.replace(/^www\./,'')),...[...books.values()].filter(b=>b.url&&(!b.adult||prefs.adult)&&b.state!=='drop').map(b=>new URL(b.url).hostname.replace(/^www\./,''))])
- if(selected.length)box.append(action('Toda la web',()=>{domains.value='';scheduleSearch();siteButtons()}))
+ if(selected.length){
+  const all=action('Toda la web',()=>{domains.value='';scheduleSearch();siteButtons()},'resetScope')
+  preferred.append(all)
+ }
+ const label=el('small','Fuentes preferidas','sourceLabel');preferred.append(label)
  for(const s of directSites)hosts.add(s.domain)
  for(const host of [...hosts].sort((a,b)=>sourcePriority(b)-sourcePriority(a)||health(b).score-health(a).score)){
   if(!autoSource(host))continue
   const site=siteFor(host)
   if(!enabled(site,prefs)||adultHost(host)&&!prefs.adult)continue
   const name=site?.domain===host?site.name+(site.adult?' +18':''):host
+  const box=preferredHost(host)?preferred:other
   const btn=action(name,()=>{
    domains.value=selected.length===1&&selected[0]===host?'':host
    scheduleSearch();siteButtons()
   })
+  btn.dataset.siteHost=host
   btn.setAttribute('aria-pressed',selected.includes(host));btn.title=host+' · '+health(host).label
   if(site?.domain!==host){box.append(btn);continue}
   const pair=el('div','','sitePair')
@@ -942,10 +960,19 @@ function siteButtons(){
   open.setAttribute('aria-label',open.title)
   pair.append(btn,open);box.append(pair)
  }
+ label.hidden=!preferred.querySelector('.sitePair')
+ more.hidden=!other.children.length
+ more.querySelector('summary').textContent='Otras fuentes ('+other.children.length+')'
+ if(selected.some(h=>!preferredHost(h)))more.open=true
+ if(focused){
+  const next=[...$('siteOptions').querySelectorAll('[data-site-host]')].find(b=>b.dataset.siteHost===focused)
+  if(next&&next.offsetParent)next.focus({preventScroll:true})
+ }
 }
 $('filters').onclick=()=>{
  const panel=$('searchFilters');panel.hidden=!panel.hidden
  $('filters').setAttribute('aria-expanded',String(!panel.hidden))
+ if(!panel.hidden){$('moreSources').open=false;$('filterTools').open=false}
  $('homeLang').value=prefs.lang;siteButtons()
 }
 $('resetSites').onclick=()=>{domains.value=$('filter').value='';scheduleSearch();siteButtons()}
@@ -1203,13 +1230,14 @@ async function chapterList(entry,provided,auto=false){
  const sourceActions=el('div','','seriesActions')
  sourceActions.append(alternative(b));if(!retiredHost(new URL(b.url).hostname))sourceActions.append(action('Abrir fuente ↗',()=>visit(b.url)))
  if(!retiredHost(new URL(b.url).hostname)){
-  const toggle=action(siteReaderMode.has(b.url)?'Usar lector interno':'Preferir visor del sitio',()=>{
-   if(siteReaderMode.has(b.url))siteReaderMode.delete(b.url);else siteReaderMode.add(b.url)
-   toggle.textContent=siteReaderMode.has(b.url)?'Usar lector interno':'Preferir visor del sitio'
-   toggle.setAttribute('aria-pressed',String(siteReaderMode.has(b.url)))
-   toast(siteReaderMode.has(b.url)?'Los capítulos web de esta obra abrirán el visor del sitio.':'Los capítulos volverán al lector interno.')
+  const toggle=action(readerMode(b,prefs)==='site'?'Usar lector interno':'Preferir visor del sitio',()=>{
+   rememberReaderMode(b,readerMode(b,prefs)==='site'?'internal':'site')
+   toggle.textContent=readerMode(b,prefs)==='site'?'Usar lector interno':'Preferir visor del sitio'
+   toggle.setAttribute('aria-pressed',String(readerMode(b,prefs)==='site'))
+   if(lastRows)draw(lastRows)
+   toast(readerMode(b,prefs)==='site'?'Esta obra abrirá el visor del sitio.':'Esta obra volverá al lector interno.')
   })
-  toggle.setAttribute('aria-pressed',String(siteReaderMode.has(b.url)))
+  toggle.setAttribute('aria-pressed',String(readerMode(b,prefs)==='site'))
   sourceActions.append(toggle)
  }
  profile.append(head,synopsis,more,row,sourceActions)
@@ -1276,17 +1304,18 @@ async function chapterList(entry,provided,auto=false){
   if(shown.every(c=>Number.isFinite(num(c))))shown.sort((a,b)=>num(b)-num(a))
   if(!merged.length)shown.sort((a,b)=>num(b)-num(a))
   sessionChapters.set(code,[...shown])
-  batch.hidden=isOffline()||!shown.some(c=>!c.external&&!c.locked&&!c.inferred)
+  batch.hidden=isOffline()||readerMode(b,prefs)==='site'||!shown.some(c=>!c.external&&!c.locked&&!c.inferred)
   if(ascending)shown.reverse()
   const first=[...shown].filter(c=>!c.external&&!c.locked&&!c.inferred&&(!isOffline()||b.offline?.[c.id])&&(!retiredHost(new URL(b.url).hostname)||b.offline?.[c.id])).sort((a,b)=>num(a)-num(b))[0]
   startReading.hidden=!first||!!b.chapter||!!active
-  if(first){startReading.textContent='Leer · '+first.label;startReading.onclick=()=>readChapter(b,first)}
+  if(first){startReading.textContent=(readerMode(b,prefs,!!b.offline?.[first.id])==='site'?'Leer en visor · ':'Leer · ')+first.label;startReading.onclick=()=>readChapter(b,first)}
   metadata(shown);more.hidden=(b.description||'').length<=140
   items.replaceChildren()
   if(!offset)items.scrollTop=0
   for(const c of shown){
    const line=el('div','','episode')
    const denial=!b.offline?.[c.id]&&deniedRecently(b,c)
+   const useSite=!b.offline?.[c.id]&&(!!c.external||readerMode(b,prefs)==='site'&&!!chapterPublicURL(b,c))
    const open=action('',async()=>{
     if(isOffline()&&!b.offline?.[c.id]){status.textContent='Este capítulo no está descargado. Activá la conexión para leerlo.';return}
     if(c.locked||c.inferred){status.textContent='Capítulo no disponible para lectura interna.';return}
@@ -1296,9 +1325,9 @@ async function chapterList(entry,provided,auto=false){
     }
     await readChapter(b,c)
    })
-   open.append(el('b',(b.chapter?.id===c.id?'▶ ':b.history?.[c.id]?.done?'✓ ':'')+c.label),el('span',[ln(c.lang),c.credit,c.inferred?'Por confirmar':'',denial?'Último acceso rechazado':c.external?'Visor del sitio ↗':''].filter(Boolean).join(' · ')))
+   open.append(el('b',(b.chapter?.id===c.id?'▶ ':b.history?.[c.id]?.done?'✓ ':'')+c.label),el('span',[ln(c.lang),c.credit,c.inferred?'Por confirmar':'',useSite?'Visor del sitio ↗':denial?'Último acceso rechazado':''].filter(Boolean).join(' · ')))
    line.append(open)
-   if(!denial&&!c.external&&!c.locked&&!c.inferred&&(!isOffline()||b.offline?.[c.id])){
+   if(!denial&&!useSite&&!c.external&&!c.locked&&!c.inferred&&(!isOffline()||b.offline?.[c.id])){
     const dl=action(b.offline?.[c.id]?'✓':'↓',async()=>{
      if(b.offline?.[c.id])return open.click()
      dl.disabled=true
@@ -1546,7 +1575,10 @@ async function renewPanels(source){
  return source.renewing
 }
 const recentDenials=new Map()
-const siteReaderMode=new Set()
+function rememberReaderMode(b,mode){
+ setReaderMode(prefs,b,mode)
+ try{localStorage.setItem('wr-options',JSON.stringify(prefs))}catch{toast('No se pudo guardar el modo de lectura.')}
+}
 const chapterPublicURL=(b,c)=>{
  const raw=c.external||c.manhwaWebResolvedURL||c.kotatsuUrl||c.id
  return raw&&!(/^\d+$/.test(raw))?publicLink(raw,b.url):''
@@ -1561,7 +1593,7 @@ async function readChapter(b,c,location,continuous=false,force=false){
  if(busy||b.adult&&!prefs.adult)return
  // A user-selected site mode opens only the public chapter URL, in the site's
  // own browser session. It never marks reading progress or downloads pages.
- if(!continuous&&!b.offline?.[c.id]&&!isOffline()&&siteReaderMode.has(b.url)&&chapterPublicURL(b,c)){
+ if(!continuous&&!c.locked&&!c.inferred&&!b.offline?.[c.id]&&!isOffline()&&readerMode(b,prefs)==='site'&&chapterPublicURL(b,c)){
   try{await visitReader(chapterPublicURL(b,c))}catch(e){toast(e.message)}
   return
  }
@@ -1662,13 +1694,13 @@ async function readChapter(b,c,location,continuous=false,force=false){
    const validLink=chapterURL
    if(validLink&&browserOnly){
     details.append(action('Abrir visor del sitio ↗',()=>visitReader(chapterURL),'primary'))
-    details.append(action('Usar visor para esta obra',()=>{siteReaderMode.add(b.url);visitReader(chapterURL).catch(e=>toast(e.message))}))
+    details.append(action('Usar visor para esta obra',()=>{rememberReaderMode(b,'site');visitReader(chapterURL).catch(e=>toast(e.message))}))
    }
    details.append(alternative(b))
    if(validLink&&!browserOnly)details.append(action('Abrir capítulo en el navegador',()=>visit(chapterURL)))
    details.append(action('Ver capítulos',()=>chapterList(b)))
    const safeCounts=e.details?Object.entries(e.details).filter(([,v])=>Number.isFinite(v)).map(([k,v])=>k+'='+v).join(', '):''
-   const diagnostic=['WitchManga 2.2.3',new URL(b.url).hostname,b.source,c.label,e.stage||'lectura',e.requestHost?'servidor '+e.requestHost:null,e.code||e.status||'ERROR',safeCounts,e.message].filter(Boolean).join(' · ')
+   const diagnostic=['WitchManga 2.2.4',new URL(b.url).hostname,b.source,c.label,e.stage||'lectura',e.requestHost?'servidor '+e.requestHost:null,e.code||e.status||'ERROR',safeCounts,e.message].filter(Boolean).join(' · ')
    details.append(el('small',diagnostic),action('Copiar diagnóstico',async()=>{
     try{await navigator.clipboard.writeText(diagnostic);toast('Diagnóstico copiado.')}
     catch{const field=el('textarea');field.value=diagnostic;field.readOnly=true;details.append(field);field.select();toast('Copiá el diagnóstico seleccionado.')}

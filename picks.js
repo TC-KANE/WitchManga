@@ -134,5 +134,5 @@ export function browse({el,action,select,dialog,modal,prefs,books,chapterList,su
   await load()
  }
  options.append(action('Para vos',suggest),action('Novedades',recent),action('Estado de fuentes',diagnostics))
- document.getElementById('searchFilters').prepend(options)
+ document.getElementById('filterTools').append(options)
 }

@@ -26,13 +26,13 @@ jobs:
           fi
       - run: npm run apk
       - name: Bundle corresponding source
-        run: git archive --format=tar.gz --prefix=WitchManga/ HEAD > WitchManga-2.2.3-source.tar.gz
+        run: git archive --format=tar.gz --prefix=WitchManga/ HEAD > WitchManga-2.2.4-source.tar.gz
       - uses: actions/upload-artifact@v6
         with:
           name: WitchManga-Android
           path: |
             WitchManga.apk
-            WitchManga-2.2.3-source.tar.gz
+            WitchManga-2.2.4-source.tar.gz
           if-no-files-found: error
       - run: cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" apksigner.jar
       - uses: actions/upload-artifact@v6
@@ -81,7 +81,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: npm ci && npm run build && node --test catalog.test.mjs core.test.mjs pageImages.test.mjs source_health.test.mjs manhwaweb.test.mjs
+      - run: npm ci && npm run build && node --test *.test.mjs
       - run: |
           python3 -m pip install playwright pillow
       - run: CHROMIUM="$(command -v google-chrome)" python3 smoke.py
@@ -93,6 +93,15 @@ jobs:
         run: CHROMIUM="$(command -v google-chrome)" python3 kotatsu_regression.py
       - if: success() || failure()
         run: CHROMIUM="$(command -v google-chrome)" python3 manhwaweb_regression.py
+      - uses: actions/upload-artifact@v6
+        if: success() || failure()
+        with:
+          name: WitchManga-UI-Preview
+          path: |
+            wm-home-360.png
+            wm-filter-360.png
+            wm-filter-1440.png
+          if-no-files-found: warn
   licensed-live-reader:
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -20,7 +20,7 @@ def route(r):
     if target.scheme!='https' or target.hostname!='www.peppercarrot.com' or target.port:
         return r.fulfill(status=503)
     try:
-        req=urllib.request.Request(u,headers={'User-Agent':'WitchManga/2.2.3 (contacto@covenantdevs.com)'})
+        req=urllib.request.Request(u,headers={'User-Agent':'WitchManga/2.2.4 (contacto@covenantdevs.com)'})
         with opener.open(req,timeout=15) as response:
             limit=32*1024*1024
             body=response.read(limit+1)

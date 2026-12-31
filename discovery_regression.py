@@ -18,6 +18,8 @@ def route(r):
     p=urllib.parse.urlsplit(u); host=p.hostname; query=urllib.parse.parse_qs(p.query)
     if host=='api.manhwaweb.com' and p.path=='/manhwa/library':
         n=int(query.get('page',['0'])[0])
+        if not query.get('buscar'):
+            return r.fulfill(json={'data':[{'real_id':'blocked-home-'+str(i),'the_real_name':'Blocked Home '+str(i),'_imagen':'https://www.manhwaweb.com/denied-home-'+str(i)+'.png'} for i in range(8)],'next':False})
         return r.fulfill(json={'data':[{'real_id':'atlas-'+str(i),'the_real_name':'Atlas '+str(i),'_imagen':'https://www.manhwaweb.com/cover-'+str(i)+'.png'} for i in range(n*6+1,n*6+7)],'next':n==0})
     if host=='api.manhwaweb.com' and p.path.startswith('/manhwa/see/'):
         slug=p.path.rsplit('/',1)[-1]
@@ -39,13 +41,17 @@ def route(r):
         return r.fulfill(body='<form method="get" action="/buscar"><input name="q" type="search"></form>'
             '<article><a href="/manhwa/home-art"><picture><source data-srcset="/home-small.png 300w, /home-large.png 800w"><img src="/placeholder.png"></picture></a><a href="/manhwa/home-art"><h2>Home Art</h2></a></article>'
             '<article><a href="/manhwa/home-metadata"><h2>Home Metadata</h2></a></article>'
-            '<article><a href="/manhwa/home-blocked"><h2>Home Blocked</h2><img src="/blocked.png"></a></article>')
+            '<article><a href="/manhwa/home-blocked"><h2>Home Blocked</h2><img src="/blocked.png"></a></article>'
+            '<article><a href="/manhwa/home-stale"><h2>Home Stale</h2><img src="/old-cover.png"></a></article>')
     if host=='manwhas.net' and p.path=='/buscar':
         assert query.get('q')==['Atlas'],query
         return r.fulfill(body='<a href="/manhwa/atlas-net"><h2>Atlas Net</h2><img src="/cover.png"></a>')
     if host=='manwhas.net' and p.path=='/manhwa/home-metadata':
         return r.fulfill(body='<html lang="es"><head><meta property="og:image" content="/home-detail.png"><title>Home Metadata</title></head><a href="/chapter-1">Capítulo 1</a></html>')
-    if host=='manwhas.net' and p.path=='/blocked.png':return r.fulfill(status=403)
+    if host=='manwhas.net' and p.path=='/manhwa/home-stale':
+        return r.fulfill(body='<html lang="es"><head><meta property="og:image" content="/new-cover.png"><title>Home Stale</title></head><a href="/chapter-1">Capítulo 1</a></html>')
+    if host=='manwhas.net' and p.path=='/old-cover.png':return r.fulfill(status=404)
+    if host=='manwhas.net' and p.path=='/blocked.png' or p.path.startswith('/denied-home-'):return r.fulfill(status=403)
     if host in ('vermanhwa.com','www.manhwaweb.com','manwhas.net') and p.path.startswith('/manhwa/'):
         title='Atlas '+p.path.rsplit('-',1)[-1].capitalize()
         return r.fulfill(body=f'<html lang="en"><title>{title}</title><a href="/chapter-1">Capítulo 1</a><a href="/chapter-2">Capítulo 2</a></html>')
@@ -62,17 +68,20 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=['--no-sandbox','--disable-gpu'])
     page=b.new_page(viewport={'width':360,'height':800})
     errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-    page.add_init_script("""localStorage.setItem('wr-options',JSON.stringify({lang:'es',updates:false,saver:false}))""")
+    page.add_init_script("""localStorage.setItem('wr-options',JSON.stringify({lang:'es',updates:false,saver:false,manhwaReader:'internal'}))""")
     page.route('**/web?*',route);page.route('**/remote?*',route)
     page.goto('http://127.0.0.1:8877/WitchManga.html')
-    cards=page.locator('.suggestGrid article')
-    for title in ('Home Art','Home Metadata'):
+    cards=page.locator('#suggestions article')
+    for title in ('Home Art','Home Metadata','Home Stale'):
         card=cards.filter(has_text=title)
         card.scroll_into_view_if_needed()
         expect(card.locator('.cover img')).to_have_js_property('naturalWidth',500,timeout=25000)
     denied=cards.filter(has_text='Home Blocked')
     denied.scroll_into_view_if_needed()
     expect(denied.locator('.cover')).to_have_attribute('data-cover-state','unavailable',timeout=15000)
+    expect(page.locator('.suggestFallback article').filter(has_text='Home Blocked')).to_have_count(1)
+    expect(page.locator('.suggestGrid article').filter(has_text='Home Stale').locator('img')).to_have_js_property('naturalWidth',500)
+    assert 'https://manwhas.net/new-cover.png' in requests
     assert requests.count('https://manwhas.net/blocked.png')==1
     assert 'https://manwhas.net/home-large.png' in requests
     assert 'https://manwhas.net/placeholder.png' not in requests
@@ -86,12 +95,28 @@ with sync_playwright() as p:
     expect(cards.filter(has_text='Home Art').locator('img')).to_have_js_property('naturalWidth',500)
     assert requests.count('https://manwhas.net/blocked.png')==1
     home_failed=False
+    page.evaluate('window.scrollTo(0,0)')
+    page.screenshot(path='wm-home-360.png')
     page.locator('[data-tab=all]').click()
     page.locator('#filters').click()
     picker=page.locator('#siteOptions')
     expect(picker).to_contain_text('VerManhwa');expect(picker).to_contain_text('ManhwaWeb');expect(picker).not_to_contain_text('MangaDex')
     expect(picker).to_contain_text('Manwhas.net')
     assert picker.locator('button').first.inner_text() in ('VerManhwa','ManhwaWeb','Manwhas.net')
+    assert not page.locator('#moreSources').evaluate('(d)=>d.open')
+    assert not page.locator('#filterTools').evaluate('(d)=>d.open')
+    assert page.locator('#searchFilters').bounding_box()['height'] < 420
+    page.screenshot(path='wm-filter-360.png')
+    page.locator('#moreSources summary').focus()
+    page.keyboard.press('Enter')
+    assert page.locator('#moreSources').evaluate('(d)=>d.open')
+    page.keyboard.press('Enter')
+    assert not page.locator('#moreSources').evaluate('(d)=>d.open')
+    page.set_viewport_size({'width':1440,'height':900})
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.screenshot(path='wm-filter-1440.png')
+    page.set_viewport_size({'width':360,'height':800})
+
     page.locator('#filters').click()
     page.locator('#query').fill('Atlas')
     expect(page.locator('.netHit[data-host="www.manhwaweb.com"]')).to_have_count(12,timeout=22000)

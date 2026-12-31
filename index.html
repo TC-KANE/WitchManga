@@ -12,11 +12,12 @@
 <div class="search"><i data-lucide="search"></i><input type="search" id="query" maxlength="4096" autocomplete="off" placeholder="Buscar o pegar URL" aria-label="Buscar en Internet y en mi lista"></div>
 <button id="filters" aria-expanded="false" aria-controls="searchFilters" aria-label="Filtros" title="Filtros"><i data-lucide="sliders-horizontal"></i></button><button id="refresh" aria-label="Actualizar capítulos" title="Actualizar capítulos"><i data-lucide="refresh-cw"></i></button></div>
 <div id="searchFilters" hidden>
+<div class="filterHeading"><h2>Filtros</h2><button id="resetSites">Restablecer</button></div>
 <select id="filter" aria-label="Categoría"><option value="">Categorías</option><option>Manga</option><option>Manhwa</option><option>Manhua</option><option>Cómic</option></select>
 <select id="homeLang" aria-label="Idioma"><option value="es">Español</option><option value="en">Inglés</option><option value="both">Ambos idiomas</option></select>
-<input type="text" id="domains" aria-label="Filtrar por sitios" placeholder="Sitio o URL" maxlength="512" autocomplete="off" spellcheck="false">
-<button id="resetSites">Limpiar filtros</button>
-<small>Tocá un nombre para filtrar o la flecha para abrir el sitio en el navegador. También podés escribir dominios separados por comas.</small><div id="siteOptions"></div>
+<div id="siteOptions"><div id="preferredSites" class="sourceChoices"></div><details id="moreSources"><summary>Otras fuentes</summary><div id="otherSites" class="sourceChoices"></div></details></div>
+<input type="text" id="domains" aria-label="Filtrar por sitios" placeholder="Dominio personalizado" maxlength="512" autocomplete="off" spellcheck="false">
+<details id="filterTools"><summary>Herramientas de descubrimiento</summary></details>
 </div>
 <div id="browseBar"><small id="scope">Toda la web</small><button id="chooseSite" aria-controls="searchFilters">Buscar en un sitio</button></div>
 <section id="online" hidden><div class="netHead"><h2>En Internet</h2><button id="closeNet">Limpiar</button></div><small id="netStatus" role="status"></small><div id="netResults"></div><div id="netActions"></div></section>
@@ -34,7 +35,7 @@
 <h2>Tu próxima historia</h2><p>Buscá un título arriba y abrí una serie para guardarla o leerla sin conexión.</p>
 </section>
 <section id="profile" hidden></section><div id="shelf" hidden><div id="grid"></div></div>
-<footer><small>Powered By The Covenant · WitchUI 4</small><small>WitchManga 2.2.3</small></footer>
+<footer><small>Powered By The Covenant · WitchUI 4</small><small>WitchManga 2.2.4</small></footer>
 </main><nav id="tabs" aria-label="Biblioteca">
 <button data-tab="home" aria-current="page"><i data-lucide="house"></i>Inicio</button>
 <button data-tab="all"><i data-lucide="library"></i>Biblioteca</button>

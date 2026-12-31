@@ -48,6 +48,12 @@ with sync_playwright() as p:
     except AssertionError:
         print('DIAGNOSTIC ·',json.dumps({'modal':page.locator('#modal').evaluate('(d)=>({open:d.open,html:d.innerText})'),'errors':errors,'calls':calls,'status':page.locator('#online').inner_text()},ensure_ascii=False),flush=True)
         raise
+    # The default follows the user's confirmed normal browser access.
+    expect(page.get_by_role('button',name='Leer en visor · Capítulo 1',exact=True)).to_be_visible()
+    page.get_by_role('button',name='Leer en visor · Capítulo 1',exact=True).click()
+    assert page.evaluate('window.lastOpened')=='https://www.manhwaweb.com/leer/atlas-real/version-one'
+    assert not any('/chapters/see' in path or path=='/page-1.png' for _,path,_ in calls),calls
+    page.get_by_role('button',name='Usar lector interno',exact=True).click()
     expect(page.get_by_role('button',name='Leer · Capítulo 1',exact=True)).to_be_visible()
     page.get_by_role('button',name='Leer · Capítulo 1',exact=True).click()
     expect(page.locator('#viewport img[data-page="1"]')).to_have_js_property('naturalWidth',600,timeout=18000)
@@ -78,6 +84,7 @@ with sync_playwright() as p:
     assert sum(path=='/denied.png' for _,path,_ in calls)==before==1,calls
     page.get_by_role('button',name='Usar lector interno',exact=True).click()
     assert page.get_by_role('button',name='Preferir visor del sitio',exact=True).count()==1
+    assert page.evaluate("JSON.parse(localStorage.getItem('wr-options')).readerWorks['https://www.manhwaweb.com/manhwa/atlas-real']")=='internal'
     assert not any(path=='/chapters/see/version-two' for _,path,_ in calls),calls
     print('PASS · 403 de imagen diferenciado del API, sin reintento de acceso denegado, enlace real, progreso preservado')
     assert not errors,errors
