@@ -21,7 +21,7 @@ def route(r):
         return r.fulfill(body='<html lang="es"><title>Atlas</title><a href="/serie/atlas/chapter-1">Capítulo 1</a></html>')
     if u==chapter:
         suffix='fresh' if fixed else 'old'
-        return r.fulfill(body=f'<html lang="es"><title>Atlas Capítulo 1</title><div class="reading-content"><img alt="Página 3" src="/p3.png"><img alt="Página 1" src="/{suffix}.png"><img alt="Página 2" src="/p2.png"><img src="/covers/spam.jpg"></div></html>')
+        return r.fulfill(body=f'<html lang="es"><title>Atlas Capítulo 1</title><main><article><img alt="Página 3" src="/p3.png"><img alt="Página 1" src="/{suffix}.png"><img alt="Página 2" src="/p2.png"><img src="/covers/spam.jpg"></article></main></html>')
     if u.endswith('/old.png'):
         return r.fulfill(status=404)
     if u.endswith(('/fresh.png','/p2.png','/p3.png')):
@@ -79,6 +79,13 @@ with sync_playwright() as pw:
     def parse(html):
         return fixture.evaluate("(html)=>check.parseSite(html,'https://reader.example/chapter-2','es',false)",html)
     assert parse('<main><img src="/avatar.jpg"><img src="/unrelated.jpg"></main>')['pages']==[]
+    opaque='<main><article><img data-src="https://cdn.example/opaque-a.webp"><img data-src="https://cdn.example/opaque-b.webp"><aside><img src="/ads/banner.png"></aside><img src="/cover.jpg"></article></main>'
+    assert parse(opaque)['pages']==['web:https://cdn.example/opaque-a.webp','web:https://cdn.example/opaque-b.webp']
+    assert parse(opaque.replace('<article>','<article class="paywall">'))['pages']==[]
+    assert fixture.evaluate("(html)=>check.parseSite(html,'https://reader.example/serie/atlas','es',false)",opaque)['pages']==[]
+    assert fixture.evaluate("(html)=>check.parseSite(html,'https://reader.example/read/opaque','es',false,{chapterRequest:true})",opaque)['pages']==['web:https://cdn.example/opaque-a.webp','web:https://cdn.example/opaque-b.webp']
+    assert len(fixture.evaluate("(html)=>check.parseSite(html,'https://leermanhwas.com/manhwa/atlas','es',true)",'<a href="/manhwa/atlas/capitulo-2">Capítulo 2</a>')['chapters'])==1
+
     assert parse('<div class="reader"><img alt="Page 2" src="/p2.png"><img alt="Page 3" src="/p3.png"></div>')['partial']
     assert parse('<div class="reader"><img alt="Page 2" src="/p2.png"><img alt="Page 1" srcset="/big.png 1000w, /small.png 100w" src="/placeholder.jpg"></div>')['pages']==['web:https://reader.example/big.png','web:https://reader.example/p2.png']
     assert parse('<script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"chapter":{"pages":["/p1.png","/p2.png"]}}}}</script>')['pages']==['web:https://reader.example/p1.png','web:https://reader.example/p2.png']

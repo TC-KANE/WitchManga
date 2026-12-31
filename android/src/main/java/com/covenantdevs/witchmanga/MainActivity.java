@@ -206,11 +206,6 @@ public final class MainActivity extends Activity {
   web.setWebViewClient(new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest req){return true;}
    @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest req){
-    if("GET".equals(req.getMethod()) && "https".equals(req.getUrl().getScheme()) && "appassets.androidplatform.net".equals(req.getUrl().getHost()) && "/kotatsu".equals(req.getUrl().getPath())){
-     String payload=req.getUrl().getQueryParameter("payload");
-     String json=com.covenantdevs.witchmanga.engine.Engine.handle(payload==null?"{}":payload);
-     return new WebResourceResponse("application/json","UTF-8",new ByteArrayInputStream(json.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-    }
     if(req.getUrl().toString().startsWith("https://appassets.androidplatform.net/remote?url="))return Sources.get(req.getUrl().getQueryParameter("url"),false,"1".equals(req.getUrl().getQueryParameter("image")));
     if(req.getUrl().toString().startsWith("https://appassets.androidplatform.net/web?url="))return Sources.get(req.getUrl().getQueryParameter("url"),true,"1".equals(req.getUrl().getQueryParameter("image")));
     try{if(HOME.equals(req.getUrl().toString()))return new WebResourceResponse("text/html","utf-8",getAssets().open("WitchManga.html"));}catch(IOException ignored){}

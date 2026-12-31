@@ -4,7 +4,7 @@ En **Biblioteca → Colecciones** están **Terminadas** y **Abandonados**. Marc�
 
 En **Inicio**, tocá la lupa para buscar y filtrar por sitio. **Sorprendeme** elige una obra y abre su primer capítulo compatible si está disponible. La flecha circular renueva las sugerencias. En **Configuración → Inicio** podés cambiar la vista, elegir el género y revisar la disponibilidad de cada fuente. Las obras guardadas y abandonadas quedan fuera de las sugerencias. El idioma y el filtro de contenido se mantienen. Algunos sitios requieren su propio visor.
 
-Lector de manga, manhwa, manhua y cómics para Android y Windows. WitchManga usa WitchEngine como motor principal y conserva Kotatsu GPLv3 como compatibilidad manual, WitchUI 4 y su biblioteca local. Versión 2.1.0 · Powered By The Covenant.
+Lector de manga, manhwa, manhua y cómics para Android y Windows. WitchManga usa exclusivamente WitchEngine, WitchUI 4 y su biblioteca local. Versión 2.2.0 · Powered By The Covenant.
 
 **[Descargar para Android](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.apk)** · **[Descargar para Windows x64](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga-Windows.zip)** · [Todas las versiones](https://github.com/TC-KANE/WitchManga/releases)
 
@@ -17,7 +17,7 @@ En Android instalá la APK firmada por THE COVENANT. En Windows descomprimí Wit
 
 ## 2.1.0 — WitchEngine primero
 - ManhwaWeb interpreta tanto la lista de versiones actual como los enlaces y fechas de publicación por capítulo y la respuesta de imágenes anidada de su contrato anterior.
-- Búsqueda propia por defecto; compatibilidad de Kotatsu bajo una acción explícita. Las obras guardadas con ese motor siguen disponibles.
+- Motor propio; las obras guardadas en versiones anteriores conservan su identidad y enlaces públicos.
 - Una vía de consultas queda disponible para las fichas y capítulos; no se descargan listas de páginas durante la búsqueda.
 - Los errores y las ediciones no comprobadas permanecen visibles, sin confundir enlaces listados con lectura válida.
 - Perfil con identidad horizontal, metas y calendario; toda la actividad permanece local.
@@ -106,7 +106,7 @@ WitchLink permite llevar los avances, las notas y los favoritos en un archivo ci
 En **Mi perfil** elegí una foto y revisá el recorte cuadrado antes de guardar. **Mi año de lectura** genera una imagen con estadísticas y un QR de descarga para Android. Podés compartirla con el enlace a la APK. El resumen omite tu nombre, tu foto y los títulos que leíste.
 
 
-## WitchManga 2.0 · Legado Kotatsu
+## Historial de WitchManga 2.0 · Legado Kotatsu (retirado en 2.2.0)
 
 Motor original de [Kotatsu parsers](https://github.com/KotatsuApp/kotatsu-parsers), compilado desde el commit exacto
 `4d1e521aef7e4d9f41c65adda5e274509e93807c` (1.256 parsers en el manifiesto upstream).
@@ -151,3 +151,12 @@ gradle :engine:installDist
 java -cp 'engine/build/install/engine/lib/*' tools/SourceAudit.java
 ```
 La salud en vivo no se infiere de las marcas upstream ni de respuestas HTTP aisladas. La auditoría opcional consulta solo metadatos públicos; no descarga imágenes ni prueba fuentes principalmente adultas no solicitadas.
+
+
+## 2.2.0 — Regreso a WitchEngine
+
+Se retira la ejecución de Kotatsu de Android, Windows y búsqueda. El código histórico GPL y sus fuentes correspondientes permanecen en las releases anteriores. La compatibilidad de los registros antiguos transforma únicamente los enlaces públicos guardados: no solicita parsers nativos. Se preservan identificadores de obra, capítulos guardados, posiciones y descargas. La caché exclusivamente de metadatos usa un espacio nuevo. No se modifican permisos ni la ruta de almacenamiento.
+
+El lector restaura la detección de imágenes dentro del artículo de un capítulo público, incluidos nombres opacos de CDN, sin aceptar portadas, publicidad o capítulos restringidos. Los diagnósticos distinguen extracción vacía, vista previa y errores HTTP. Las pruebas reproducen la migración y decodificación de los paneles. Las fuentes de terceros pueden cambiar; el éxito de las pruebas con datos sintéticos no implica disponibilidad de todos los catálogos.
+
+Compilación actual: JDK 21, Gradle 8.14.3, Android SDK 35, Node 24 y Go para Windows. No requiere Kotlin ni un runtime Java en Windows.

@@ -98,3 +98,8 @@ del dispositivo: no se pudo verificar su HTML actual en el entorno de desarrollo
 ## 2.0: Kotatsu
 
 Shared Kotlin/JVM engine compiled from pinned upstream parser source; Android calls Engine.handle through its own WebView origin. Windows uses an authenticated loopback handler to launch the bundled JVM, with no external server. UI search is progressive in bounded batches, preserving 1.x web adapters, offline storage, metadata and existing reading progress. No private network DNS, cleartext, embedded credentials, JavaScript execution, challenge solving, or authentication. The Kotatsu adapter preserves source identifiers, raw chapter locators, page order and language.
+
+
+## 2.2: WitchEngine only
+
+The Kotlin runtime is no longer built or invoked. Legacy Kotatsu records retain their identifiers and are read through actual public links (ManhwaWeb API or the web adapter). Metadata-only cache gets a fresh namespace. Chapter-specific article extraction restores opaque CDN page URLs, with exclusions for paid, unrelated and decorative material. No change to downloaded archives or library storage.

@@ -7,12 +7,12 @@ import {clearRequest} from '../../requests'
 const parsed=new Map()
 async function webData(url,lang,allow,options={}){
  if(!allow&&adultHost(new URL(url).hostname))throw Error("Contenido restringido.")
- const key=[lang,allow,url].join('|'),old=parsed.get(key)
+ const key=[lang,allow,url,options.chapterRequest?'chapter':'work'].join('|'),old=parsed.get(key)
  if(old&&old.until>Date.now()&&!options.force&&!(old.priority==='background'&&options.priority!=='background'))return old.value
  if(parsed.size>=36)parsed.delete(parsed.keys().next().value)
  let base=url
  const value=load('web:'+url,false,final=>base=publicLink(final)||url,options).then(html=>{
-  const d=parseSite(html,base,lang,allow)
+  const d=parseSite(html,base,lang,allow,{chapterRequest:options.chapterRequest})
   if(!d.pages.length&&!d.chapters.length)parsed.delete(key)
   return d
  })
@@ -38,7 +38,7 @@ export async function webBook(raw,lang,allow,kind,hit={},ctx={}){
 }
 
 async function chapters(b,{lang,adult:allow,force,...options}){
- if(force){parsed.delete([lang,allow,b.url].join("|"));clearRequest("web:"+b.url)}
+ if(force){parsed.delete([lang,allow,b.url,"work"].join("|"));clearRequest("web:"+b.url)}
   const d=await webData(b.url,lang,allow,{...options,force})
   b.adult=!!b.adult||!!d.adult;b.description=d.description||b.description;b.edition=d.language; b.title=bestTitle(b.url,d.title,b.title);if(d.title)b.titleProvisional=false;delete b.issue
   if(d.poster&&!b.poster)b.poster='web:'+d.poster
@@ -47,11 +47,11 @@ async function chapters(b,{lang,adult:allow,force,...options}){
 }
 async function pages(b,c,{adult:allow,force,...options}){
   if(force)parsedRetry(c,allow)
-  const d=await webData(c.id,c.lang,allow,{...options,force})
+  const d=await webData(c.id,c.lang,allow,{...options,force,chapterRequest:true})
   if(d.language!=='und'&&c.lang!=='und'&&d.language!==(c.lang==='es-la'?'es':c.lang))throw Error('El capítulo está en otro idioma.')
   if(!d.pages.length){
-   parsed.delete([c.lang,allow,c.id].join('|'))
-   throw Error(d.partial?'El sitio solo entrega una vista previa. Abrí el capítulo completo en su visor.':'El sitio no entregó páginas de lectura. Probá su visor u otra fuente.')
+   parsed.delete([c.lang,allow,c.id,'chapter'].join('|'))
+   throw Object.assign(Error(d.partial?'El sitio solo entrega una vista previa. Abrí el capítulo completo en su visor.':'El sitio no entregó páginas de lectura. Probá su visor u otra fuente.'),{code:d.partial?'PARTIAL_PAGES':'EMPTY_PAGES',stage:'extracción HTML'})
   }
   if(new URL(c.id).hostname==='www.moarmanga.com'){
    for(const dir of ['next','prev']){
@@ -62,7 +62,7 @@ async function pages(b,c,{adult:allow,force,...options}){
   return d.pages
 
 }
-export function parsedRetry(c,allow){parsed.delete([c.lang,allow,c.id].join("|"));clearRequest('web:'+c.id)}
+export function parsedRetry(c,allow){parsed.delete([c.lang,allow,c.id,"chapter"].join("|"));clearRequest('web:'+c.id)}
 
 
 export const webAdapter={id:'Web',label:'Fuentes web públicas',mode:'public',match:()=>true,resolve:(hit,ctx)=>webBook(hit.url,ctx.lang,ctx.adult,ctx.kind||hit.kind,hit,ctx),chapters,pages}

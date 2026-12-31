@@ -28,13 +28,13 @@ export function editionLanguage(html,url){
  return code?.toLowerCase().split(/[-_]/)[0]
 }
 const chapter=/(?:chapter|cap[ií]tulo|episode|episodio|entrega|ch|cap|ep|issue)[\s._:#/-]*([0-9]+(?:[.,][0-9]+)?)(?![a-z0-9])/i
-export function parseSite(html,url,lang,allow){
+export function parseSite(html,url,lang,allow,{chapterRequest=false}={}){
  const template=document.createElement('template')
  template.innerHTML=html
  const root=template.content,host=new URL(url).hostname
  const meta=name=>root.querySelector('meta[property="'+name+'"],meta[name="'+name+'"]')?.content||''
  const lm=/^(www\.)?leermanhwas\.com$/.test(host)
- const series=new URL(url).pathname.match(/^\/manhwa\/[\w-]+\//)?.[0]
+ const series=new URL(url).pathname.match(/^\/manhwa\/[\w-]+(?=\/|$)/)?.[0]
  const title=[meta('og:title'),root.querySelector('h1')?.textContent,root.querySelector('title')?.textContent].map(t=>usefulTitle(t,url)).find(Boolean)?.replace(/\s+- Leer Manhwa en Español Online.*$/i,'')||''
  if(/^(?:access denied|just a moment|attention required|checking your browser|captcha|forbidden)(?:\b|$)/i.test((root.querySelector('title,h1')?.textContent||'').trim()))throw Error('El sitio restringió el acceso. Abrí su visor o elegí otra fuente.')
  const adult=adultHost(host)||/adult|mature|restricted|rta-5042|nsfw|18\+|\+18/i.test(meta('rating')+' '+meta('contentRating')+' '+title)
@@ -71,7 +71,7 @@ export function parseSite(html,url,lang,allow){
  for(const a of root.querySelectorAll('a[href]')){
   const id=publicLink(a.getAttribute('href'),url)
   if(!id||id===url||rows.has(id)||!sameSite(id)||!sameWork(id))continue
-  if(lm&&(!series||!new URL(id).pathname.startsWith(series+'capitulo-')))continue
+  if(lm&&(!series||!new URL(id).pathname.startsWith(series+'/capitulo-')))continue
   if(a.closest('[data-locked=true],[data-paid=true],.locked,.paywall,.premium-only,.related,.recommendations,.recommended,.related-series'))continue
   const label=(a.querySelector('.chapter-name')?.textContent||a.textContent.trim()||a.title||'').replace(/\s+/g,' ').slice(0,120)
   const xd=host==='lectorxd.com'&&new URL(id).pathname.match(/^\/(?:manga|manhwa|manhua|comic)\/[\w-]+\/leer\/(\d+(?:\.\d+)?)\/?$/)
@@ -105,10 +105,14 @@ export function parseSite(html,url,lang,allow){
   const src=publicLink(raw,url)
   return src&&!/(?:^|[./_-])(?:avatar|banner|logo|icon|pixel|placeholder|spinner|loader|loading|covers?|thumb(?:nail)?s?|ads|portada)(?:[./_?-]|$)|\.svg\b/i.test(new URL(src).pathname)?src:''
  }
- const fallback=new Set(),ordinals=new Map()
+ const fallback=new Set(),ordinals=new Map(),articlePages=new Map()
+ // Restore the pre-2.0 article fallback only on a recognizable chapter.
+ // Opaque CDN filenames are common; don't classify cover art or related posts as panels.
+ const chapterPage=chapterRequest||chapter.test(new URL(url).pathname)||numberedPath.test(new URL(url).pathname)
+ const unavailable=root.querySelector('.paywall,.premium-only,[data-locked="true"],[data-paid="true"]')
  let declaredPages=0
  for(const img of root.querySelectorAll('img')){
-  if(img.closest('header,footer,nav,aside,.related,.comments,.recommendations,.cover,.thumbnail,.advertisement,.ads,.ad-container,.navigation,.chapter-nav,.social-share,[aria-hidden="true"]'))continue
+  if(img.closest('header,footer,nav,aside,.related,.comments,.recommendations,.cover,.thumbnail,.advertisement,.ads,.ad-container,.navigation,.chapter-nav,.social-share,.locked,.paywall,.premium-only,[data-locked=true],[data-paid=true],[aria-hidden="true"]'))continue
   const attr=k=>img.getAttribute(k)
   if(/^(?:portada de |cover of )|cover image/i.test(attr('alt')||''))continue
   const lazy=['data-src','data-lazy-src','data-original','data-url','data-original-src','data-lazy','data-cfsrc','data-image','data-echo','data-full','data-original-url','data-image-url'].map(attr).map(clean).find(Boolean)
@@ -126,6 +130,11 @@ export function parseSite(html,url,lang,allow){
   if(Number.isInteger(number)&&number>0&&number<=500)ordinals.set('web:'+src,number)
   if(img.closest(reader)||img.matches('.wp-manga-chapter-img,.reader-image,.page-image,._images')||/\b(?:page|página|pagina)\s*#?\d+/i.test(attr('alt')||''))pages.add('web:'+src)
   else if(/\/(?:pages?|chapters?|comics?)\/|\/\d+(?:[-_]\w+)?\.(jpe?g|webp|png|avif)/i.test(src))fallback.add('web:'+src)
+  const group=img.closest('article,main')
+  if(chapterPage&&!unavailable&&!lm&&group&&(/\.(?:jpe?g|webp|png|avif)(?:$|\?)/i.test(src)||lazy||candidates.length)){
+   const members=articlePages.get(group)||new Set()
+   members.add('web:'+src);articlePages.set(group,members)
+  }
   if(pages.size>=500)break
  }
  // Only explicit lists of page URLs from structured chapter data.
@@ -143,7 +152,11 @@ export function parseSite(html,url,lang,allow){
   }
   if(pages.size)break
  }
- if(!pages.size)for(const src of fallback){pages.add(src);if(pages.size>=500)break}
+ if(!pages.size&&chapterPage&&!unavailable){
+  const groups=[...articlePages.values()].filter(g=>g.size>=2&&g.size<=500)
+  if(groups.length===1)for(const src of groups[0])pages.add(src)
+ }
+ if(!pages.size&&chapterPage&&!unavailable)for(const src of fallback){pages.add(src);if(pages.size>=500)break}
  const expected=Number((meta('og:description')||meta('description')).match(/\b(\d+)\s+(?:páginas|pages)\b/i)?.[1])
  // If the publisher supplies one ordinal for every page, reject gaps instead
  // of shifting the user's progress across a missing page.
@@ -156,7 +169,7 @@ export function parseSite(html,url,lang,allow){
   pages.clear()
   for(const src of sorted)pages.add(src)
  }
- if(partial)pages.clear()
+ if(partial||unavailable&&chapterPage)pages.clear()
  const directXD=host==='lectorxd.com'&&/^\/(manga|manhwa|manhua|comic)\/[\w-]+\/leer\/\d+(?:\.\d+)?\/?$/.test(new URL(url).pathname)
  const chapters=[...rows.values()].sort((a,b)=>b.number-a.number)
  if((pages.size||partial||externalViewer&&chapter.test(url))&&(directXD||!rows.size||partial||chapter.test(url)||root.querySelector(reader)))chapters.unshift({id:url,external:partial||externalViewer?url:undefined,label:title||'Capítulo '+(new URL(url).pathname.match(chapter)?.[1]||new URL(url).pathname.match(numberedPath)?.[1]||'actual'),lang:language,credit:host})

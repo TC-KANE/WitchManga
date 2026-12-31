@@ -17,7 +17,7 @@ export function chapterMetadata(c){return select(c,['id','label','number','num',
 export function profileDB(){
  let profile='main'
  try{profile=globalThis.window?.localStorage?.getItem('@profile')||'main'}catch{}
- return 'witchmanga-metadata-v1:'+encodeURIComponent(profile).slice(0,192)
+ return 'witchmanga-metadata-v2:'+encodeURIComponent(profile).slice(0,192)
 }
 export class MetadataCache{
  constructor({dbName=profileDB(),indexedDB=globalThis.indexedDB,now=Date.now,limit=128,bytes=8*1024*1024,fresh=180000,stale=7*DAY}={}){

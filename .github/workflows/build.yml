@@ -9,63 +9,30 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/checkout@v6
-        with:
-          repository: KotatsuApp/kotatsu-parsers
-          ref: 4d1e521aef7e4d9f41c65adda5e274509e93807c
-          path: .upstream/kotatsu-parsers
-          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 24
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: |
-            8
-            17
-            21
+          java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
-      - uses: actions/cache/restore@v4
-        id: parser-cache
-        with:
-          path: ~/.m2/repository/org/koitharu/kotatsu-parsers/1.0
-          key: kotatsu-4d1e521aef7e4d9f41c65adda5e274509e93807c-${{ runner.os }}
-      - name: Build pinned upstream source
-        if: steps.parser-cache.outputs.cache-hit != 'true'
-        run: |
-          cd .upstream/kotatsu-parsers
-          ./gradlew --no-daemon publishToMavenLocal -x test
-      - uses: actions/cache/save@v4
-        if: steps.parser-cache.outputs.cache-hit != 'true'
-        with:
-          path: ~/.m2/repository/org/koitharu/kotatsu-parsers/1.0
-          key: kotatsu-4d1e521aef7e4d9f41c65adda5e274509e93807c-${{ runner.os }}
       - run: npm ci && npm run build
       - run: |
           if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt2" ]]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
           fi
-      - run: gradle --no-daemon :engine:test :engine:installDist
-      - name: Validate exact upstream source inventory
-        run: |
-          java -cp 'engine/build/install/engine/lib/*' tools/SourceAudit.java > inventory.jsonl
-          test "$(wc -l < inventory.jsonl)" -eq 1256
       - run: npm run apk
-      - name: Bundle complete corresponding source
-        run: |
-          mkdir -p source-bundle/WitchManga source-bundle/kotatsu-parsers
-          git archive HEAD | tar -xf - -C source-bundle/WitchManga
-          git -C .upstream/kotatsu-parsers archive 4d1e521aef7e4d9f41c65adda5e274509e93807c | tar -xf - -C source-bundle/kotatsu-parsers
-          tar -czf WitchManga-2.1.0-source.tar.gz -C source-bundle .
+      - name: Bundle corresponding source
+        run: git archive --format=tar.gz --prefix=WitchManga/ HEAD > WitchManga-2.2.0-source.tar.gz
       - uses: actions/upload-artifact@v6
         with:
           name: WitchManga-Android
           path: |
             WitchManga.apk
-            WitchManga-2.1.0-source.tar.gz
+            WitchManga-2.2.0-source.tar.gz
           if-no-files-found: error
       - run: cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" apksigner.jar
       - uses: actions/upload-artifact@v6
@@ -83,12 +50,6 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/checkout@v6
-        with:
-          repository: KotatsuApp/kotatsu-parsers
-          ref: 4d1e521aef7e4d9f41c65adda5e274509e93807c
-          path: .upstream/kotatsu-parsers
-          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -96,44 +57,13 @@ jobs:
         with:
           go-version-file: desktop/go.mod
           cache-dependency-path: desktop/go.sum
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: |
-            8
-            17
-            21
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.14.3'
-      - uses: actions/cache/restore@v4
-        id: parser-cache
-        with:
-          path: ~/.m2/repository/org/koitharu/kotatsu-parsers/1.0
-          key: kotatsu-4d1e521aef7e4d9f41c65adda5e274509e93807c-${{ runner.os }}
-      - name: Build pinned upstream source
-        if: steps.parser-cache.outputs.cache-hit != 'true'
-        run: |
-          cd .upstream/kotatsu-parsers
-          ./gradlew --no-daemon publishToMavenLocal -x test
-      - uses: actions/cache/save@v4
-        if: steps.parser-cache.outputs.cache-hit != 'true'
-        with:
-          path: ~/.m2/repository/org/koitharu/kotatsu-parsers/1.0
-          key: kotatsu-4d1e521aef7e4d9f41c65adda5e274509e93807c-${{ runner.os }}
       - run: npm ci && npm run build
-      - run: gradle --no-daemon :engine:test :engine:installDist
       - run: bash desktop/build.sh
       - run: cd desktop && go test .
-      - name: Bundle Windows runtime
+      - name: Bundle portable Windows app
         run: |
-          mkdir -p portable/engine
-          cp WitchManga.exe portable/
-          cp -r engine/build/install/engine/lib portable/engine/
-          cp LICENSE THIRD_PARTY.txt portable/
-          jlink --add-modules ALL-MODULE-PATH --strip-debug --no-man-pages --no-header-files --output portable/runtime
-          printf '%s\n' '{"op":"registry","lang":"es","adult":true}' | portable/runtime/bin/java.exe -cp 'portable/engine/lib/*' com.covenantdevs.witchmanga.engine.MainKt > registry.json
-          node -e "const r=require('./registry.json');if(!r.ok||!r.data.some(s=>s.id==='VERMANHWA')||r.data.some(s=>s.id.includes('MANGADEX')))process.exit(1)"
+          mkdir -p portable
+          cp WitchManga.exe LICENSE THIRD_PARTY.txt portable/
       - name: Archive portable Windows release
         shell: pwsh
         run: Compress-Archive -Path portable/* -DestinationPath WitchManga-Windows.zip
