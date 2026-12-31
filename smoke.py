@@ -97,7 +97,7 @@ with sync_playwright() as p:
  expect(options).not_to_contain_text('Olympus')
  expect(options).not_to_contain_text('Manhwa18')
  expect(options).to_contain_text('GlobalComix')
- assert t.evaluate('document.body.scrollWidth')<=390
+ assert t.evaluate('document.body.scrollWidth')<=390, t.evaluate("[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1 && e.getBoundingClientRect().width).slice(0,12).map(e=>[e.tagName,e.id,e.className?.baseVal||e.className,Math.round(e.getBoundingClientRect().right)])")
  click('#filters')
  t.fill('#query','Historia')
  expect(t.locator('.netHit')).to_have_count(4)
