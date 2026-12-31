@@ -36,6 +36,9 @@ with sync_playwright() as p:
     page.route('**/kotatsu?*',native);page.route('**/web?*',web);page.route('**/remote?*',web)
     page.goto('http://127.0.0.1:8878/WitchManga.html')
     page.locator('[data-tab=all]').click();page.locator('#query').fill('Atlas Original')
+    expect(page.get_by_role('button',name='Buscar también con Kotatsu')).to_be_visible(timeout=20000)
+    assert not requests,requests
+    page.get_by_role('button',name='Buscar también con Kotatsu').click()
     expect(page.locator('.netHit[data-host="vermanhwa.com"]')).to_have_count(1,timeout=18000)
     page.locator('.netHit[data-host="vermanhwa.com"]').click()
     expect(page.locator('.episode')).to_have_count(2)

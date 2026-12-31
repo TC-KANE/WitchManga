@@ -18,9 +18,9 @@ def route(r):
                 return r.fulfill(json={'data':[{'real_id':'atlas-real','the_real_name':'Atlas','_imagen':'https://cdn.example.org/cover.png'}], 'next':False})
             return r.fulfill(json={'data':[], 'next':False})
         if u.path=='/manhwa/see/atlas-real':
-            return r.fulfill(json={'_id':'internal-id','real_id':'atlas-real','name_esp':'Atlas','chapters':[{'chapter':2,'versions':[{'link':'/leer/internal-id/version-two','create':10}]},{'chapter':1,'versions':[{'link':'/leer/internal-id/version-one','create':1},{'link':'/leer/internal-id/unreleased'}]}]})
-        if u.path=='/chapters/see_new/version-one':
-            return r.fulfill(json={'img':['https://cdn.example.org/page-1.png','https://cdn.example.org/page-2.png']})
+            return r.fulfill(json={'_id':'internal-id','real_id':'atlas-real','name_esp':'Atlas','chapters':[{'chapter':2,'versions':[{'link':'/leer/internal-id/version-two','create':10}]},{'chapter':1,'link':'/leer/internal-id/version-one','create':1,'versions':[{'link':'/leer/internal-id/unreleased'}]}]})
+        if u.path=='/chapters/see/version-one':
+            return r.fulfill(json={'chapter':{'img':['https://cdn.example.org/page-1.png','https://cdn.example.org/page-2.png']}})
         if u.path=='/chapters/see_new/version-two':
             return r.fulfill(json={'img':['https://cdn.example.org/page-2.png']})
     if u.hostname=='cdn.example.org':
@@ -51,7 +51,7 @@ with sync_playwright() as p:
     page.get_by_role('button',name='Leer · Capítulo 1',exact=True).click()
     expect(page.locator('#viewport img[data-page="1"]')).to_have_js_property('naturalWidth',600,timeout=18000)
     assert not any(h in ('lectorxd.com','olympusxyz.com') for h,_,_ in calls),calls
-    assert any(path=='/chapters/see_new/version-one' for _,path,_ in calls)
+    assert any(path=='/chapters/see/version-one' for _,path,_ in calls)
     assert not any('unreleased' in path for _,path,_ in calls)
     assert not errors,errors
     print('PASS · Chapter versions, optional DTO fields, ordered native reader image decode, suspended sources')

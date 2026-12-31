@@ -23,16 +23,17 @@ export class SourceEngine{
   if(b.source){const a=this.byId.get(b.source);if(!a)throw Error('Fuente no compatible.');return a}
   const a=this.adapters.find(a=>a.match(b));if(!a)throw Error('Fuente no compatible.');return a
  }
- key(b,a,c){return JSON.stringify([a.id,b.ref||b.url,c.lang,c.adult,c.offset||0,a.paginated?c.order||'desc':'desc'])}
+ key(b,a,c){return JSON.stringify([a.id,a.id==='ManhwaWeb'?decodeURIComponent(new URL(b.url).pathname.split('/').filter(Boolean).at(-1)||''):b.ref||b.url,c.lang,c.adult,c.offset||0,a.paginated?c.order||'desc':'desc'])}
  normalize(rows,ctx){
   if(!Array.isArray(rows))throw Error('La fuente no entregó una lista de capítulos.')
-  const result=[...new Map(rows.filter(c=>validChapter(c)&&acceptLanguage(ctx.lang,c.lang)).map(c=>[c.id,{...c}])).values()]
+  const normalized=rows.map(c=>c&&!c.lang?{...c,lang:'und'}:c)
+  const result=[...new Map(normalized.filter(c=>validChapter(c)&&acceptLanguage(ctx.lang,c.lang)).map(c=>[c.id,{...c}])).values()]
   result.more=!!rows.more;return result
  }
  hydrate(b,row,stale){
   for(const [key,val] of Object.entries(row.book))if(!['url','ref','source','kind'].includes(key)&&val!==undefined)b[key]=val
   this.safeMetadata(b)
-  delete b.issue
+  if(!row.book.issue)delete b.issue
   const rows=row.chapters.map(c=>({...c}))
   if(b.source==='Olympus')b.start=rows
   return Object.assign(rows,{more:row.more,stale,cachedAt:row.storedAt})
@@ -66,14 +67,17 @@ export class SourceEngine{
   const a=this.adapterFor(b)
   if(b.externalOnly||a.id==='Publisher')return []
   if(!a.paginated)ctx={...ctx,offset:0,order:'desc'}
-  const key=this.key(b,a,ctx),saved=await this.cache.get(key)
+  const key=this.key(b,a,ctx)
+  const legacyKey=a.id==='ManhwaWeb'?JSON.stringify([a.id,b.ref||b.url,ctx.lang,ctx.adult,ctx.offset||0,'desc']):key
+  const saved=await this.cache.get(key)||(legacyKey!==key?await this.cache.get(legacyKey):null)
   if(saved)this.guard(saved.book,ctx)
   if(this.isOffline()){
    if(saved)return this.hydrate(b,saved,true)
    throw offlineError()
   }
   if(saved?.fresh&&!ctx.force)return this.hydrate(b,saved,false)
-  let task=this.pending.get(key)
+  const pendingKey=key+(ctx.priority==='background'?':background':':foreground')
+  let task=this.pending.get(pendingKey)
   if(!task){
    const generation=this.generation,copy={...b}
    task=(async()=>{
@@ -82,8 +86,8 @@ export class SourceEngine{
     if(rows.length&&generation===this.generation)await this.cache.put(key,copy,rows,ctx)
     return {book:bookMetadata(copy),chapters:rows,more:rows.more,storedAt:Date.now()}
    })()
-   this.pending.set(key,task)
-   task.finally(()=>{if(this.pending.get(key)===task)this.pending.delete(key)}).catch(()=>{})
+   this.pending.set(pendingKey,task)
+   task.finally(()=>{if(this.pending.get(pendingKey)===task)this.pending.delete(pendingKey)}).catch(()=>{})
   }
   try{const row=await task;this.guard(row.book,ctx);return this.hydrate(b,row,false)}
   catch(e){

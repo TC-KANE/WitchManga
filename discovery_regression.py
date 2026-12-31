@@ -66,6 +66,7 @@ with sync_playwright() as p:
     assert 'https://vermanhwa.com/buscar?q=Atlas' in requests
     assert not any('mangadex.org' in x or 'manwhaweb.com' in x or 'vermanwha.com' in x for x in requests)
     assert page.locator('.netHit').first.get_attribute('data-host') in ('vermanhwa.com','www.manhwaweb.com')
+    assert not any('/chapters/see_new/' in x for x in requests),requests
     # The title opens directly; no need to select a source or manually scroll through chapters.
     page.locator('.resultGroup > .netHit').first.click()
     expect(page.locator('.episode')).to_have_count(2)

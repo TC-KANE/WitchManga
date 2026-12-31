@@ -29,7 +29,7 @@ export function noteIssue(url,message=''){
   /restringió|visor|403|401/i.test(message)?'visor':/tiempo|tardó/i.test(message)?'timeout':/imagen|página/i.test(message)?'pages':'unavailable'
  if(type)record(url,type,0,true)
 }
-export const pageListOK=url=>record(url,'ok',0,true)
+export const pageDecoded=url=>record(url,'ok',0,true)
 export const noteResponse=(url,status,ms)=>record(url,status>=200&&status<300?'ok':[401,403].includes(status)?'visor':status===429?'limit':status===408?'timeout':'unavailable',ms,false)
 export function health(host){
  const item=data.get(alias(host))
@@ -38,7 +38,7 @@ export function health(host){
  const chapter=Date.now()-item.checked<86400000?item.chapter:null
  const state=status==='ok'?chapter||status:status
  const label=({visor:'Usá el visor del sitio',unavailable:'Última consulta fallida',timeout:'Tiempo agotado',limit:'Límite de consultas',pages:'Error en páginas'})[state]||
-   (ms>4500?'Respuesta lenta':chapter==='ok'?'Páginas detectadas':'Respondió')
+   (ms>4500?'Respuesta lenta':chapter==='ok'?'Imagen de lectura comprobada':'Respondió')
  const score=Math.round((ratio-.5)*22)+(chapter==='ok'?6:chapter?-10:0)-(ms>4500?5:0)
  return {label,score,at,ms}
 }

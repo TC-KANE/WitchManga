@@ -12,7 +12,7 @@ import {languageGate,spanishSeries,webSearch,splitQuery,rankCatalog,ranked,siteS
 import {pageMotion} from './motion'
 import {publicLink,externalSearch} from "./openweb"
 import {acceptLanguage,parsedRetry,via,visit,updateLinks,pepper,episodes,images,resolveSource,isOffline,localBooks,coreStats,clearCoreCache,sourceInfo} from './sources'
-import {noteIssue as panelIssue} from './health'
+import {noteIssue as panelIssue,pageDecoded} from './health'
 import {chapterQueue} from './chapterQueue'
 import {autoReader,fitPanel} from './panelTools'
 import {createImagePool,refreshable} from './pageImages.mjs'
@@ -30,7 +30,7 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 function softEnter(node){if(!reducedMotion.matches&&node?.animate){node.getAnimations?.().filter(a=>a.id==='w4-content').forEach(a=>a.cancel());const a=node.animate([{opacity:.72,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:150,easing:'cubic-bezier(.2,.75,.25,1)'});a.id='w4-content'}}
 function dialog(...children){const already=modal.open;modal.classList.remove('series','loadingSeries');details.replaceChildren(...children);if(!already)modal.showModal();else softEnter(details);modal.scrollTop=0}
 $('close').onclick=()=>modal.close()
-$('help').onclick=()=>dialog(el('h2','WitchManga 2.0.1'),el('small','Powered By The Covenant · WitchUI 4'),el('p','Escribí un título en Inicio para buscar en Internet y en tu lista. En Filtros podés indicar uno o varios sitios. Mantené presionada una portada o hacé clic derecho para cambiar su categoría o estado.'),el('p','La rueda de ajustes permite elegir lectura vertical, de izquierda a derecha o al estilo manga. Tocá para ocultar los controles. Guardá capítulos con la flecha de descarga para leer sin conexión.'),action('Exportar anotaciones y progreso',backup),el('small','Fuentes y traducciones acreditadas en cada capítulo. Consultas y retiros · contacto@covenantdevs.com'))
+$('help').onclick=()=>dialog(el('h2','WitchManga 2.1.0'),el('small','Powered By The Covenant · WitchUI 4'),el('p','Escribí un título en Inicio para buscar en Internet y en tu lista. En Filtros podés indicar uno o varios sitios. Mantené presionada una portada o hacé clic derecho para cambiar su categoría o estado.'),el('p','La rueda de ajustes permite elegir lectura vertical, de izquierda a derecha o al estilo manga. Tocá para ocultar los controles. Guardá capítulos con la flecha de descarga para leer sin conexión.'),action('Exportar anotaciones y progreso',backup),el('small','Fuentes y traducciones acreditadas en cada capítulo. Consultas y retiros · contacto@covenantdevs.com'))
 const books=new Map(),covers=new Map()
 let active,book,epoch=0,busy=false,available=true
 const key=b=>'witchmanga:'+b.id
@@ -618,11 +618,11 @@ function settings(){
   choices('Ahorrar datos','saver',toggles)
   destination.append(el('small','El ahorro de datos pausa las descargas automáticas y la precarga. Las novedades se revisan con la app abierta.'))
   group('Motor de fuentes')
-  destination.append(el('small','Adaptadores y catálogos incluidos en la aplicación. No necesita una cuenta ni un servidor de WitchManga.'))
+  destination.append(el('small','WitchEngine · Motor propio. Consultá catálogos públicos; Kotatsu queda como búsqueda manual de compatibilidad. No necesita una cuenta ni un servidor de WitchManga.'))
   destination.append(action('Caché de metadatos',async()=>{
    const stats=await coreStats()
    dialog(el('h2','Caché de metadatos'),el('p',stats.entries+' consultas guardadas · '+(stats.bytes/1048576).toFixed(2)+' MB'),el('small',(stats.persistent?'Almacenamiento persistente':'Memoria temporal')+' · Se conserva por hasta siete días. No incluye páginas descargadas, notas o progreso.'),action('Limpiar caché',async()=>{await clearCoreCache();sessionChapters.clear();toast('Caché eliminada. Biblioteca y descargas intactas.');settings()}),action('Volver',settings))
-  }),action('Adaptadores instalados',()=>dialog(el('h2','Adaptadores instalados'),...sourceInfo().map(a=>el('p',a.label+' · '+({api:'API',public:'Catálogo público',viewer:'Visor del sitio', 'open-license':'Licencia abierta'})[a.mode])),action('Volver',settings))))
+  }),action('Adaptadores instalados',()=>dialog(el('h2','Adaptadores instalados'),...sourceInfo().map(a=>el('p',a.label+' · '+({api:'API',public:'Catálogo público',viewer:'Visor del sitio', 'open-license':'Licencia abierta',native:'Compatibilidad manual'})[a.mode])),action('Volver',settings))))
   group('Perfil y copias')
   destination.append(action('Perfiles, copias y WitchLink',device.menu),el('h3','Copia local'),el('small','Incluye series, notas, colecciones, estadísticas y progreso. Las imágenes descargadas quedan en este dispositivo.'),action('Guardar copia JSON',backup),action('Restaurar copia JSON',restore))
   group('Contenido y privacidad')
@@ -897,6 +897,7 @@ function scheduleSearch(now=false){
  statusNet.textContent=direct?'Enlace de la obra':isOffline()?'Buscando en el dispositivo…':'Buscando en Internet…'
  const controller=netController=new AbortController()
  const rendered=new Map(),groupNodes=new Map()
+ let inspecting=false
  // Keep already rendered controls attached while other sources respond. Moving a
  // pressed button out of the tree between pointerdown and pointerup loses the click.
  function reconcile(parent,children){
@@ -908,7 +909,7 @@ function scheduleSearch(now=false){
   if(id!==netID)return
   if(rendered.has(hit)){const existing=rendered.get(hit);existing.querySelector('.availability').textContent=[hit.edition==='und'?'Idioma por confirmar':'',(evidenceLabel(hit.evidence)||'Lectura sin comprobar')].filter(Boolean).join(' · ');return existing}
   const url=hit.url,host=new URL(url).hostname,button=action('',async()=>{
-   button.disabled=true
+   button.disabled=true;inspecting=true
    const loading=el('p','Consultando la obra…')
    dialog(el('h2',bestTitle(url,'',hit.title)),el('small',host),loading)
    modal.classList.add('series','loadingSeries')
@@ -941,7 +942,7 @@ function scheduleSearch(now=false){
   const rows=ranked(found)
   known=ranked([...rows,...known])
   for(const row of rows)discovered.add(new URL(row.url).hostname.replace(/^www\./,''))
-  const groups=grouped(rows.filter(r=>!r.evidence?.blocked)).sort((a,b)=>Number(!!b[0].evidence?.readable)-Number(!!a[0].evidence?.readable))
+  const groups=grouped(rows).sort((a,b)=>Number(!!b[0].evidence?.readable)-Number(!!a[0].evidence?.readable))
   const expanded=new Set([...net.querySelectorAll('.toggleSources[aria-expanded=true]')].map(btn=>btn.dataset.work))
   otherEditions.clear()
   const visibleGroups=new Set()
@@ -1014,16 +1015,7 @@ function scheduleSearch(now=false){
    const batch=nativeRegistry.slice(nativeOffset,nativeOffset+count);nativeOffset+=batch.length
    await searchKotatsuBatch(batch,ctx,addNative)
   }
-  const nativeTask=kotatsuRegistry(ctx).then(async rows=>{
-   nativeRegistry=rows
-   if(rows.length){
-    await moreNative()
-    // Automatically make another bounded pass if the first sources found nothing.
-    if(!ctx.signal.aborted&&nativeOffset<rows.length&&!found.some(b=>b.source==='Kotatsu'))await moreNative()
-   }
-   return []
-  })
-  tasks.unshift(nativeTask)
+  // Search WitchEngine first. Native compatibility is only invoked explicitly.
   const completed=await Promise.allSettled(tasks.map(async task=>{
    const rows=await task
    if(id!==netID||!rows.length)return
@@ -1032,49 +1024,45 @@ function scheduleSearch(now=false){
    }))
   }))
   if(id!==netID)return
-  // Compare up to 12 promising editions, or 4 in data saving mode. Results
-  // remain usable while coverage is checked. No page images are downloaded.
-  const groups=grouped(ranked(found))
-  const candidates=groups.flatMap(g=>g.length>1?g.slice(0,saver?2:5):g).slice(0,saver?4:12)
-  const eligible=candidates.filter(hit=>!siteFor(new URL(hit.url).hostname)?.external)
-  if(eligible.length)statusNet.textContent=groups.length+' · comprobando capítulos…'
+  // A bounded metadata-only comparison helps rank editions. No image-list
+  // requests, no hiding results, no waiting for the comparison before tapping.
+  const compareRows=grouped(ranked(found)).filter(g=>g.length>1).flatMap(g=>g.slice(0,3)).filter(hit=>hit.source!=='Kotatsu'&&!siteFor(new URL(hit.url).hostname)?.external).slice(0,saver?4:8)
   let cursor=0
   async function compare(){
-   while(cursor<eligible.length&&id===netID){
-    const hit=eligible[cursor++]
-   try{
-    const [b,provided]=await resolveHit(hit,lang,prefs.adult,kind)
-    if(b.issue){hit.evidence={blocked:/restringió|acceso restringido|limitó las consultas/i.test(b.issue),unavailable:true};continue}
-    let rows=provided??await episodes(b,lang,prefs.adult)
-    hit.evidence=chapterEvidence(rows,lang)
-    // A chapter heading alone is not evidence that the reader can open it.
-    // Inspect the page list of one real chapter; no page image downloads here.
-    const sample=[...rows].filter(c=>!c.locked&&!c.external&&!c.inferred).sort((a,b)=>(a.number??a.num??0)-(b.number??b.num??0))[0]
-    if(sample&&!rows.stale){
-     try{const pages=await images(b,sample,prefs.adult);hit.evidence.readable=pages.length>0}
-     catch(e){hit.evidence={...hit.evidence,readable:false,blocked:/restringió|acceso restringido|limitó las consultas/i.test(e.message)}}
-    }
-   }catch(e){hit.evidence={blocked:/restringió|acceso restringido|limitó las consultas/i.test(e.message),unavailable:true}}
-   finally{if(id===netID)queueDisplay()}
+   while(cursor<compareRows.length&&id===netID&&!inspecting){
+    const hit=compareRows[cursor++]
+    try{
+     const [b,provided]=await resolveSource(hit,lang,prefs.adult,kind,{priority:'background',signal:controller.signal})
+     if(inspecting||id!==netID)return
+     const rows=provided??await episodes(b,lang,prefs.adult,0,'desc',{priority:'background',signal:controller.signal})
+     hit.evidence=chapterEvidence(rows,lang)
+    }catch(e){if(!controller.signal.aborted)hit.evidence={blocked:[401,403,429].includes(e.status),unavailable:true}}
+    finally{if(id===netID&&!inspecting)queueDisplay()}
    }
   }
-  await Promise.allSettled(Array.from({length:Math.min(3,eligible.length)},compare))
+  const comparison=Promise.allSettled(Array.from({length:Math.min(2,compareRows.length)},compare))
   if(id!==netID)return
   display()
   const n=net.children.length
   statusNet.textContent=n?n+(n===1?' resultado':' resultados')+(completed.some(x=>x.status==='rejected')?' · algunas consultas no respondieron':''):completed.some(x=>x.status==='rejected')?'Sin coincidencias verificables. Algunas fuentes no respondieron.':'No se verificó ninguna edición disponible. Probá el título original o más fuentes.'
-  if(nativeOffset<nativeRegistry.length){
-   const more=action('Buscar en más fuentes',async()=>{
-    more.disabled=true;statusNet.textContent='Consultando más fuentes…'
-    await moreNative()
-    if(id!==netID)return
-    display();statusNet.textContent=net.children.length+' resultados'
-    if(nativeOffset>=nativeRegistry.length)more.remove();else more.disabled=false
+  if(window.DeviceBooks||window.readerScanKey){
+   const more=action('Buscar también con Kotatsu',async()=>{
+    more.disabled=true;statusNet.textContent='Buscando con el motor de compatibilidad…'
+    try{
+     if(!nativeRegistry.length)nativeRegistry=await kotatsuRegistry(ctx)
+     if(id!==netID)return
+     await moreNative()
+     if(id!==netID)return
+     display();statusNet.textContent=net.children.length+' resultados'
+     if(nativeOffset>=nativeRegistry.length)more.remove();else {more.textContent='Más fuentes de compatibilidad';more.disabled=false}
+    }catch(e){if(id===netID){statusNet.textContent=e.message;more.disabled=false}}
    })
    $('netActions').append(more)
   }
   $('netActions').append(action('Buscar en el navegador',()=>visit(externalSearch([term,kind,hosts.length?'('+hosts.map(d=>'site:'+d).join(' OR ')+')':''].join(' '),lang,prefs.adult))))
   if(!$('searchFilters').hidden)siteButtons()
+  await comparison
+  if(id===netID&&!inspecting){display();statusNet.textContent=net.children.length+' resultados'}
  },now?0:550)
 }
 
@@ -1487,7 +1475,7 @@ async function renewPanels(source){
  }
  return source.renewing
 }
-async function readChapter(b,c,location,continuous=false){
+async function readChapter(b,c,location,continuous=false,force=false){
  if(busy||b.adult&&!prefs.adult)return
  const continueGlide=continuous&&glide.running()
  const task=busy={},controller=new AbortController()
@@ -1515,11 +1503,11 @@ async function readChapter(b,c,location,continuous=false){
    }
   }
   try{
-   panels=local?archive(await disk.read(local.hash),b.title).panels:ready?.panels||await images(b,c,prefs.adult)
+   panels=local?archive(await disk.read(local.hash),b.title).panels:(!force&&ready?.panels)||await images(b,c,prefs.adult,{force,signal:controller.signal})
    if(!valid())return
    try{initial=await decode(panels)}catch(e){
     if(local||!refreshable(e)||!valid())throw e
-    const fresh=await images(b,c,prefs.adult,{force:true})
+    const fresh=await images(b,c,prefs.adult,{force:true,signal:controller.signal})
     if(fresh.length!==panels.length||fresh.every((url,i)=>url===panels[i]))throw e
     panels=fresh;initial=await decode(panels)
    }
@@ -1533,6 +1521,7 @@ async function readChapter(b,c,location,continuous=false){
    panels=found.panels;initial=found.initial;credit=found.credit;origin=found.origin||origin
   }
   if(!valid()){if(initial)releasePanel(initial);return}
+  if(initial&&!local)pageDecoded(origin.b.url)
   log.tick()
   releaseCarry();carry=initial
   if(!books.has(b.id)){
@@ -1550,7 +1539,7 @@ async function readChapter(b,c,location,continuous=false){
   b.history||={}
   b.history[c.id]={chapter:{...c,next:undefined,prev:undefined},time:b.time,done:!!b.history[c.id]?.done}
   $('title').textContent=b.title+' · '+c.label+' · '+(credit===c.credit?b.source+' · ':'')+credit
-  $('home').hidden=true;$('reader').hidden=false;modal.close();configureBook()
+  $('home').hidden=true;$('reader').hidden=false;modal.removeEventListener('close',cancel);if(modal.open)modal.close();configureBook()
   await show(page,offset)
   if(credit!==c.credit)toast('Fuente alternativa · '+credit)
   requestAnimationFrame(markRead)
@@ -1566,9 +1555,9 @@ async function readChapter(b,c,location,continuous=false){
   if(status.isConnected){
    status.textContent=e.message||'No se pudo abrir el capítulo.'
    parsedRetry(c,prefs.adult)
-   details.append(action('Reintentar',()=>readChapter(b,c,location)),alternative(b))
-   if(b.source==='Olympus')details.append(action('Abrir capítulo en el navegador',()=>visit(new URL(c.id,b.url).href)))
-   if(b.source==='Web')details.append(action('Abrir capítulo en el navegador',()=>visit(c.id)))
+   details.append(action('Reintentar',()=>readChapter(b,c,location,false,true)),alternative(b))
+   const chapterURL=publicLink(c.kotatsuUrl||c.id,b.url)
+   if(chapterURL&&(!/^\d+$/.test(c.id)||c.kotatsuUrl))details.append(action('Abrir capítulo en el navegador',()=>visit(chapterURL)))
    details.append(action('Ver capítulos',()=>chapterList(b)))
   }
  }finally{modal.removeEventListener('close',cancel);cancel()}

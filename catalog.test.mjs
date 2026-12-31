@@ -136,3 +136,22 @@ test('incomplete query matches title prefixes without tiny substring noise',()=>
  assert.ok(candidate('Atlas del Reino','https://example.test/manga/atlas-del-reino',ctx))
  assert.equal(candidate('Atlas de las estrellas','https://example.test/manga/atlas-estrellas',ctx),undefined)
 })
+
+test('interactive chapter requests have reserved transport capacity during search',async()=>{
+ const original=globalThis.fetch
+ const requested=[],release=[]
+ globalThis.fetch=async url=>{
+  requested.push(url)
+  if(url.includes('background'))await new Promise(r=>release.push(r))
+  return new Response('ok')
+ }
+ try{
+  const background=Array.from({length:6},(_,i)=>requestSource('web:https://queue.test/background-'+i,{priority:'background'}))
+  await new Promise(r=>setTimeout(r,15))
+  assert.equal(requested.length,3)
+  await requestSource('web:https://queue.test/chapter-1')
+  assert.equal(requested.length,4);assert.match(requested[3],/chapter-1/)
+  while(release.length){release.splice(0).forEach(fn=>fn());await new Promise(r=>setTimeout(r,10))}
+  await Promise.all(background)
+ }finally{globalThis.fetch=original}
+})

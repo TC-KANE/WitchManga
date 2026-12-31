@@ -1,4 +1,4 @@
-name: WitchManga · Kotatsu engine · Android y Windows
+name: WitchManga · WitchEngine · Android y Windows
 on: [push, workflow_dispatch]
 permissions:
   contents: read
@@ -59,13 +59,13 @@ jobs:
           mkdir -p source-bundle/WitchManga source-bundle/kotatsu-parsers
           git archive HEAD | tar -xf - -C source-bundle/WitchManga
           git -C .upstream/kotatsu-parsers archive 4d1e521aef7e4d9f41c65adda5e274509e93807c | tar -xf - -C source-bundle/kotatsu-parsers
-          tar -czf WitchManga-2.0.1-source.tar.gz -C source-bundle .
+          tar -czf WitchManga-2.1.0-source.tar.gz -C source-bundle .
       - uses: actions/upload-artifact@v6
         with:
           name: WitchManga-Android
           path: |
             WitchManga.apk
-            WitchManga-2.0.1-source.tar.gz
+            WitchManga-2.1.0-source.tar.gz
           if-no-files-found: error
       - run: cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" apksigner.jar
       - uses: actions/upload-artifact@v6
@@ -165,9 +165,24 @@ jobs:
         run: CHROMIUM="$(command -v google-chrome)" python3 manhwaweb_regression.py
   manhwaweb-live-metadata:
     runs-on: ubuntu-latest
+    continue-on-error: true
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - run: python3 tools/check_manhwaweb.py
+  licensed-live-reader:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci && npm run build
+      - run: python3 -m pip install playwright pillow
+      - run: CHROMIUM="$(command -v google-chrome)" python3 tools/check_open_reader.py

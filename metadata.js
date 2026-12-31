@@ -40,7 +40,7 @@ export function sourceOrder(rows){
 export function evidenceLabel(e){
  if(!e)return ''
  if(e.stale)return 'Datos guardados · sin comprobar'
- if(e.readable)return 'Páginas detectadas · '+e.internal+' cap. listados'
+ if(e.readable)return 'Lectura comprobada · '+e.internal+' cap. listados'
  if(e.blocked)return 'Acceso restringido'
  if(e.internal&&e.readable===false)return e.internal+' cap. listados · páginas sin comprobar'
  if(e.internal)return (e.partial?'Al menos ':'')+e.internal+' cap. listados'

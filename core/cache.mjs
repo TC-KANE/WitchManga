@@ -9,11 +9,11 @@ function select(value,keys){
  return out
 }
 export function bookMetadata(b){
- const out=select(b,['url','ref','source','title','kind','edition','adult','poster','description','original','author','publication','chapterTotal','year','language','externalOnly','titleProvisional','totalChapters','searchTerm'])
+ const out=select(b,['url','ref','source','title','kind','edition','adult','poster','description','original','author','publication','chapterTotal','year','language','externalOnly','titleProvisional','totalChapters','searchTerm','issue'])
  for(const k of ['aliases','genres'])if(Array.isArray(b[k]))out[k]=b[k].filter(x=>typeof x==='string').slice(0,100).map(x=>x.slice(0,500))
  return out
 }
-export function chapterMetadata(c){return select(c,['id','label','number','num','lang','volume','credit','external','locked','inferred','nav','kotatsuUrl','manhwaWebChapter','scanlator','uploadDate','branch'])}
+export function chapterMetadata(c){return select(c,['id','label','number','num','lang','volume','credit','external','locked','inferred','nav','kotatsuUrl','manhwaWebChapter','manhwaWebProtocol','scanlator','uploadDate','branch'])}
 export function profileDB(){
  let profile='main'
  try{profile=globalThis.window?.localStorage?.getItem('@profile')||'main'}catch{}

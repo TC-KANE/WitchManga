@@ -64,7 +64,7 @@ const ref=b=>JSON.parse(b.ref)
 const restricted=e=>['RESTRICTED','HTTP_RATE_LIMIT'].includes(e.code)||/restringido|restricción|limitar|limitó|acceso|autenticación/i.test(e.message||'')
 async function details(b,ctx){
  try{
-  const r=await kotatsuCall({op:'details',source:ref(b).source,ref:b.ref,url:b.url,title:b.title,adult:ctx.adult})
+  const r=await kotatsuCall({op:'details',source:ref(b).source,ref:b.ref,url:b.url,title:b.title,adult:ctx.adult},ctx.signal)
   const {ref:unusedRef,source:unusedSource,url:unusedUrl,kind:unusedKind,...meta}=r.book
   Object.assign(b,meta)
   delete b.issue
@@ -78,7 +78,7 @@ async function details(b,ctx){
 }
 async function pages(b,c,ctx){
  if(!c.kotatsuUrl)return webAdapter.pages(b,c,ctx)
- try{const rows=await kotatsuCall({op:'pages',source:ref(b).source,id:c.id,chapter:c.kotatsuUrl,number:c.number,volume:c.volume,label:c.label,scanlator:c.scanlator,uploadDate:c.uploadDate,branch:c.branch,adult:ctx.adult});circuit.success(ref(b).source,true);return rows}
+ try{const rows=await kotatsuCall({op:'pages',source:ref(b).source,id:c.id,chapter:c.kotatsuUrl,number:c.number,volume:c.volume,label:c.label,scanlator:c.scanlator,uploadDate:c.uploadDate,branch:c.branch,adult:ctx.adult},ctx.signal);circuit.success(ref(b).source);return rows}
  catch(e){
   circuit.failure(ref(b).source,e.code)
   if(restricted(e)||e.code==='MOTOR_BUSY')throw e

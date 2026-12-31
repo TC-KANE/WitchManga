@@ -111,7 +111,7 @@ internal class Context(private val network: OkHttpClient? = null) : MangaLoaderC
     override suspend fun evaluateJs(baseUrl: String, script: String): String? = null
     override fun getConfig(source: MangaSource): MangaSourceConfig = DefaultConfig()
     override fun getPreferredLocales(): List<Locale> = listOf(Locale("es"), Locale.ENGLISH)
-    override fun getDefaultUserAgent(): String = "WitchManga/2.0.1 (contacto@covenantdevs.com)"
+    override fun getDefaultUserAgent(): String = "WitchManga/2.1.0 (contacto@covenantdevs.com)"
     override fun redrawImageResponse(response: Response, redraw: (Bitmap) -> Bitmap): Response {
         response.close(); throw UnsupportedOperationException("Transformación de imagen no disponible")
     }

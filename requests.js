@@ -5,7 +5,7 @@ import {isOffline,offlineError} from './core/policy.mjs'
 export const via=url=>url.startsWith('web:')?'/web?url='+encodeURIComponent(url.slice(4)):'/remote?url='+encodeURIComponent(url)
 const pending=new Map(),cache=new Map(),queue=[],cooldown=new Map()
 const LIMIT=4,MAX_CACHE=5*1024*1024,MAX_ENTRIES=48
-let running=0,weight=0
+let running=0,background=0,weight=0
 const cancelled=()=>new DOMException('Consulta cancelada','AbortError')
 function remove(key){const item=cache.get(key);if(item){weight-=item.size;cache.delete(key)}}
 function remember(key,value,ttl){
@@ -20,11 +20,13 @@ function remember(key,value,ttl){
 export function clearRequest(url){remove(url);const prior=cooldown.get(url);if(prior?.e?.status!==429&&![401,403].includes(prior?.e?.status))cooldown.delete(url)}
 function pump(){
  while(running<LIMIT&&queue.length){
-  const job=queue.shift()
+  const next=queue.findIndex(job=>job.priority==='foreground'||background<LIMIT-1)
+  if(next<0)return
+  const job=queue.splice(next,1)[0]
   if(isOffline()){job.reject(offlineError());continue}
   if(job.controller.signal.aborted){job.reject(cancelled());continue}
-  running++
-  execute(job).then(job.resolve,job.reject).finally(()=>{running--;pump()})
+  running++;const bg=job.priority!=='foreground';if(bg)background++
+  execute(job).then(job.resolve,job.reject).finally(()=>{running--;if(bg)background--;pump()})
  }
 }
 function error(status){
@@ -54,7 +56,7 @@ async function execute({url,controller,ttl}){
  }catch(e){if(expired)throw Error('El sitio tardó demasiado en responder.');throw e}
  finally{clearTimeout(timer);if(!controller.signal.aborted||expired)noteResponse(url,expired?408:status,performance.now()-start)}
 }
-export function requestSource(url,{signal,ttl=90000,max=8000000}={}){
+export function requestSource(url,{signal,ttl=90000,max=8000000,priority='foreground'}={}){
  if(isOffline())return Promise.reject(offlineError())
  if(signal?.aborted)return Promise.reject(cancelled())
  const previous=cache.get(url)
@@ -69,12 +71,12 @@ export function requestSource(url,{signal,ttl=90000,max=8000000}={}){
  let job=pending.get(url)
  if(!job||job.controller.signal.aborted){
   const controller=new AbortController()
-  job={url,controller,ttl,users:0}
+  job={url,controller,ttl,priority,users:0}
   const current=job
   job.promise=new Promise((resolve,reject)=>Object.assign(job,{resolve,reject})).finally(()=>{if(pending.get(url)===current)pending.delete(url)})
   pending.set(url,job)
-  queue.push(job);pump()
- }
+  if(priority==='foreground')queue.unshift(job);else queue.push(job);pump()
+ }else if(priority==='foreground'&&job.priority!==priority&&queue.includes(job)){job.priority=priority;queue.splice(queue.indexOf(job),1);queue.unshift(job);pump()}
  job.users++
  return new Promise((resolve,reject)=>{
   let done=false

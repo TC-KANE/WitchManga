@@ -43,3 +43,40 @@ test('public API search, detail variants, ordered pages, legacy migration, restr
   assert.deepEqual(await core.pages(migrated,chapters[1],ctx),['web:https://cdn.test/1.png','web:https://cdn.test/2.png'])
  }finally{globalThis.fetch=old}
 })
+
+test('ManhwaWeb legacy public chapter fields, nested image response, and no invented raw or locked chapters',async()=>{
+ const old=globalThis.fetch,calls=[]
+ globalThis.fetch=async raw=>{
+  const u=new URL(new URL(raw,'https://reader.test').searchParams.get('url'));calls.push(u.pathname)
+  if(u.pathname==='/manhwa/see/atlas-legacy')return new Response(JSON.stringify({
+   real_id:'atlas-legacy',_id:'legacy-internal',name_esp:'Atlas Legacy',
+   chapters:[
+    {chapter:'1,5',create:123,link:'/leer/legacy-internal/legacy-one'},
+    {chapter:2,create:124,versions:[{link:'/leer/legacy-internal/legacy-two'}]},
+    {chapter:3,create:125,link_raw:'/leer/legacy-internal/raw'},
+    {chapter:4,create:126,link:'/leer/legacy-internal/locked',locked:true},
+    {chapter:5,link:'/leer/legacy-internal/unpublished'}
+   ]
+  }))
+  if(u.pathname==='/chapters/see_new/legacy-one')return new Response('',{status:404})
+  if(u.pathname==='/chapters/see/legacy-one')return new Response(JSON.stringify({chapter:{img:['https://cdn.test/legacy-1.png','https://cdn.test/legacy-2.png']}}))
+  throw Error(u.pathname)
+ }
+ try{
+  const hit={url:'https://www.manhwaweb.com/manhwa/atlas-legacy',title:'Atlas Legacy'}
+  const [b,rows]=await manhwaWebAdapter.resolve(hit,ctx)
+  assert.deepEqual(rows.map(c=>c.number),[2,1.5])
+  assert.equal(rows[1].manhwaWebProtocol,'legacy')
+  const cache=new MetadataCache({indexedDB:null})
+  const core=new SourceEngine({adapters:[manhwaWebAdapter],cache,isOffline:()=>false,safeURL:s=>s.startsWith('https://'),contentRestricted:()=>false,title:(_u,t)=>t})
+  const book={...b}
+  await core.chapters(book,ctx)
+  const saved=await core.chapters(book,ctx)
+  assert.equal(saved[1].manhwaWebProtocol,'legacy')
+  assert.deepEqual(await core.pages(book,saved[1],ctx),['web:https://cdn.test/legacy-1.png','web:https://cdn.test/legacy-2.png'])
+  assert.ok(calls.includes('/chapters/see/legacy-one'))
+  assert.ok(!calls.some(x=>x.includes('/see_new/')))
+  assert.deepEqual(await manhwaWebAdapter.pages(book,{...saved[1],manhwaWebProtocol:'current'},ctx),['web:https://cdn.test/legacy-1.png','web:https://cdn.test/legacy-2.png'])
+  assert.ok(calls.includes('/chapters/see_new/legacy-one'))
+ }finally{globalThis.fetch=old}
+})

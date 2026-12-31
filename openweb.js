@@ -42,6 +42,8 @@ export function parseSite(html,url,lang,allow){
  const language=editionLanguage('',url)||(preferredHost(host)?'es':editionLanguage(html,url))||(['es','en'].includes(siteFor(host)?.lang)?siteFor(host).lang:'und')
  const externalViewer=/^(?:www\.)?(?:tumanga\.org|komiwa\.net)$/.test(host)
  const rows=new Map(),pages=new Set()
+ const sameSite=id=>new URL(id).hostname.replace(/^www\./,'')===host.replace(/^www\./,'')
+ const numberedPath=/\/(?:leer|read|chapter|capitulo|episode|episodio)\/(\d+(?:[.,]\d+)?)\/?$/i
  // Some public catalogues deliver inert data rather than rendered links.
  // Restrict decoding to explicit chapter/page containers; never execute scripts.
  const payloads=[]
@@ -60,12 +62,13 @@ export function parseSite(html,url,lang,allow){
  }
  for(const a of root.querySelectorAll('a[href]')){
   const id=publicLink(a.getAttribute('href'),url)
-  if(!id||id===url||rows.has(id)||(new URL(id).hostname!==host&&!(preferredHost(host)&&siteFor(new URL(id).hostname)?.domain===siteFor(host)?.domain)))continue
+  if(!id||id===url||rows.has(id)||!sameSite(id))continue
   if(lm&&(!series||!new URL(id).pathname.startsWith(series+'capitulo-')))continue
+  if(a.closest('[data-locked=true],[data-paid=true],.locked,.paywall,.premium-only'))continue
   const label=(a.querySelector('.chapter-name')?.textContent||a.textContent.trim()||a.title||'').replace(/\s+/g,' ').slice(0,120)
   const xd=host==='lectorxd.com'&&new URL(id).pathname.match(/^\/(?:manga|manhwa|manhua|comic)\/[\w-]+\/leer\/(\d+(?:\.\d+)?)\/?$/)
   if(host==='lectorxd.com'&&(!xd||new URL(id).pathname.split('/leer/')[0]!==new URL(url).pathname.split('/leer/')[0].replace(/\/$/,'')))continue
-  const m=xd||label.match(chapter)||new URL(id).pathname.match(chapter)||
+  const m=xd||label.match(chapter)||new URL(id).pathname.match(chapter)||new URL(id).pathname.match(numberedPath)||
    (a.closest('.chapters,.chapter-list,.wp-manga-chapter,.chapter-link')&&label.match(/^#?(\d+(?:[.,]\d+)?)$/))
   if(!m||rows.size>=2000)continue
   const nav=a.getAttribute('rel')
@@ -81,9 +84,9 @@ export function parseSite(html,url,lang,allow){
    if(!entry||typeof entry!=='object'||entry.locked||entry.paid||entry.isLocked)continue
    const id=publicLink(entry.url||entry.href||entry.link||entry.path,url)
    if(!id||id===url||rows.has(id)||new URL(id).hostname.replace(/^www\./,'')!==host.replace(/^www\./,''))continue
-   const val=String(entry.number??entry.chapterNumber??entry.episodeNumber??'').replace(',','.')
+   const val=String(entry.number??entry.chapterNumber??entry.episodeNumber??entry.chapter??'').replace(',','.')
    const label=String(entry.title||entry.name||entry.label||'').trim().slice(0,120)
-   const match=(label||new URL(id).pathname).match(chapter)
+   const match=label.match(chapter)||new URL(id).pathname.match(chapter)||new URL(id).pathname.match(numberedPath)
    const n=val!==''?Number(val):Number(match?.[1]?.replace(',','.'))
    if(!Number.isFinite(n)||n<0)continue
    rows.set(id,{id,label:label||'Cap. '+n,number:n,lang:editionLanguage('',id)||language,credit:host})
@@ -119,7 +122,7 @@ export function parseSite(html,url,lang,allow){
  }
  // Only explicit lists of page URLs from structured chapter data.
  if(!pages.size)for(const node of payloads){
-  const list=node.pages||node.pageUrls||node.chapterImages||node.page_urls
+  const list=node.pages||node.pageUrls||node.chapterImages||node.page_urls||(node.chapterId||node.chapterNumber||node.episodeNumber?node.images:undefined)
   if(!Array.isArray(list)||!list.length||list.length>500)continue
   declaredPages=list.length
   for(const page of list){
@@ -148,7 +151,7 @@ export function parseSite(html,url,lang,allow){
  if(partial)pages.clear()
  const directXD=host==='lectorxd.com'&&/^\/(manga|manhwa|manhua|comic)\/[\w-]+\/leer\/\d+(?:\.\d+)?\/?$/.test(new URL(url).pathname)
  const chapters=[...rows.values()].sort((a,b)=>b.number-a.number)
- if((pages.size||partial||externalViewer&&chapter.test(url))&&(directXD||!rows.size||partial||chapter.test(url)||root.querySelector(reader)))chapters.unshift({id:url,external:partial||externalViewer?url:undefined,label:title,lang:language,credit:host})
+ if((pages.size||partial||externalViewer&&chapter.test(url))&&(directXD||!rows.size||partial||chapter.test(url)||root.querySelector(reader)))chapters.unshift({id:url,external:partial||externalViewer?url:undefined,label:title||'Capítulo '+(new URL(url).pathname.match(chapter)?.[1]||new URL(url).pathname.match(numberedPath)?.[1]||'actual'),lang:language,credit:host})
  const description=(meta('og:description')||meta('description')||root.querySelector('[itemprop="description"],.summary__content,.synopsis,.description')?.textContent||'').trim().slice(0,4000)
  const img=root.querySelector('[itemprop="image"],.cover img,.summary_image img,.thumb img')
  const poster=publicLink(meta('og:image')||meta('twitter:image')||img?.getAttribute('data-src')||img?.getAttribute('src'),url)

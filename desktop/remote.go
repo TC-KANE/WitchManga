@@ -53,7 +53,7 @@ func remote(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	req.Header.Set("User-Agent", "WitchManga/2.0.1 (contacto@covenantdevs.com)")
+	req.Header.Set("User-Agent", "WitchManga/2.1.0 (contacto@covenantdevs.com)")
 	if u.Host == "api.manhwaweb.com" { req.Header.Set("Accept", "application/json") }
 	if image {
 		req.Header.Set("Accept", "image/avif,image/webp,image/png,image/jpeg,image/gif,image/bmp,*/*;q=0.1")

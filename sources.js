@@ -1,5 +1,5 @@
 // Compatibility façade: UI, library and reader use the same on-device source engine.
-import {noteIssue,pageListOK} from './health'
+import {noteIssue} from './health'
 import {adultHost,siteFor,retiredHost} from './catalog'
 import {bestTitle} from './metadata'
 import {publicLink} from './openweb'
@@ -26,18 +26,18 @@ const core=new SourceEngine({
  cache,isOffline,safeURL:publicLink,title:bestTitle,
  contentRestricted:(b,ctx)=>!ctx.adult&&(b.adult||siteFor(new URL(b.url).hostname)?.adult||adultHost(new URL(b.url).hostname))
 })
-export const resolveSource=(hit,lang,allow,kind)=>{
+export const resolveSource=(hit,lang,allow,kind,options={})=>{
  if(retiredHost(new URL(hit.url).hostname))return Promise.reject(Error('Fuente retirada. Buscá otra edición de la obra.'))
- return core.resolve(hit,useContext(lang,allow,{kind}))
+ return core.resolve(hit,useContext(lang,allow,{kind,...options}))
 }
 export const webBook=(raw,lang,allow,kind,hit={})=>resolveSource({...hit,url:raw},lang,allow,kind)
-export const episodes=(b,lang,allow,offset=0,order='desc',options={})=>retiredHost(new URL(b.url).hostname)?Promise.reject(Error('Fuente retirada. Conservamos los capítulos descargados y tu progreso. Buscá otra fuente.')):core.chapters(b,useContext(lang,allow,{offset,order,force:!!options.force}))
+export const episodes=(b,lang,allow,offset=0,order='desc',options={})=>retiredHost(new URL(b.url).hostname)?Promise.reject(Error('Fuente retirada. Conservamos los capítulos descargados y tu progreso. Buscá otra fuente.')):core.chapters(b,useContext(lang,allow,{offset,order,...options,force:!!options.force}))
 export const localBooks=async(lang,allow)=>(await core.localBooks(useContext(lang,allow))).filter(b=>!retiredHost(new URL(b.url).hostname))
 export const coreStats=()=>cache.stats()
 export const clearCoreCache=options=>core.clear(options)
 export const sourceInfo=()=>core.sources()
 export async function images(b,c,allow,options={}){
- try{if(retiredHost(new URL(b.url).hostname))throw Error('Fuente retirada. Buscá otra edición.');const rows=await core.pages(b,c,useContext(c.lang==='es-la'?'es':c.lang==='und'?'both':c.lang,allow,options));pageListOK(b.url);return rows}
+ try{if(retiredHost(new URL(b.url).hostname))throw Error('Fuente retirada. Buscá otra edición.');const rows=await core.pages(b,c,useContext(c.lang==='es-la'?'es':c.lang==='und'?'both':c.lang,allow,options));return rows}
  catch(e){if(e.code!=='OFFLINE')noteIssue(b.url,e.message);throw e}
 }
 export async function visit(value){

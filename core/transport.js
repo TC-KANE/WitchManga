@@ -1,7 +1,7 @@
 import {requestSource,clearRequest} from '../requests'
 export async function load(url,json=true,onURL,options={}){
  if(options.force)clearRequest(url)
- const data=await requestSource(url,{ttl:url.includes('/at-home/server/')?20000:90000,signal:options.signal})
+ const data=await requestSource(url,{ttl:url.includes('/at-home/server/')?20000:90000,signal:options.signal,priority:options.priority})
  onURL?.(data.final)
  return json?JSON.parse(data.text):data.text
 }

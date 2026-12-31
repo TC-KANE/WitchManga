@@ -4,16 +4,24 @@ En **Biblioteca → Colecciones** están **Terminadas** y **Abandonados**. Marc�
 
 En **Inicio**, tocá la lupa para buscar y filtrar por sitio. **Sorprendeme** elige una obra y abre su primer capítulo compatible si está disponible. La flecha circular renueva las sugerencias. En **Configuración → Inicio** podés cambiar la vista, elegir el género y revisar la disponibilidad de cada fuente. Las obras guardadas y abandonadas quedan fuera de las sugerencias. El idioma y el filtro de contenido se mantienen. Algunos sitios requieren su propio visor.
 
-Lector de manga, manhwa, manhua y cómics para Android y Windows. WitchManga continúa el legado de Kotatsu mediante su biblioteca GPLv3 de parsers, conservando WitchUI 4 y la biblioteca local de WitchReader. Versión 2.0.1 · Powered By The Covenant.
+Lector de manga, manhwa, manhua y cómics para Android y Windows. WitchManga usa WitchEngine como motor principal y conserva Kotatsu GPLv3 como compatibilidad manual, WitchUI 4 y su biblioteca local. Versión 2.1.0 · Powered By The Covenant.
 
 **[Descargar para Android](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.apk)** · **[Descargar para Windows x64](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga-Windows.zip)** · [Todas las versiones](https://github.com/TC-KANE/WitchManga/releases)
 
-### Motor local 1.1 · WitchUI 4
+### WitchEngine 2.1 · WitchUI 4
 
-WitchManga incorpora un núcleo de fuentes modular, caché de fichas y capítulos persistente por perfil, búsqueda en datos guardados y un modo explícito sin conexión. Las descargas y el progreso existentes se conservan. La búsqueda compara capítulos reales de la misma obra e idioma; no cuenta capítulos inferidos o bloqueados. Los servicios editoriales que requieren su propio visor se abren allí. No hay backend de WitchManga: cada proveedor se consulta desde el dispositivo cuando hay conexión. [Arquitectura y pruebas](docs/architecture.md).
+WitchManga incorpora un núcleo de fuentes modular, caché de fichas y capítulos persistente por perfil, búsqueda en datos guardados y un modo explícito sin conexión. Las descargas y el progreso existentes se conservan. La búsqueda muestra coincidencias progresivamente; al abrir una ficha se consultan sus capítulos. La carga y decodificación de una imagen comprueban la lectura. Los enlaces no equivalen a imágenes válidas. Los servicios editoriales que requieren su propio visor se abren allí. No hay backend de WitchManga: cada proveedor se consulta desde el dispositivo cuando hay conexión. [Arquitectura y pruebas](docs/architecture.md).
 
 
 En Android instalá la APK firmada por THE COVENANT. En Windows descomprimí WitchManga-Windows.zip y abrí WitchManga.exe con WebView2 instalado.
+
+## 2.1.0 — WitchEngine primero
+- ManhwaWeb interpreta tanto la lista de versiones actual como los enlaces y fechas de publicación por capítulo y la respuesta de imágenes anidada de su contrato anterior.
+- Búsqueda propia por defecto; compatibilidad de Kotatsu bajo una acción explícita. Las obras guardadas con ese motor siguen disponibles.
+- Una vía de consultas queda disponible para las fichas y capítulos; no se descargan listas de páginas durante la búsqueda.
+- Los errores y las ediciones no comprobadas permanecen visibles, sin confundir enlaces listados con lectura válida.
+- Perfil con identidad horizontal, metas y calendario; toda la actividad permanece local.
+- La disponibilidad de cada proveedor depende de sus respuestas públicas reales. Las pruebas simuladas no certifican fuentes en vivo.
 
 ## Buscar una obra
 

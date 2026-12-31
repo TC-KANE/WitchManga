@@ -15,7 +15,7 @@ export function domainsOf(text){
 export const matchDomain=(host,domains)=>!domains.length||domains.some(d=>host===d||host.endsWith('.'+d))
 
 export async function request(url,signal){
- return (await requestSource('web:'+url,{signal,max:2500000})).text
+ return (await requestSource('web:'+url,{signal,max:2500000,priority:'background'})).text
 }
 // Match whole words, including punctuation variants and accented Latin scripts.
 const clean=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/\p{M}+/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
@@ -49,7 +49,7 @@ export function rankCatalog(rows,term,kind){
   const aliases=b.aliases||[]
   const matched=aliases.find(a=>clean(a)===clean(term))||aliases.find(a=>titleScore(term,a)>titleScore(term,b.title))
   const score=Math.max(...[b.title,b.original,...aliases].map(name=>titleScore(term,name)))
-  const {aliases:unused,...entry}=b
+  const entry=b
   return {...entry,title:matched||b.title,score:score?score+(score===110?35:13):0}
  }).filter(x=>x.score).sort((a,b)=>b.score-a.score)
 }
@@ -147,7 +147,7 @@ export function ranked(hits){
   params.sort()
   const id=host+u.pathname.replace(/\/$/,'')+(params.size?'?'+params:'')
   const prior=seen.get(id)
-  if(prior){if(['Kotatsu','ManhwaWeb'].includes(hit.source)&&!['Kotatsu','ManhwaWeb'].includes(prior.source)){const j=kept.indexOf(prior);const result={...prior,...hit,poster:hit.poster||prior.poster,evidence:hit.evidence};kept[j]=result;seen.set(id,result);continue}if(!prior.poster&&hit.poster)prior.poster=hit.poster;if(!prior.evidence&&hit.evidence)prior.evidence=hit.evidence;if(!prior.edition&&hit.edition)prior.edition=hit.edition;continue}
+  if(prior){if((hit.source==='ManhwaWeb'&&prior.source!=='ManhwaWeb')||(hit.source==='Web'&&prior.source==='Kotatsu')){const j=kept.indexOf(prior);const result={...prior,...hit,poster:hit.poster||prior.poster,evidence:hit.evidence};kept[j]=result;seen.set(id,result);continue}if(!prior.poster&&hit.poster)prior.poster=hit.poster;if(!prior.evidence&&hit.evidence)prior.evidence=hit.evidence;if(!prior.edition&&hit.edition)prior.edition=hit.edition;continue}
   seen.set(id,hit);kept.push(hit)
  }
  return kept
@@ -305,7 +305,7 @@ export function catalogTasks(ctx,{preferredOnly=false,excludePreferred=false}={}
     const hits=[]
     for(const [url,data] of links){
      const hit=candidate(data.title,url,ctx,true)
-     if(hit)hits.push({...hit,adult:hit.adult||data.adult,poster:data.poster?'web:'+data.poster:undefined,score:hit.score+22,edition:lang})
+     if(hit)hits.push({...hit,adult:hit.adult||data.adult,poster:data.poster?'web:'+data.poster:undefined,score:hit.score+22,edition:lang,...(s.domain==='vermanhwa.com'?{source:'Web',ref:url,kind:ctx.kind||'Manhwa'}:{})})
     }
     return hits
    }))
