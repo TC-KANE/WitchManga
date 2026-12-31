@@ -42,6 +42,7 @@ async function execute({url,controller,ttl}){
   status=res.status
   if(!res.ok){
    const e=error(status)
+   try{e.requestHost=new URL(url.replace(/^web:/,'')).hostname}catch{}
    if([401,403,404,410,429].includes(status)){
     if(cooldown.size>=96)cooldown.delete(cooldown.keys().next().value)
     cooldown.set(url,{e,until:Date.now()+(status===429?60000:30000)})

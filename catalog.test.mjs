@@ -155,3 +155,12 @@ test('interactive chapter requests have reserved transport capacity during searc
   await Promise.all(background)
  }finally{globalThis.fetch=original}
 })
+
+test('empty extraction and image denial do not produce the same health state',()=>{
+ const a='https://fiction.example/test'
+ noteIssue(a,Object.assign(Error('No se encontraron imágenes de lectura'),{code:'EMPTY_PAGES',stage:'extracción HTML'}))
+ assert.equal(health('fiction.example').label,'Error en páginas')
+ noteIssue(a,Object.assign(Error('Acceso restringido'),{status:403,stage:'imagen'}))
+ assert.equal(health('fiction.example').label,'Usá el visor del sitio')
+ clearHealth()
+})

@@ -36,7 +36,7 @@ export function parseSite(html,url,lang,allow,{chapterRequest=false}={}){
  const lm=/^(www\.)?leermanhwas\.com$/.test(host)
  const series=new URL(url).pathname.match(/^\/manhwa\/[\w-]+(?=\/|$)/)?.[0]
  const title=[meta('og:title'),root.querySelector('h1')?.textContent,root.querySelector('title')?.textContent].map(t=>usefulTitle(t,url)).find(Boolean)?.replace(/\s+- Leer Manhwa en Español Online.*$/i,'')||''
- if(/^(?:access denied|just a moment|attention required|checking your browser|captcha|forbidden)(?:\b|$)/i.test((root.querySelector('title,h1')?.textContent||'').trim()))throw Error('El sitio restringió el acceso. Abrí su visor o elegí otra fuente.')
+ if(/^(?:access denied|just a moment|attention required|checking your browser|captcha|forbidden)(?:\b|$)/i.test((root.querySelector('title,h1')?.textContent||'').trim()))throw Object.assign(Error('El sitio restringió el acceso. Abrí su visor o elegí otra fuente.'),{code:'SOURCE_RESTRICTED',stage:'extracción HTML'})
  const adult=adultHost(host)||/adult|mature|restricted|rta-5042|nsfw|18\+|\+18/i.test(meta('rating')+' '+meta('contentRating')+' '+title)
  if(adult&&!allow)throw Error('Contenido restringido.')
  const language=editionLanguage('',url)||(preferredHost(host)?'es':editionLanguage(html,url))||(['es','en'].includes(siteFor(host)?.lang)?siteFor(host).lang:'und')
@@ -110,9 +110,32 @@ export function parseSite(html,url,lang,allow,{chapterRequest=false}={}){
  // Opaque CDN filenames are common; don't classify cover art or related posts as panels.
  const chapterPage=chapterRequest||chapter.test(new URL(url).pathname)||numberedPath.test(new URL(url).pathname)
  const unavailable=root.querySelector('.paywall,.premium-only,[data-locked="true"],[data-paid="true"]')
+ const excluded='header,footer,nav,aside,.related,.comments,.recommendations,.cover,.thumbnail,.advertisement,.ads,.ad-container,.navigation,.chapter-nav,.social-share,.locked,.paywall,.premium-only,[data-locked=true],[data-paid=true],[aria-hidden="true"]'
+ let imagesSeen=0,filteredImages=0,readerImages=0
+ // Explicit non-scripted reader containers are more reliable than a site's
+ // historic CDN path or English alt text. Noscript is a normal HTML fallback.
+ const usefulReaderImage=img=>!!(img.closest(reader)&&!img.closest(excluded)&&['src','data-src','data-original','data-lazy-src','data-url','data-image','data-full'].some(k=>clean(img.getAttribute(k)))||img.closest(reader)&&(img.getAttribute('srcset')||img.getAttribute('data-srcset')))
+ if(chapterPage&&!unavailable&&![...root.querySelectorAll('img')].some(usefulReaderImage)){
+  for(const ns of root.querySelectorAll('noscript')){
+   if(!ns.closest(reader)||ns.closest(excluded))continue
+   const t=document.createElement('template')
+   t.innerHTML=ns.innerHTML
+   for(const img of t.content.querySelectorAll('img')){
+    // Keep the fallback within its original reader position, as inert markup.
+    const copy=document.createElement('img')
+    for(const attr of ['src','data-src','data-original','srcset','data-srcset','alt','width','height','data-page','data-page-index']){
+     if(img.hasAttribute(attr))copy.setAttribute(attr,img.getAttribute(attr))
+    }
+    ns.before(copy)
+   }
+  }
+ }
  let declaredPages=0
  for(const img of root.querySelectorAll('img')){
-  if(img.closest('header,footer,nav,aside,.related,.comments,.recommendations,.cover,.thumbnail,.advertisement,.ads,.ad-container,.navigation,.chapter-nav,.social-share,.locked,.paywall,.premium-only,[data-locked=true],[data-paid=true],[aria-hidden="true"]'))continue
+  if(img.closest(excluded))continue
+  imagesSeen++
+  const inReader=!!(img.closest(reader)||img.matches('.wp-manga-chapter-img,.reader-image,.page-image,._images'))
+  if(inReader)readerImages++
   const attr=k=>img.getAttribute(k)
   if(/^(?:portada de |cover of )|cover image/i.test(attr('alt')||''))continue
   const lazy=['data-src','data-lazy-src','data-original','data-url','data-original-src','data-lazy','data-cfsrc','data-image','data-echo','data-full','data-original-url','data-image-url'].map(attr).map(clean).find(Boolean)
@@ -124,11 +147,17 @@ export function parseSite(html,url,lang,allow,{chapterRequest=false}={}){
    return {src:clean(raw),size:parseFloat(descriptor)||1}
   })).filter(x=>x.src).sort((a,b)=>b.size-a.size)
   const src=lazy||candidates[0]?.src||clean(attr('src'))
-  if(lm&&(!src||!new URL(src).pathname.startsWith('/online/')||!/\bPage \d+/i.test(attr('alt'))))continue
-  if(!src||!lazy&&['width','height'].some(k=>parseInt(attr(k))<100))continue
-  const number=Number((attr('alt')||'').match(/\b(?:page|página|pagina)\s*#?\s*(\d+)\b/i)?.[1]||attr('data-page'))
+  // Keep the historical layout as a conservative fallback outside an explicit
+  // reader, but do not require a particular CDN or English label inside it.
+  const legacyLM=lm&&!!src&&new URL(src).pathname.startsWith('/online/')&&/\bPage \d+/i.test(attr('alt')||'')
+  if(lm&&!inReader&&!legacyLM){filteredImages++;continue}
+  if(!src||!lazy&&!candidates.length&&['width','height'].some(k=>parseInt(attr(k))<100)){filteredImages++;continue}
+  const labelNumber=(attr('alt')||'').match(/\b(?:page|página|pagina)\s*#?\s*(\d+)\b/i)?.[1]
+  const index=attr('data-page-index')
+  const rawNumber=labelNumber??attr('data-page')
+  const number=rawNumber!=null&&rawNumber.trim()!==''?Number(rawNumber):index!=null&&index.trim()!==''?Number(index)+1:NaN
   if(Number.isInteger(number)&&number>0&&number<=500)ordinals.set('web:'+src,number)
-  if(img.closest(reader)||img.matches('.wp-manga-chapter-img,.reader-image,.page-image,._images')||/\b(?:page|página|pagina)\s*#?\d+/i.test(attr('alt')||''))pages.add('web:'+src)
+  if(inReader||legacyLM||!lm&&/\b(?:page|página|pagina)\s*#?\d+/i.test(attr('alt')||''))pages.add('web:'+src)
   else if(/\/(?:pages?|chapters?|comics?)\/|\/\d+(?:[-_]\w+)?\.(jpe?g|webp|png|avif)/i.test(src))fallback.add('web:'+src)
   const group=img.closest('article,main')
   if(chapterPage&&!unavailable&&!lm&&group&&(/\.(?:jpe?g|webp|png|avif)(?:$|\?)/i.test(src)||lazy||candidates.length)){
@@ -176,6 +205,6 @@ export function parseSite(html,url,lang,allow,{chapterRequest=false}={}){
  const description=(meta('og:description')||meta('description')||root.querySelector('[itemprop="description"],.summary__content,.synopsis,.description')?.textContent||'').trim().slice(0,4000)
  const img=root.querySelector('[itemprop="image"],.cover img,.summary_image img,.thumb img')
  const poster=publicLink(meta('og:image')||meta('twitter:image')||img?.getAttribute('data-src')||img?.getAttribute('src'),url)
- return {title,adult,language,chapters,partial,pages:[...pages],poster,description}
+ return {title,adult,language,chapters,partial,restricted:!!(unavailable&&chapterPage),pages:[...pages],poster,description,diagnostics:{imagesSeen,readerImages,filteredImages,structuredLists:payloads.length,declaredPages,expectedPages:expected||0}}
 }
 

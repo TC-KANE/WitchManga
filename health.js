@@ -24,9 +24,13 @@ function record(url,status,ms,chapter){
  if(data.size>70)data.delete(data.keys().next().value)
  try{localStorage.setItem(key,JSON.stringify([...data]))}catch{}
 }
-export function noteIssue(url,message=''){
- const type=/idioma|restringido por los ajustes|Contenido restringido/i.test(message)?null:
-  /restringió|visor|403|401/i.test(message)?'visor':/tiempo|tardó/i.test(message)?'timeout':/imagen|página/i.test(message)?'pages':'unavailable'
+export function noteIssue(url,error=''){
+ const message=typeof error==='string'?error:error?.message||''
+ const status=error?.status,code=error?.code
+ const type=code==='RESTRICTED'||/restringido por los ajustes|contenido restringido|idioma/i.test(message)?null:
+  [401,403].includes(status)||code==='SOURCE_RESTRICTED'||/restringió el acceso|acceso restringido/i.test(message)?'visor':
+  status===429?'limit':code==='EMPTY_PAGES'||code==='PARTIAL_PAGES'||error?.stage==='imagen'?'pages':
+  /tiempo|tardó/i.test(message)?'timeout':/imagen|página/i.test(message)?'pages':'unavailable'
  if(type)record(url,type,0,true)
 }
 export const pageDecoded=url=>record(url,'ok',0,true)

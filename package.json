@@ -1,6 +1,6 @@
 {
   "name": "witchmanga",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Lector de manga local para Android y Windows · Powered By The Covenant",
   "scripts": {
     "build": "node build.mjs",

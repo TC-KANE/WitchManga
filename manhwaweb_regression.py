@@ -22,8 +22,9 @@ def route(r):
         if u.path=='/chapters/see/version-one':
             return r.fulfill(json={'chapter':{'img':['https://cdn.example.org/page-1.png','https://cdn.example.org/page-2.png']}})
         if u.path=='/chapters/see_new/version-two':
-            return r.fulfill(json={'img':['https://cdn.example.org/page-2.png']})
+            return r.fulfill(json={'img':['https://cdn.example.org/denied.png']})
     if u.hostname=='cdn.example.org':
+        if u.path=='/denied.png':return r.fulfill(status=403)
         return r.fulfill(body=buf.getvalue(),content_type='image/png')
     if u.hostname=='www.bing.com':
         return r.fulfill(body='<rss><channel><item><title>Atlas</title><link>https://lectorxd.com/manhwa/atlas</link></item><item><title>Atlas</title><link>https://olympusxyz.com/series/atlas</link></item></channel></rss>')
@@ -33,7 +34,7 @@ with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=['--no-sandbox','--disable-gpu'])
     page=browser.new_page(viewport={'width':360,'height':800})
     errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-    page.add_init_script("localStorage.setItem('wr-options',JSON.stringify({lang:'es',adult:false,updates:false,saver:false}))")
+    page.add_init_script("window.open=(url)=>{window.lastOpened=url};localStorage.setItem('wr-options',JSON.stringify({lang:'es',adult:false,updates:false,saver:false}))")
     page.route('**/web?*',route);page.route('**/remote?*',route)
     page.goto('http://127.0.0.1:8882/WitchManga.html')
     page.locator('[data-tab=all]').click()
@@ -53,6 +54,22 @@ with sync_playwright() as p:
     assert not any(h in ('lectorxd.com','olympusxyz.com') for h,_,_ in calls),calls
     assert any(path=='/chapters/see/version-one' for _,path,_ in calls)
     assert not any('unreleased' in path for _,path,_ in calls)
+    page.locator('#chapters').click()
+    page.locator('.episode').filter(has_text='Capítulo 2').locator('button').first.click()
+    expect(page.locator('#details')).to_contain_text('servidor de imágenes rechazó el acceso')
+    expect(page.locator('#details')).to_contain_text('imagen · servidor cdn.example.org · 403')
+    expect(page.get_by_role('button',name='Reintentar',exact=True)).to_have_count(0)
+    expect(page.locator('#title')).to_contain_text('Capítulo 1')
+    page.get_by_role('button',name='Abrir visor del sitio ↗').click()
+    assert page.evaluate('window.lastOpened')=='https://www.manhwaweb.com/leer/atlas-real/version-two'
+    before=sum(path=='/denied.png' for _,path,_ in calls)
+    page.get_by_role('button',name='Ver capítulos',exact=True).click()
+    expect(page.locator('.episode').filter(has_text='Capítulo 2')).to_contain_text('Último acceso rechazado')
+    page.locator('.episode').filter(has_text='Capítulo 2').locator('button').first.click()
+    expect(page.locator('#details')).to_contain_text('servidor de imágenes rechazó el acceso')
+    assert sum(path=='/denied.png' for _,path,_ in calls)==before==1,calls
+    assert not any(path=='/chapters/see/version-two' for _,path,_ in calls),calls
+    print('PASS · 403 de imagen diferenciado del API, sin reintento de acceso denegado, enlace real, progreso preservado')
     assert not errors,errors
     print('PASS · Chapter versions, optional DTO fields, ordered native reader image decode, suspended sources')
     browser.close()

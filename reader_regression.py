@@ -92,5 +92,16 @@ with sync_playwright() as pw:
     data=fixture.evaluate("(html)=>check.parseSite(html,'https://vermanhwa.com/manhwa/atlas','es',false)",'<html><a href="https://www.vermanhwa.com/manhwa/atlas/leer/1">1</a><a class="locked" href="/manhwa/atlas/leer/2">Capítulo 2</a><a href="/manhwa/otra/leer/0">Capítulo 0</a><script type="application/json">{"chapters":[{"url":"/manhwa/otra/leer/3","number":3}]}</script></html>')
     assert [c['number'] for c in data['chapters']]==[1],data
     assert parse('<script type="application/json">{"chapter":{"chapterNumber":2,"images":["/1.png","/2.png"]}}</script>')['pages']==['web:https://reader.example/1.png','web:https://reader.example/2.png']
+    def parse_lm(html):
+        return fixture.evaluate("(html)=>check.parseSite(html,'https://leermanhwas.com/manhwa/atlas/capitulo-2','es',true,{chapterRequest:true})",html)
+    lm_modern='<div class="chapter-reader"><img alt="Página 2" data-src="https://cdn.example/modern-second.webp"><img alt="Página 1" data-src="https://cdn.example/modern-first.webp"><aside><img src="https://cdn.example/ad.png"></aside></div>'
+    assert parse_lm(lm_modern)['pages']==['web:https://cdn.example/modern-first.webp','web:https://cdn.example/modern-second.webp']
+    assert parse_lm(lm_modern.replace('chapter-reader','related'))['pages']==[]
+    assert parse_lm(lm_modern.replace('chapter-reader','chapter-reader paywall'))['restricted']
+    assert parse_lm(lm_modern.replace('chapter-reader','chapter-reader paywall'))['pages']==[]
+    assert parse_lm('<div class="reader"><img src="/placeholder.gif"><noscript><img data-src="https://cdn.example/a.png" data-page-index="1"><img data-src="https://cdn.example/b.png" data-page-index="0"></noscript></div>')['pages']==['web:https://cdn.example/b.png','web:https://cdn.example/a.png']
+    assert parse_lm('<div class="reader"><img src="/online/a.webp" alt="Page 1"><noscript><img src="/online/other-resolution.webp" alt="Page 1"></noscript></div>')['pages']==['web:https://leermanhwas.com/online/a.webp']
+    assert parse_lm('<main><img src="/online/a.webp" alt="Page 1"></main>')['pages']==['web:https://leermanhwas.com/online/a.webp']
+    print('PASS · explicit reader markup, alternate CDN path, Spanish labels, noscript fallback; protected and unrelated content rejected')
     print('PASS · extracción inerte, imágenes ajenas excluidas, índices ausentes, srcset desordenado y JSON de capítulo')
     browser.close()

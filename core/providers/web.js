@@ -51,7 +51,9 @@ async function pages(b,c,{adult:allow,force,...options}){
   if(d.language!=='und'&&c.lang!=='und'&&d.language!==(c.lang==='es-la'?'es':c.lang))throw Error('El capítulo está en otro idioma.')
   if(!d.pages.length){
    parsed.delete([c.lang,allow,c.id,'chapter'].join('|'))
-   throw Object.assign(Error(d.partial?'El sitio solo entrega una vista previa. Abrí el capítulo completo en su visor.':'El sitio no entregó páginas de lectura. Probá su visor u otra fuente.'),{code:d.partial?'PARTIAL_PAGES':'EMPTY_PAGES',stage:'extracción HTML'})
+   const code=d.restricted?'SOURCE_RESTRICTED':d.partial?'PARTIAL_PAGES':'EMPTY_PAGES'
+   const message=d.restricted?'El capítulo requiere acceso en el visor del sitio.':d.partial?'El sitio solo entrega una vista previa. Abrí el capítulo completo en su visor.':d.diagnostics.readerImages?'El lector del sitio no entregó una lista de imágenes reconocible.':'No se encontraron imágenes de lectura en el HTML recibido.'
+   throw Object.assign(Error(message),{code,stage:'extracción HTML',details:d.diagnostics})
   }
   if(new URL(c.id).hostname==='www.moarmanga.com'){
    for(const dir of ['next','prev']){

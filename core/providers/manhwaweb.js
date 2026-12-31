@@ -110,13 +110,13 @@ async function pages(b,c,ctx){
  catch(e){
   // A 404 on a previously documented API route may mean that the site uses
   // the other public contract. Never retry denied or rate-limited access.
-  if(e.status!==404)throw e
-  result=await get((route==='/chapters/see/'?'/chapters/see_new/':'/chapters/see/')+encodeURIComponent(leaf),ctx)
+  if(e.status!==404)throw Object.assign(e,{stage:'API de páginas'})
+  try{result=await get((route==='/chapters/see/'?'/chapters/see_new/':'/chapters/see/')+encodeURIComponent(leaf),ctx)}catch(err){throw Object.assign(err,{stage:'API de páginas'})}
  }
  const list=Array.isArray(result?.img)&&result.img.length?result.img:result?.chapter?.img
- if(!Array.isArray(list)||!list.length||list.length>2000)throw Error('ManhwaWeb no entregó páginas públicas.')
+ if(!Array.isArray(list)||!list.length||list.length>2000)throw Object.assign(Error('ManhwaWeb no entregó páginas públicas.'),{code:'EMPTY_PAGES',stage:'API de páginas'})
  const urls=list.map(image)
- if(urls.some(x=>!x))throw Error('ManhwaWeb entregó una lista de páginas incompleta.')
+ if(urls.some(x=>!x))throw Object.assign(Error('ManhwaWeb entregó una lista de páginas incompleta.'),{code:'PARTIAL_PAGES',stage:'API de páginas'})
  return urls
 }
 export const manhwaWebAdapter={id:'ManhwaWeb',label:'ManhwaWeb · API',mode:'public',

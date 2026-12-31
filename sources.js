@@ -38,7 +38,7 @@ export const clearCoreCache=options=>core.clear(options)
 export const sourceInfo=()=>core.sources()
 export async function images(b,c,allow,options={}){
  try{if(retiredHost(new URL(b.url).hostname))throw Error('Fuente retirada. Buscá otra edición.');const rows=await core.pages(b,c,useContext(c.lang==='es-la'?'es':c.lang==='und'?'both':c.lang,allow,options));return rows}
- catch(e){if(e.code!=='OFFLINE')noteIssue(b.url,e.message);throw e}
+ catch(e){if(e.code!=='OFFLINE')noteIssue(b.url,e);throw e}
 }
 export async function visit(value){
  const u=new URL(value)

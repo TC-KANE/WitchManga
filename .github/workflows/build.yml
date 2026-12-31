@@ -26,13 +26,13 @@ jobs:
           fi
       - run: npm run apk
       - name: Bundle corresponding source
-        run: git archive --format=tar.gz --prefix=WitchManga/ HEAD > WitchManga-2.2.0-source.tar.gz
+        run: git archive --format=tar.gz --prefix=WitchManga/ HEAD > WitchManga-2.2.1-source.tar.gz
       - uses: actions/upload-artifact@v6
         with:
           name: WitchManga-Android
           path: |
             WitchManga.apk
-            WitchManga-2.2.0-source.tar.gz
+            WitchManga-2.2.1-source.tar.gz
           if-no-files-found: error
       - run: cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" apksigner.jar
       - uses: actions/upload-artifact@v6
@@ -93,15 +93,6 @@ jobs:
         run: CHROMIUM="$(command -v google-chrome)" python3 kotatsu_regression.py
       - if: success() || failure()
         run: CHROMIUM="$(command -v google-chrome)" python3 manhwaweb_regression.py
-  manhwaweb-live-metadata:
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    timeout-minutes: 2
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - run: python3 tools/check_manhwaweb.py
   licensed-live-reader:
     runs-on: ubuntu-latest
     timeout-minutes: 5

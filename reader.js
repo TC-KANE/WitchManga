@@ -29,7 +29,7 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 function softEnter(node){if(!reducedMotion.matches&&node?.animate){node.getAnimations?.().filter(a=>a.id==='w4-content').forEach(a=>a.cancel());const a=node.animate([{opacity:.72,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:150,easing:'cubic-bezier(.2,.75,.25,1)'});a.id='w4-content'}}
 function dialog(...children){const already=modal.open;modal.classList.remove('series','loadingSeries');details.replaceChildren(...children);if(!already)modal.showModal();else softEnter(details);modal.scrollTop=0}
 $('close').onclick=()=>modal.close()
-$('help').onclick=()=>dialog(el('h2','WitchManga 2.2.0'),el('small','Powered By The Covenant · WitchUI 4'),el('p','Escribí un título en Inicio para buscar en Internet y en tu lista. En Filtros podés indicar uno o varios sitios. Mantené presionada una portada o hacé clic derecho para cambiar su categoría o estado.'),el('p','La rueda de ajustes permite elegir lectura vertical, de izquierda a derecha o al estilo manga. Tocá para ocultar los controles. Guardá capítulos con la flecha de descarga para leer sin conexión.'),action('Exportar anotaciones y progreso',backup),el('small','Fuentes y traducciones acreditadas en cada capítulo. Consultas y retiros · contacto@covenantdevs.com'))
+$('help').onclick=()=>dialog(el('h2','WitchManga 2.2.1'),el('small','Powered By The Covenant · WitchUI 4'),el('p','Escribí un título en Inicio para buscar en Internet y en tu lista. En Filtros podés indicar uno o varios sitios. Mantené presionada una portada o hacé clic derecho para cambiar su categoría o estado.'),el('p','La rueda de ajustes permite elegir lectura vertical, de izquierda a derecha o al estilo manga. Tocá para ocultar los controles. Guardá capítulos con la flecha de descarga para leer sin conexión.'),action('Exportar anotaciones y progreso',backup),el('small','Fuentes y traducciones acreditadas en cada capítulo. Consultas y retiros · contacto@covenantdevs.com'))
 const books=new Map(),covers=new Map()
 let active,book,epoch=0,busy=false,available=true
 const key=b=>'witchmanga:'+b.id
@@ -1193,6 +1193,7 @@ async function chapterList(entry,provided,auto=false){
   if(!offset)items.scrollTop=0
   for(const c of shown){
    const line=el('div','','episode')
+   const denial=!b.offline?.[c.id]&&deniedRecently(b,c)
    const open=action('',async()=>{
     if(isOffline()&&!b.offline?.[c.id]){status.textContent='Este capítulo no está descargado. Activá la conexión para leerlo.';return}
     if(c.locked||c.inferred){status.textContent='Capítulo no disponible para lectura interna.';return}
@@ -1202,9 +1203,9 @@ async function chapterList(entry,provided,auto=false){
     }
     await readChapter(b,c)
    })
-   open.append(el('b',(b.chapter?.id===c.id?'▶ ':b.history?.[c.id]?.done?'✓ ':'')+c.label),el('span',[ln(c.lang),c.credit,c.inferred?'Por confirmar':'',c.external?'Visor del sitio ↗':''].filter(Boolean).join(' · ')))
+   open.append(el('b',(b.chapter?.id===c.id?'▶ ':b.history?.[c.id]?.done?'✓ ':'')+c.label),el('span',[ln(c.lang),c.credit,c.inferred?'Por confirmar':'',denial?'Último acceso rechazado':c.external?'Visor del sitio ↗':''].filter(Boolean).join(' · ')))
    line.append(open)
-   if(!c.external&&!c.locked&&!c.inferred&&(!isOffline()||b.offline?.[c.id])){
+   if(!denial&&!c.external&&!c.locked&&!c.inferred&&(!isOffline()||b.offline?.[c.id])){
     const dl=action(b.offline?.[c.id]?'✓':'↓',async()=>{
      if(b.offline?.[c.id])return open.click()
      dl.disabled=true
@@ -1246,7 +1247,7 @@ async function chapterList(entry,provided,auto=false){
    }
    draw(rows,offset)
    retry.hidden=(!rows.stale&&!!rows.length)||b.externalOnly||isOffline();items.classList.toggle('empty',!items.children.length);search.hidden=!rows.length&&!cached.length&&!moar&&b.source!=='Olympus';
-   status.textContent=rows.stale?'Datos guardados · '+(isOffline()?'sin conexión':'fuente no disponible')+' · '+items.querySelectorAll('.episode').length+' capítulos':rows.length?items.querySelectorAll('.episode').length+(moar?' capítulos recientes · ':' capítulos · ')+(rows.every(c=>c.external)?'Visor del sitio ↗':b.source):b.issue|| (b.externalOnly?'Abrí el visor oficial para consultar capítulos y disponibilidad.':b.source==='Web'?'Sin capítulos compatibles en este idioma. Podés guardar la ficha y abrir el sitio en el navegador.':'Sin capítulos en este idioma. Probá con Ambos.')
+   status.textContent=rows.stale?'Datos guardados · '+(isOffline()?'sin conexión':'fuente no disponible')+' · '+items.querySelectorAll('.episode').length+' capítulos':rows.length?items.querySelectorAll('.episode').length+(moar?' capítulos recientes · ':' capítulos · ')+(rows.every(c=>c.external)?'Visor del sitio ↗':b.source+' · '+health(new URL(b.url).hostname).label):b.issue|| (b.externalOnly?'Abrí el visor oficial para consultar capítulos y disponibilidad.':b.source==='Web'?'Sin capítulos compatibles en este idioma. Podés guardar la ficha y abrir el sitio en el navegador.':'Sin capítulos en este idioma. Probá con Ambos.')
   }catch(e){
    if(current!==sequence)return
    if(!offset)draw(cached)
@@ -1429,7 +1430,7 @@ async function assignPanel(img,src,{signal,priority=true,force=false}={}){
   await Promise.race([img.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tiempo de decodificación agotado.')),12000)})])
   if(signal?.aborted||!img.naturalWidth)throw Error('No se pudo decodificar la imagen.')
   return img
- }catch(e){if(img.pageBlob===url){URL.revokeObjectURL(url);img.pageBlob=null;img.removeAttribute('src')}throw e}
+ }catch(e){if(img.pageBlob===url){URL.revokeObjectURL(url);img.pageBlob=null;img.removeAttribute('src')}throw Object.assign(e,{stage:'decodificación'})}
  finally{clearTimeout(timer)}
 }
 async function firstPanel(src,signal){
@@ -1451,6 +1452,13 @@ async function renewPanels(source){
  }
  return source.renewing
 }
+const recentDenials=new Map()
+const chapterKey=(b,c)=>JSON.stringify([b.url,c.id])
+function deniedRecently(b,c){
+ const record=recentDenials.get(chapterKey(b,c))
+ if(record?.until>Date.now())return record.error
+ if(record)recentDenials.delete(chapterKey(b,c))
+}
 async function readChapter(b,c,location,continuous=false,force=false){
  if(busy||b.adult&&!prefs.adult)return
  const continueGlide=continuous&&glide.running()
@@ -1467,6 +1475,7 @@ async function readChapter(b,c,location,continuous=false,force=false){
   const ready=!local&&upcoming?.from===previous&&upcoming?.id===c.id?await upcoming.ready:null
   const valid=()=>busy===task&&(continuous?previous===book&&active===b&&!modal.open:modal.open&&status.isConnected)
   let panels,initial,credit=c.credit,origin={b,c}
+  if(!local&&deniedRecently(b,c))throw deniedRecently(b,c)
   const decode=async(items)=>{
    if(!items.length)throw Error('El capítulo no tiene páginas disponibles.')
    const index=Math.min(items.length,Math.max(1,Math.round(page)||1))-1
@@ -1489,8 +1498,8 @@ async function readChapter(b,c,location,continuous=false,force=false){
    }
   }catch(error){
    if(!valid())return
-   panelIssue(b.url,error.message)
-   if(!prefs.fallback||local||[401,403,429].includes(error.status)||/contenido restringido|restringido por los ajustes|restringió el acceso|limitó las consultas/i.test(error.message)||isOffline())throw error
+   panelIssue(b.url,error)
+   if(!prefs.fallback||local||[401,403,429].includes(error.status)||['RESTRICTED','SOURCE_RESTRICTED','PARTIAL_PAGES'].includes(error.code)||/contenido restringido|restringido por los ajustes|restringió el acceso|limitó las consultas/i.test(error.message)||isOffline())throw error
    status.textContent='Buscando el mismo capítulo en otra fuente…'
    const found=await recover({b,c,rows:sessionChapters.get(latestKey(b,prefs.lang))||[],candidates:[...books.values(),...known],allow:prefs.adult,valid,decode}).catch(()=>null)
    if(!found)throw error
@@ -1526,16 +1535,32 @@ async function readChapter(b,c,location,continuous=false,force=false){
    episodes(b,prefs.lang,prefs.adult).then(rows=>{sessionChapters.set(k,rows);if(active===b){syncPosition();wifiNext()}}).catch(()=>{})
   }
  }catch(e){
+  if([401,403,429].includes(e.status)||e.code==='SOURCE_RESTRICTED'){
+   const k=chapterKey(b,c)
+   if(!deniedRecently(b,c)){
+    if(recentDenials.size>=80)recentDenials.delete(recentDenials.keys().next().value)
+    recentDenials.set(k,{error:e,until:Date.now()+120000})
+   }
+  }
   if(continuous)glide.stop()
   if(continuous&&previous===book)toast('No se pudo cargar el capítulo siguiente. Volvé a deslizar para reintentar.')
   if(status.isConnected){
-   status.textContent=e.message||'No se pudo abrir el capítulo.'
-   parsedRetry(c,prefs.adult)
-   details.append(action('Reintentar',()=>readChapter(b,c,location,false,true)),alternative(b))
+   const blocked=[401,403].includes(e.status)||e.code==='SOURCE_RESTRICTED'
+   const limited=e.status===429
+   const browserOnly=blocked||e.code==='PARTIAL_PAGES'
+   status.textContent=blocked?(e.stage==='imagen'?'La fuente publicó el capítulo, pero el servidor de imágenes rechazó el acceso.':'La fuente rechazó el acceso al capítulo.'):(e.message||'No se pudo abrir el capítulo.')
+   if(!browserOnly&&!limited){
+    parsedRetry(c,prefs.adult)
+    details.append(action('Reintentar',()=>readChapter(b,c,location,false,true)))
+   }
    const chapterURL=publicLink(c.kotatsuUrl||c.id,b.url)
-   if(chapterURL&&(!/^\d+$/.test(c.id)||c.kotatsuUrl))details.append(action('Abrir capítulo en el navegador',()=>visit(chapterURL)))
+   const validLink=chapterURL&&(!/^\d+$/.test(c.id)||c.kotatsuUrl)
+   if(validLink&&browserOnly)details.append(action('Abrir visor del sitio ↗',()=>visit(chapterURL),'primary'))
+   details.append(alternative(b))
+   if(validLink&&!browserOnly)details.append(action('Abrir capítulo en el navegador',()=>visit(chapterURL)))
    details.append(action('Ver capítulos',()=>chapterList(b)))
-   const diagnostic=['WitchManga 2.2.0',new URL(b.url).hostname,b.source,c.label,e.stage||'lectura',e.code||e.status||'ERROR',e.message].filter(Boolean).join(' · ')
+   const safeCounts=e.details?Object.entries(e.details).filter(([,v])=>Number.isFinite(v)).map(([k,v])=>k+'='+v).join(', '):''
+   const diagnostic=['WitchManga 2.2.1',new URL(b.url).hostname,b.source,c.label,e.stage||'lectura',e.requestHost?'servidor '+e.requestHost:null,e.code||e.status||'ERROR',safeCounts,e.message].filter(Boolean).join(' · ')
    details.append(el('small',diagnostic),action('Copiar diagnóstico',async()=>{
     try{await navigator.clipboard.writeText(diagnostic);toast('Diagnóstico copiado.')}
     catch{const field=el('textarea');field.value=diagnostic;field.readOnly=true;details.append(field);field.select();toast('Copiá el diagnóstico seleccionado.')}

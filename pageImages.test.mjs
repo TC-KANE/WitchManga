@@ -41,3 +41,10 @@ test('cancellation and offline do not fetch obsolete work',async()=>{
  const offline=createImagePool({offline:()=>true,fetcher:()=>{throw Error('unexpected fetch')}})
  await assert.rejects(offline.load('https://example.test/1'),/sin conexión/)
 })
+
+test('denied images identify image stage and actual image host, without retrying',async()=>{
+ let hits=0
+ const pool=createImagePool({fetcher:async()=>{hits++;return new Response('',{status:403})}})
+ await assert.rejects(pool.load('/web?url='+encodeURIComponent('https://img.example.test/opaque.png')+'&image=1'),e=>e.stage==='imagen'&&e.requestHost==='img.example.test'&&e.status===403)
+ assert.equal(hits,1)
+})

@@ -1,7 +1,7 @@
 // The same bounded image transport serves reading and offline downloads.
 // It never changes the upstream URL or tries to bypass provider restrictions.
 const MAX=32*1024*1024
-const failure=(message,status=0)=>Object.assign(new Error(message),{status})
+const failure=(message,status=0)=>Object.assign(new Error(message),{status,stage:'imagen'})
 const abort=()=>new DOMException('Carga cancelada','AbortError')
 const signature=b=>{
  const text=(a,n)=>String.fromCharCode(...b.slice(a,a+n))
@@ -90,6 +90,7 @@ export function createImagePool({fetcher=globalThis.fetch,limit=3,timeout=18000,
     return blob
    }catch(e){
     if(job.signal?.aborted)throw abort()
+    if(e&&typeof e==='object'){e.stage||='imagen';e.requestHost=domain}
     if(e?.status===429&&domain){if(cooldown.size>=64)cooldown.delete(cooldown.keys().next().value);cooldown.set(domain,Date.now()+60000)}
     // Never retry authentication, restrictions, rate limits, or invalid bytes.
     const retryable=e?.name==='AbortError'||e instanceof TypeError||[408,500,502,503,504].includes(e?.status)

@@ -160,3 +160,7 @@ Se retira la ejecución de Kotatsu de Android, Windows y búsqueda. El código h
 El lector restaura la detección de imágenes dentro del artículo de un capítulo público, incluidos nombres opacos de CDN, sin aceptar portadas, publicidad o capítulos restringidos. Los diagnósticos distinguen extracción vacía, vista previa y errores HTTP. Las pruebas reproducen la migración y decodificación de los paneles. Las fuentes de terceros pueden cambiar; el éxito de las pruebas con datos sintéticos no implica disponibilidad de todos los catálogos.
 
 Compilación actual: JDK 21, Gradle 8.14.3, Android SDK 35, Node 24 y Go para Windows. No requiere Kotlin ni un runtime Java en Windows.
+
+### Candidato 2.2.1 · revisión de lectura
+
+Se reproducen dos fallos reportados de 2.2.0 con datos sintéticos: extracción HTML vacía y HTTP 403 en el servidor de imágenes. Se acepta un contenedor de lectura explícito aunque la ruta de la imagen o su etiqueta hayan cambiado, conservando la detección de contenido ajeno, bloqueado y parcial. Se distingue la etapa de la consulta API, la descarga de imagen y la decodificación; la aplicación no intenta eludir respuestas 401, 403 y 429. Se conserva el avance anterior y se ofrece el enlace público al visor cuando corresponda. La verificación real de las fuentes afectadas sigue pendiente; la prueba de lectura real usa Pepper & Carrot (CC BY 4.0). No se modifican los permisos, la base de datos de la biblioteca ni las descargas.
