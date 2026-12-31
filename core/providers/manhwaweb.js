@@ -95,7 +95,7 @@ async function details(b,ctx){
  if(!rows.length)b.issue='ManhwaWeb no devolvió versiones públicas disponibles para esta obra. Volvé a consultar o elegí otra edición.'
  return rows
 }
-async function pages(b,c,ctx){
+async function pageList(b,c,ctx){
  let leaf=token(c.manhwaWebChapter)
  if(!leaf){
   const u=new URL(c.kotatsuUrl||c.id,b.url)
@@ -118,6 +118,31 @@ async function pages(b,c,ctx){
  const urls=list.map(image)
  if(urls.some(x=>!x))throw Object.assign(Error('ManhwaWeb entregó una lista de páginas incompleta.'),{code:'PARTIAL_PAGES',stage:'API de páginas'})
  return urls
+}
+const chapterNumber=c=>{
+ const raw=c.number??c.num??String(c.label||'').match(/^cap[ií]tulo\s+(\d+(?:[.,]\d+)?)$/i)?.[1]
+ return raw==null||String(raw).trim()===''?NaN:Number(String(raw).replace(',','.'))
+}
+async function pages(b,c,ctx){
+ try{return await pageList(b,c,ctx)}catch(error){
+  // Only refresh after a missing/outdated identifier. Never switch routes,
+  // versions or retry rejected access in response to 401, 403 or 429.
+  if(![404,410].includes(error.status)||ctx.signal?.aborted)throw error
+  const number=chapterNumber(c)
+  if(!Number.isFinite(number))throw error
+  let rows
+  try{rows=await details({...b},{...ctx,force:true})}catch(e){throw Object.assign(e,{stage:'actualización de capítulos'})}
+  const oldToken=token(c.manhwaWebChapter)||token(decode(new URL(c.kotatsuUrl||c.id,b.url).pathname.split('/').filter(Boolean).at(-1)||''))
+  let matches=rows.filter(row=>chapterNumber(row)===number&&row.lang===(c.lang==='es-la'?'es':c.lang==='und'?'es':c.lang)&&row.manhwaWebChapter!==oldToken)
+  if(c.credit&&c.credit!=='ManhwaWeb')matches=matches.filter(row=>row.credit===c.credit)
+  if(matches.length>1&&c.uploadDate){const same=matches.filter(row=>row.uploadDate===c.uploadDate);if(same.length===1)matches=same}
+  if(matches.length!==1)throw Object.assign(Error(matches.length?'Hay varias versiones nuevas del capítulo. Actualizá la ficha y elegí una.':'La API no encuentra una versión vigente de este capítulo. Actualizá la ficha para comprobarlo.'),{status:error.status,stage:'actualización de capítulos',requestHost:error.requestHost,code:'CHAPTER_VERSION_MISSING'})
+  const current=matches[0],urls=await pageList(b,current,ctx)
+  // Keep the stable local chapter ID/history. Persist only the newly reported
+  // source identifier and public link after the replacement list succeeds.
+  Object.assign(c,{manhwaWebChapter:current.manhwaWebChapter,manhwaWebProtocol:current.manhwaWebProtocol,manhwaWebResolvedURL:current.id})
+  return urls
+ }
 }
 export const manhwaWebAdapter={id:'ManhwaWeb',label:'ManhwaWeb · API',mode:'public',
  match:b=>{try{slugOf(b.url);return true}catch{return false}},

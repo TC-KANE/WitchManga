@@ -109,11 +109,11 @@ export class SourceEngine{
   if(!validChapter(c)||!acceptLanguage(ctx.lang,c.lang))throw Error('Capítulo inválido o en otro idioma.')
   const pageKey=JSON.stringify([a.id,b.ref||b.url,c.id,ctx.lang,ctx.adult])
   const cached=this.pageLists.get(pageKey)
-  if(!ctx.force&&cached&&cached.until>Date.now())return [...cached.rows]
+  if(!ctx.force&&cached&&cached.until>Date.now())return Object.assign([...cached.rows],cached.uncertain?{uncertain:true}:{})
   const rows=await a.pages(b,c,ctx)
   if(!Array.isArray(rows)||!rows.length||rows.some(u=>typeof u!=='string'||!this.safeURL(u.replace(/^web:/,''))))throw Error('La fuente no entregó todas las páginas.')
   if(this.pageLists.size>=32)this.pageLists.delete(this.pageLists.keys().next().value)
-  this.pageLists.set(pageKey,{rows:[...rows],until:Date.now()+90000})
+  this.pageLists.set(pageKey,{rows:[...rows],uncertain:!!rows.uncertain,until:Date.now()+90000})
   return rows
  }
  async localBooks(ctx){

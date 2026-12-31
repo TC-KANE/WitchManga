@@ -85,3 +85,11 @@ test('profile namespace matches original library profile',()=>{
  window.localStorage.getItem=()=> 'secondary';assert.match(profileDB(),/:secondary$/)
  delete globalThis.window
 })
+test('unconfirmed page lists retain their status on cache hits',async()=>{
+ const {core,context}=fixture()
+ let hits=0
+ core.byId.get('Native').pages=async()=>{hits++;return Object.assign(['https://example.test/panel.png'],{uncertain:true})}
+ const first=await core.pages(book,chapter,context)
+ const second=await core.pages(book,chapter,context)
+ assert.equal(first.uncertain,true);assert.equal(second.uncertain,true);assert.equal(hits,1)
+})

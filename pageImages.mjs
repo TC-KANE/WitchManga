@@ -47,15 +47,15 @@ const delay=(ms,signal)=>new Promise((resolve,reject)=>{
  signal?.addEventListener('abort',cancel,{once:true})
 })
 export const refreshable=e=>[404,410].includes(e?.status)
-export function createImagePool({fetcher=globalThis.fetch,limit=3,timeout=18000,offline=()=>false}={}){
+export function createImagePool({fetcher=globalThis.fetch,limit=3,timeout=18000,offline=()=>false,maxImageBytes=MAX,cacheBytes=32*1024*1024,cacheEntries=24}={}){
  let running=0
  const waiting=[],cooldown=new Map(),cache=new Map()
  let bytes=0
- const MAX_CACHE=32*1024*1024
+ const MAX_CACHE=cacheBytes
  function forget(url){const prior=cache.get(url);if(prior){cache.delete(url);bytes-=prior.blob.size}}
  function remember(url,blob){
   if(blob.size>MAX_CACHE/2)return
-  forget(url);while(cache.size>=24||bytes+blob.size>MAX_CACHE)forget(cache.keys().next().value)
+  forget(url);while(cache.size&& (cache.size>=cacheEntries||bytes+blob.size>MAX_CACHE))forget(cache.keys().next().value)
   cache.set(url,{blob,until:Date.now()+120000});bytes+=blob.size
  }
  const host=url=>{try{const local=new URL(url,'https://reader.invalid');return new URL(local.searchParams.get('url')||local.href).hostname}catch{return ''}}
@@ -84,7 +84,7 @@ export function createImagePool({fetcher=globalThis.fetch,limit=3,timeout=18000,
    job.signal?.addEventListener('abort',cancel,{once:true})
    const timer=setTimeout(cancel,timeout)
    try{
-    const blob=await verifiedImage(await fetcher(job.url,{signal:ctrl.signal,cache:attempt||job.force?'reload':'default'}))
+    const blob=await verifiedImage(await fetcher(job.url,{signal:ctrl.signal,cache:attempt||job.force?'reload':'default'}),maxImageBytes)
     if(job.signal?.aborted)throw abort()
     remember(job.url,blob)
     return blob

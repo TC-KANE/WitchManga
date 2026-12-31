@@ -105,7 +105,7 @@ export function parseSite(html,url,lang,allow,{chapterRequest=false}={}){
   const src=publicLink(raw,url)
   return src&&!/(?:^|[./_-])(?:avatar|banner|logo|icon|pixel|placeholder|spinner|loader|loading|covers?|thumb(?:nail)?s?|ads|portada)(?:[./_?-]|$)|\.svg\b/i.test(new URL(src).pathname)?src:''
  }
- const fallback=new Set(),ordinals=new Map(),articlePages=new Map()
+ const fallback=new Set(),ordinals=new Map(),articlePages=new Map(),explicitPages=new Set()
  // Restore the pre-2.0 article fallback only on a recognizable chapter.
  // Opaque CDN filenames are common; don't classify cover art or related posts as panels.
  const chapterPage=chapterRequest||chapter.test(new URL(url).pathname)||numberedPath.test(new URL(url).pathname)
@@ -177,6 +177,7 @@ export function parseSite(html,url,lang,allow,{chapterRequest=false}={}){
   if(lm&&!inReader&&!legacyLM){filteredImages++;continue}
   const number=pageNumber(img)
   if(number)ordinals.set('web:'+src,number)
+  if(inReader)explicitPages.add('web:'+src)
   if(inReader||legacyLM||!lm&&/\b(?:page|página|pagina)\s*#?\d+/i.test(attr('alt')||''))pages.add('web:'+src)
   else if(/\/(?:pages?|chapters?|comics?)\/|\/\d+(?:[-_]\w+)?\.(jpe?g|webp|png|avif)/i.test(src))fallback.add('web:'+src)
   const group=img.closest('article,main')
@@ -211,8 +212,15 @@ export function parseSite(html,url,lang,allow,{chapterRequest=false}={}){
  // of shifting the user's progress across a missing page.
  const numbered=[...pages].every(src=>ordinals.has(src))&&pages.size>=2
  const indices=numbered?[...pages].map(src=>ordinals.get(src)):[]
- const ordered=numbered&&new Set(indices).size===pages.size&&Math.min(...indices)===1
- const partial=(Math.max(expected||0,declaredPages)>pages.size||numbered&&(!ordered||Math.max(...indices)!==pages.size))&&pages.size>0
+ const uniqueOrdinals=new Set(indices).size
+ const ordered=numbered&&uniqueOrdinals===pages.size
+ const numberingConflict=numbered&&(!ordered||Math.min(...indices)!==1||Math.max(...indices)!==pages.size)
+ const declaredTotal=Math.max(expected||0,declaredPages)
+ // Numbering labels can repeat or refer to a different sequence. Without a
+ // declared total, explicit readable images are evidence of available pages,
+ // not evidence of either a complete chapter or a publisher-imposed preview.
+ const uncertain=!!(numberingConflict&&!declaredTotal&&chapterPage&&[...pages].every(src=>explicitPages.has(src))&&!unavailable)
+ const partial=(declaredTotal>pages.size||numberingConflict&&!uncertain)&&pages.size>0
  if(ordered&&!partial){
   const sorted=[...pages].sort((a,b)=>ordinals.get(a)-ordinals.get(b))
   pages.clear()
@@ -225,6 +233,6 @@ export function parseSite(html,url,lang,allow,{chapterRequest=false}={}){
  const description=(meta('og:description')||meta('description')||root.querySelector('[itemprop="description"],.summary__content,.synopsis,.description')?.textContent||'').trim().slice(0,4000)
  const img=root.querySelector('[itemprop="image"],.cover img,.summary_image img,.thumb img')
  const poster=publicLink(meta('og:image')||meta('twitter:image')||img?.getAttribute('data-src')||img?.getAttribute('src'),url)
- return {title,adult,language,chapters,partial,restricted:!!(unavailable&&chapterPage),pages:[...pages],poster,description,diagnostics:{imagesSeen,readerImages,filteredImages,structuredLists:payloads.length,declaredPages,expectedPages:expected||0}}
+ return {title,adult,language,chapters,partial,uncertain,restricted:!!(unavailable&&chapterPage),pages:[...pages],poster,description,diagnostics:{imagesSeen,readerImages,filteredImages,structuredLists:payloads.length,declaredPages,expectedPages:expected||0,explicitPages:explicitPages.size,numberedPages:indices.length,uniqueOrdinals,minOrdinal:indices.length?Math.min(...indices):0,maxOrdinal:indices.length?Math.max(...indices):0}}
 }
 

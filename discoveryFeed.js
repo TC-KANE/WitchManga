@@ -25,7 +25,7 @@ export function mix(rows,genre,hidden){
   if(!byHost.has(host))byHost.set(host,[])
   byHost.get(host).push(group)
  }
- const pools=[...byHost.entries()].map(([host,items])=>({host,items:shuffle(items)})).sort((a,b)=>sourcePriority(b.host)-sourcePriority(a.host)).map(x=>x.items),result=[]
+ const pools=[...byHost.entries()].map(([host,items])=>({host,items:shuffle(items).sort((a,b)=>Number(!!a[0].poster)-Number(!!b[0].poster))})).sort((a,b)=>sourcePriority(b.host)-sourcePriority(a.host)).map(x=>x.items),result=[]
  while(pools.some(a=>a.length)&&result.length<24)for(const a of pools)if(a.length&&result.length<24)result.push(a.pop())
  return result
 }
@@ -68,6 +68,7 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
  let genre=db.getItem('wm-genre')||'all',hidden=new Set(JSON.parse(db.getItem('wm-hidden')||'[]'))
  if(!Object.hasOwn(genres,genre))genre='all'
  let key='',ctrl,rows=[],order=[],busy=false,results=[],last=0
+ const cards=new Map()
  const filter=select(genres,genre,v=>{genre=v;db.setItem('wm-genre',v);refresh()})
  filter.setAttribute('aria-label','Género de Inicio')
  const status=el('small'),grid=el('div','','suggestGrid')
@@ -102,15 +103,28 @@ export function discoveryFeed({el,action,select,cover,prefs,books,open,dialog}){
   again.disabled=busy
   const count=results.filter(r=>r.ok).length
   status.textContent=order.length?order.length+(order.length===1?' sugerencia · ':' sugerencias · ')+(busy?'Buscando más…':count+(count===1?' fuente con resultados':' fuentes con resultados')):busy?'Consultando catálogos…':'Sin coincidencias. Probá otro género o revisá Configuración.'
-  grid.replaceChildren(...order.map(group=>{
-   const r=group[0],card=el('article'),btn=action('',()=>show(group)),hide=action('×',()=>{hidden.add(titleKey(r.title));db.setItem('wm-hidden',JSON.stringify([...hidden]));draw()},'hidePick')
-   hide.setAttribute('aria-label','Ocultar '+r.title)
-   const art=cover(prefs.saver?{...r,poster:''}:r)
-   art.querySelector('span')?.replaceChildren('✦')
-   btn.append(art,el('b',r.title),el('small',source(r),'origin'))
-   btn.setAttribute('aria-label',[r.title,source(r),r.adult?'+18':''].filter(Boolean).join(' · '))
-   card.append(btn,hide);return card
-  }))
+  const retained=new Set()
+  order.forEach((group,index)=>{
+   const r=group[0],id=(r.adult?'adult:':'safe:')+(titleKey(r.title)||r.url)
+   retained.add(id)
+   let state=cards.get(id)
+   if(!state){
+    const card=el('article'),btn=action('',()=>show(state.group)),hide=action('×',()=>{hidden.add(titleKey(state.group[0].title));db.setItem('wm-hidden',JSON.stringify([...hidden]));draw()},'hidePick')
+    const title=el('b'),origin=el('small','','origin');btn.append(title,origin);card.append(btn,hide)
+    state={card,btn,hide,title,origin,group};cards.set(id,state)
+   }
+   state.group=group
+   const posterKey=JSON.stringify([r.url,prefs.saver?'':r.poster||''])
+   if(state.posterKey!==posterKey){
+    const art=cover(prefs.saver?{...r,poster:''}:r);art.querySelector('span')?.replaceChildren('✦')
+    if(state.art)state.art.replaceWith(art);else state.btn.prepend(art)
+    state.art=art;state.posterKey=posterKey
+   }
+   state.title.textContent=r.title;state.origin.textContent=source(r)
+   state.hide.setAttribute('aria-label','Ocultar '+r.title);state.btn.setAttribute('aria-label',[r.title,source(r),r.adult?'+18':''].filter(Boolean).join(' · '))
+   if(grid.children[index]!==state.card)grid.insertBefore(state.card,grid.children[index]||null)
+  })
+  for(const [id,state] of cards)if(!retained.has(id)){state.card.remove();cards.delete(id)}
  }
  async function refresh(){
   ctrl?.abort()

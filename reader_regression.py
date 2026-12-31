@@ -87,7 +87,9 @@ with sync_playwright() as pw:
     assert fixture.evaluate("(html)=>check.parseSite(html,'https://reader.example/read/opaque','es',false,{chapterRequest:true})",opaque)['pages']==['web:https://cdn.example/opaque-a.webp','web:https://cdn.example/opaque-b.webp']
     assert len(fixture.evaluate("(html)=>check.parseSite(html,'https://leermanhwas.com/manhwa/atlas','es',true)",'<a href="/manhwa/atlas/capitulo-2">Capítulo 2</a>')['chapters'])==1
 
-    assert parse('<div class="reader"><img alt="Page 2" src="/p2.png"><img alt="Page 3" src="/p3.png"></div>')['partial']
+    uncertain=parse('<div class="reader"><img alt="Page 2" src="/p2.png"><img alt="Page 3" src="/p3.png"></div>')
+    assert uncertain['uncertain'] and uncertain['pages']==['web:https://reader.example/p2.png','web:https://reader.example/p3.png']
+    assert parse('<meta name="description" content="3 pages"><div class="reader"><img alt="Page 2" src="/p2.png"><img alt="Page 3" src="/p3.png"></div>')['partial']
     assert parse('<div class="reader"><img alt="Page 2" src="/p2.png"><img alt="Page 1" srcset="/big.png 1000w, /small.png 100w" src="/placeholder.jpg"></div>')['pages']==['web:https://reader.example/big.png','web:https://reader.example/p2.png']
     assert parse('<script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"chapter":{"pages":["/p1.png","/p2.png"]}}}}</script>')['pages']==['web:https://reader.example/p1.png','web:https://reader.example/p2.png']
     data=fixture.evaluate("(html)=>check.parseSite(html,'https://vermanhwa.com/manhwa/atlas','es',false)",'<html><a href="https://www.vermanhwa.com/manhwa/atlas/leer/1">1</a><a class="locked" href="/manhwa/atlas/leer/2">Capítulo 2</a><a href="/manhwa/otra/leer/0">Capítulo 0</a><script type="application/json">{"chapters":[{"url":"/manhwa/otra/leer/3","number":3}]}</script></html>')
@@ -97,6 +99,12 @@ with sync_playwright() as pw:
         return fixture.evaluate("(html)=>check.parseSite(html,'https://leermanhwas.com/manhwa/atlas/capitulo-2','es',true,{chapterRequest:true})",html)
     lm_modern='<div class="chapter-reader"><img alt="Página 2" data-src="https://cdn.example/modern-second.webp"><img alt="Página 1" data-src="https://cdn.example/modern-first.webp"><aside><img src="https://cdn.example/ad.png"></aside></div>'
     assert parse_lm(lm_modern)['pages']==['web:https://cdn.example/modern-first.webp','web:https://cdn.example/modern-second.webp']
+    repeated='<div class="reader">'+''.join(f'<img alt="Página 1" src="/panel-{i}.webp">' for i in range(48))+'</div>'
+    detected=parse_lm(repeated)
+    assert len(detected['pages'])==48 and detected['uncertain'] and not detected['partial'],detected
+    assert detected['diagnostics']['uniqueOrdinals']==1
+    assert parse_lm('<meta name="description" content="50 páginas">'+repeated)['partial']
+    assert parse_lm(repeated.replace('class="reader"','class="reader paywall"'))['restricted'] and not parse_lm(repeated.replace('class="reader"','class="reader paywall"'))['pages']
     assert parse_lm(lm_modern.replace('chapter-reader','related'))['pages']==[]
     assert parse_lm(lm_modern.replace('chapter-reader','chapter-reader paywall'))['restricted']
     assert parse_lm(lm_modern.replace('chapter-reader','chapter-reader paywall'))['pages']==[]

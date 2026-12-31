@@ -4,11 +4,12 @@ export const retiredHost=h=>/(^|\.)(mangadex\.org|mangadex\.network|vermanwha\.c
 // Existing library entries and offline chapters are preserved.
 export const pausedHost=h=>/(^|\.)(lectorxd\.com|olympusxyz\.com|olympusbiblioteca\.com)$/i.test(h)
 export const autoSource=h=>!retiredHost(h)&&!pausedHost(h)
-export const preferredHost=h=>/^(?:www\.)?(?:vermanhwa\.com|manhwaweb\.com)$/i.test(h)
+export const preferredHost=h=>/^(?:www\.)?(?:vermanhwa\.com|manhwaweb\.com|manwhas\.net)$/i.test(h)
 export const sourcePriority=h=>preferredHost(h)?1:0
 export const directSites=[
  ['VerManhwa','vermanhwa.com','es','/',/^\/(?:manga|manhwa|manhua|manwha|series|serie|obra|title|comic)\/[^/]+\/?$/],
  ['ManhwaWeb','www.manhwaweb.com','es','/library?buscar={q}',/^\/(?:manhwa|manga|manhua|manwha|series|serie|obra|title|comic)\/[^/]+\/?$/],
+ ['Manwhas.net','manwhas.net','es','/',/^\/(?:manhwa|manwhas|manga|manhua|manwha|series|serie|obra|title|comic)\/[^/]+\/?$/],
  ['Olympus','olympusxyz.com','es','/',/^\/series\/[\w-]+\/?$/],
  ['Lector XD','lectorxd.com','es','/catalogo',/^\/(?:manga|manhwa|manhua|comic)\/[\w-]+\/?$/],
  ['Ragnarok Scanlation','ragnarokscanlation.org','en','/',/^\/series\/[\w-]+\/?$/],

@@ -8,7 +8,8 @@
     "leermanhwas.com": "/search/?s={q}",
     "olympusxyz.com": "/",
     "manhwaweb.com": "/library?buscar={q}",
-    "vermanhwa.com": "/"
+    "vermanhwa.com": "/",
+    "manwhas.net": "/"
   },
   "excludedGroups": []
 }

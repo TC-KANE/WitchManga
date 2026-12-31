@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {verifiedImage,createImagePool,refreshable} from './pageImages.mjs'
+import {createCoverLoader} from './coverLoader.mjs'
 const png=Uint8Array.from([137,80,78,71,13,10,26,10,0,0,0,0])
 const good=()=>new Response(png,{headers:{'content-type':'application/octet-stream'}})
 test('identifies legitimate images even with incorrectly declared MIME; rejects HTML and oversized data',async()=>{
@@ -47,4 +48,19 @@ test('denied images identify image stage and actual image host, without retrying
  const pool=createImagePool({fetcher:async()=>{hits++;return new Response('',{status:403})}})
  await assert.rejects(pool.load('/web?url='+encodeURIComponent('https://img.example.test/opaque.png')+'&image=1'),e=>e.stage==='imagen'&&e.requestHost==='img.example.test'&&e.status===403)
  assert.equal(hits,1)
+})
+
+test('cover requests are deduplicated, bounded to two at once and denied images cool down',async()=>{
+ let active=0,peak=0,hits=0,denials=0
+ const load=createCoverLoader({fetcher:async url=>{
+  active++;hits++;peak=Math.max(peak,active);await new Promise(r=>setTimeout(r,8));active--
+  if(url.endsWith('/blocked')){denials++;return new Response('',{status:403})}
+  return good()
+ }})
+ await Promise.all([load('https://example.test/cover'),load('https://example.test/cover'),...Array.from({length:8},(_,i)=>load('https://example.test/'+i))])
+ assert.equal(hits,9);assert.equal(peak,2)
+ await load('https://example.test/cover');assert.equal(hits,9)
+ await assert.rejects(load('https://example.test/blocked'),e=>e.status===403)
+ await assert.rejects(load('https://example.test/blocked'),e=>e.status===403)
+ assert.equal(denials,1)
 })

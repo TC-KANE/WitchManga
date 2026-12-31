@@ -81,3 +81,38 @@ test('ManhwaWeb legacy public chapter fields, nested image response, and no inve
   assert.ok(calls.includes('/chapters/see_new/legacy-one'))
  }finally{globalThis.fetch=old}
 })
+
+test('404 refreshes published metadata once and keeps the saved chapter ID',async()=>{
+ const old=globalThis.fetch,calls=[]
+ globalThis.fetch=async raw=>{
+  const u=new URL(new URL(raw,'https://reader.test').searchParams.get('url'));calls.push(u.pathname)
+  if(u.pathname.endsWith('/stale-221'))return new Response('',{status:404})
+  if(u.pathname==='/manhwa/see/reissued')return new Response(JSON.stringify({real_id:'reissued',chapters:[{chapter:1,versions:[{link:'/leer/reissued/live-222',create:123,joint:[{name:'Equipo A'}]}]},{chapter:2,versions:[{link:'/leer/reissued/unrelated-222',create:124}]}]}))
+  if(u.pathname==='/chapters/see_new/live-222')return new Response(JSON.stringify({img:['https://cdn.test/new.png']}))
+  throw Error(u.pathname)
+ }
+ try{
+  const b={url:'https://www.manhwaweb.com/manhwa/reissued',title:'Atlas',source:'ManhwaWeb'}
+  const c={id:'https://www.manhwaweb.com/leer/reissued/stale-221',label:'Capítulo 1',number:1,lang:'es',credit:'Equipo A',manhwaWebChapter:'stale-221',manhwaWebProtocol:'current'}
+  assert.deepEqual(await manhwaWebAdapter.pages(b,c,ctx),['web:https://cdn.test/new.png'])
+  assert.equal(c.id,'https://www.manhwaweb.com/leer/reissued/stale-221')
+  assert.equal(c.manhwaWebChapter,'live-222');assert.equal(c.manhwaWebResolvedURL,'https://www.manhwaweb.com/leer/reissued/live-222')
+  assert.deepEqual(calls,['/chapters/see_new/stale-221','/chapters/see/stale-221','/manhwa/see/reissued','/chapters/see_new/live-222'])
+ }finally{globalThis.fetch=old}
+})
+
+test('404 does not substitute another scanlator or ambiguous published versions',async()=>{
+ const old=globalThis.fetch,calls=[]
+ globalThis.fetch=async raw=>{
+  const u=new URL(new URL(raw,'https://reader.test').searchParams.get('url'));calls.push(u.pathname)
+  if(u.pathname.endsWith('/gone-ambiguous'))return new Response('',{status:404})
+  if(u.pathname==='/manhwa/see/ambiguous')return new Response(JSON.stringify({real_id:'ambiguous',chapters:[{chapter:1,versions:[{link:'/leer/ambiguous/variant-a',create:11},{link:'/leer/ambiguous/variant-b',create:12}]}]}))
+  throw Error('Unexpected request: '+u.pathname)
+ }
+ try{
+  const b={url:'https://www.manhwaweb.com/manhwa/ambiguous',title:'Atlas'}
+  const c={id:'https://www.manhwaweb.com/leer/ambiguous/gone-ambiguous',label:'Capítulo 1',number:1,lang:'es',credit:'ManhwaWeb'}
+  await assert.rejects(manhwaWebAdapter.pages(b,c,ctx),e=>e.code==='CHAPTER_VERSION_MISSING')
+  assert.equal(calls.length,3);assert.ok(!calls.some(x=>x.includes('variant-')))
+ }finally{globalThis.fetch=old}
+})

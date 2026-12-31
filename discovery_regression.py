@@ -33,10 +33,15 @@ def route(r):
     if host=='vermanhwa.com' and p.path=='/buscar':
         assert query.get('q')==['Atlas'],query
         return r.fulfill(body='<a href="/manhwa/atlas-1"><h2>Atlas 1</h2></a><a href="/manhwa/atlas-ver"><h2>Atlas Ver</h2></a>')
-    if host in ('vermanhwa.com','www.manhwaweb.com') and p.path.startswith('/manhwa/'):
+    if host=='manwhas.net' and p.path=='/':
+        return r.fulfill(body='<form method="get" action="/buscar"><input name="q" type="search"></form>')
+    if host=='manwhas.net' and p.path=='/buscar':
+        assert query.get('q')==['Atlas'],query
+        return r.fulfill(body='<a href="/manhwa/atlas-net"><h2>Atlas Net</h2><img src="/cover.png"></a>')
+    if host in ('vermanhwa.com','www.manhwaweb.com','manwhas.net') and p.path.startswith('/manhwa/'):
         title='Atlas '+p.path.rsplit('-',1)[-1].capitalize()
         return r.fulfill(body=f'<html lang="en"><title>{title}</title><a href="/chapter-1">Capítulo 1</a><a href="/chapter-2">Capítulo 2</a></html>')
-    if host in ('vermanhwa.com','www.manhwaweb.com') and p.path.startswith('/chapter-'):
+    if host in ('vermanhwa.com','www.manhwaweb.com','manwhas.net') and p.path.startswith('/chapter-'):
         return r.fulfill(body='<html lang="es"><div class="reading-content"><img src="/p1.png"><img src="/p2.png"></div></html>')
     if p.path.endswith('.png'):return r.fulfill(body=raw.getvalue(),content_type='image/png')
     if host=='www.bing.com':
@@ -56,16 +61,21 @@ with sync_playwright() as p:
     page.locator('#filters').click()
     picker=page.locator('#siteOptions')
     expect(picker).to_contain_text('VerManhwa');expect(picker).to_contain_text('ManhwaWeb');expect(picker).not_to_contain_text('MangaDex')
-    assert picker.locator('button').first.inner_text() in ('VerManhwa','ManhwaWeb')
+    expect(picker).to_contain_text('Manwhas.net')
+    assert picker.locator('button').first.inner_text() in ('VerManhwa','ManhwaWeb','Manwhas.net')
     page.locator('#filters').click()
     page.locator('#query').fill('Atlas')
     expect(page.locator('.netHit[data-host="www.manhwaweb.com"]')).to_have_count(12,timeout=22000)
     assert len(page.locator('.netHit[data-host="www.manhwaweb.com"]').all())==12
     expect(page.locator('.netHit[data-host="vermanhwa.com"]')).to_have_count(2,timeout=22000)
+    expect(page.locator('.netHit[data-host="manwhas.net"]')).to_have_count(1,timeout=22000)
+    net_cover=page.locator('.netHit[data-host="manwhas.net"] .cover')
+    net_cover.scroll_into_view_if_needed()
+    expect(net_cover.locator('img')).to_have_js_property('naturalWidth',500,timeout=15000)
     assert any('api.manhwaweb.com/manhwa/library?buscar=Atlas&page=1' in x for x in requests)
     assert 'https://vermanhwa.com/buscar?q=Atlas' in requests
     assert not any('mangadex.org' in x or 'manwhaweb.com' in x or 'vermanwha.com' in x for x in requests)
-    assert page.locator('.netHit').first.get_attribute('data-host') in ('vermanhwa.com','www.manhwaweb.com')
+    assert page.locator('.netHit').first.get_attribute('data-host') in ('vermanhwa.com','www.manhwaweb.com','manwhas.net')
     assert not any('/chapters/see_new/' in x for x in requests),requests
     # The title opens directly; no need to select a source or manually scroll through chapters.
     page.locator('.resultGroup > .netHit').first.click()

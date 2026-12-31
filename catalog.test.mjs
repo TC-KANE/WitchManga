@@ -97,7 +97,8 @@ test('transport limits concurrency and does not hammer a blocked resource',async
 })
 
 test('preferred domains active; misspellings and MangaDex withdrawn',()=>{
- for(const host of ['www.manhwaweb.com','vermanhwa.com'])assert.ok(preferredHost(host)&&siteFor(host))
+ for(const host of ['www.manhwaweb.com','vermanhwa.com','manwhas.net','www.manwhas.net'])assert.ok(preferredHost(host)&&siteFor(host))
+ assert.equal(catalogURL(siteFor('manwhas.net'),'es','Atlas'),'https://manwhas.net/')
  for(const host of ['mangadex.org','api.mangadex.org','manwhaweb.com','vermanwha.com'])assert.ok(retiredHost(host)&&!siteFor(host))
  assert.match(catalogURL(siteFor('manhwaweb.com'),'es','Mi título'),/library\?buscar=Mi\+t%C3%ADtulo/)
  configureCatalog({'manhwaweb.com':'/'})

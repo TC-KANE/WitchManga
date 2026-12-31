@@ -55,7 +55,7 @@ async function pages(b,c,{adult:allow,force,...options}){
   if(!d.pages.length){
    parsed.delete([c.lang,allow,c.id,'chapter'].join('|'))
    const code=d.restricted?'SOURCE_RESTRICTED':d.partial?'PARTIAL_PAGES':'EMPTY_PAGES'
-   const message=d.restricted?'El capítulo requiere acceso en el visor del sitio.':d.partial?'El sitio solo entrega una vista previa. Abrí el capítulo completo en su visor.':d.diagnostics.readerImages?'El lector del sitio no entregó una lista de imágenes reconocible.':'No se encontraron imágenes de lectura en el HTML recibido.'
+   const message=d.restricted?'El capítulo requiere acceso en el visor del sitio.':d.partial?'La lista de páginas no coincide con la numeración o el total declarado.':d.diagnostics.readerImages?'El lector del sitio no entregó una lista de imágenes reconocible.':'No se encontraron imágenes de lectura en el HTML recibido.'
    throw Object.assign(Error(message),{code,stage:'extracción HTML',details:d.diagnostics})
   }
   if(new URL(c.id).hostname==='www.moarmanga.com'){
@@ -64,7 +64,7 @@ async function pages(b,c,{adult:allow,force,...options}){
     c[dir]=adjacent?{...adjacent,next:undefined,prev:undefined}:undefined
    }
   }
-  return d.pages
+  return d.uncertain?Object.assign(d.pages,{uncertain:true}):d.pages
 
 }
 export function parsedRetry(c,allow){parsed.delete([c.lang,allow,c.id,"chapter"].join("|"));clearRequest('web:'+c.id)}
