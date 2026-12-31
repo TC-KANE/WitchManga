@@ -54,11 +54,3 @@ export async function visit(value){
   if(!r.ok)throw Error('No se pudo abrir el navegador.')
  }else window.open(u.href,'_blank','noopener,noreferrer')
 }
-// The site viewer uses the ordinary browser session; no extraction, request
-// header rewriting, or interaction with its document from the library.
-export async function visitReader(value){
- const url=publicLink(value)
- if(!url)throw Error('Enlace de lectura no válido.')
- if(window.DeviceBooks?.siteViewer)return DeviceBooks.siteViewer(url)
- return visit(url)
-}

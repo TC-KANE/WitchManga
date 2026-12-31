@@ -50,7 +50,7 @@ export function browse({el,action,select,dialog,modal,prefs,books,chapterList,su
   const data=el('div','','sourceData')
   for(const site of directSites.filter(s=>enabled(s,prefs)).sort((a,b)=>sourcePriority(b.domain)-sourcePriority(a.domain)||health(b.domain).score-health(a.domain).score)){
    const row=el('div'),h=health(site.domain)
-   row.append(el('b',site.name+(site.adult?' +18':'')),el('small',[site.external?'Visor oficial':h.label,h.ms?h.ms+' ms':'',h.at?new Date(h.at).toLocaleString('es-AR'):''].filter(Boolean).join(' · ')))
+   row.append(el('b',site.name+(site.adult?' +18':'')),el('small',[site.external?'Sin lectura interna':h.label,h.ms?h.ms+' ms':'',h.at?new Date(h.at).toLocaleString('es-AR'):''].filter(Boolean).join(' · ')))
    data.append(row)
   }
   const status=el('p','Resultados de las consultas de este dispositivo durante los últimos siete días. Una respuesta no garantiza que todas las páginas estén disponibles.')

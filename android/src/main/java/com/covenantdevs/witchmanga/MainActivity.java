@@ -153,24 +153,7 @@ public final class MainActivity extends Activity {
    Uri uri=Uri.parse(href);
    if("https".equals(uri.getScheme())&&uri.getHost()!=null)runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception ignored){notifyUser("No se encontró navegador.");}});
   }
-  // Browser-managed Custom Tab: no injected JavaScript, local bridge, custom
-  // headers, or copying of cookies. The site controls its own reading session.
-  @JavascriptInterface public void siteViewer(String href){
-   Uri uri=Uri.parse(href);
-   if(!"https".equals(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null||uri.getPort()!=-1||!uri.getHost().matches("[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}")||href.length()>8192)return;
-   runOnUiThread(()->{
-    try{
-     Intent intent=new Intent(Intent.ACTION_VIEW,uri);
-     intent.addCategory(Intent.CATEGORY_BROWSABLE);
-     Bundle extras=new Bundle();
-     extras.putBinder("android.support.customtabs.extra.SESSION",null);
-     extras.putInt("android.support.customtabs.extra.TOOLBAR_COLOR",0xff181b22);
-     extras.putInt("android.support.customtabs.extra.TITLE_VISIBILITY",1);
-     intent.putExtras(extras);
-     startActivity(intent);
-    }catch(Exception ignored){notifyUser("No se encontró navegador.");}
-   });
-  }
+
  }
  // Library copies use only content hashes as names.
  public final class ReaderFiles {

@@ -21,7 +21,7 @@ test('adapter identity, publisher precedence, and no false fallthrough',async()=
  assert.equal((await core.resolve({url:book.url},context))[0].source,'Native')
  await assert.rejects(core.chapters({...book,source:'Unknown'},context),/no compatible/)
  assert.deepEqual(await core.chapters({...book,url:'https://publisher.test/title'},context),[])
- await assert.rejects(core.pages({...book,url:'https://publisher.test/title'},chapter,context),/visor/)
+ await assert.rejects(core.pages({...book,url:'https://publisher.test/title'},chapter,context),/lectura interna/)
  assert.equal(f.other,0)
 })
 test('coalescing, fresh cache, and forced refresh',async()=>{
@@ -76,7 +76,7 @@ test('cache bounded by size and retention',async()=>{
 })
 test('pages reject external, unavailable and restricted chapters',async()=>{
  const f=fixture()
- for(const change of [{external:'https://other.test/c'},{inferred:true},{locked:true}])await assert.rejects(f.core.pages(book,{...chapter,...change},f.context),/visor/)
+ for(const change of [{external:'https://other.test/c'},{inferred:true},{locked:true}])await assert.rejects(f.core.pages(book,{...chapter,...change},f.context),/lectura interna/)
  await assert.rejects(f.core.pages({...book,adult:true},chapter,f.context),/restringido/)
  assert.deepEqual(await f.core.pages(book,chapter,f.context),['https://example.test/page.jpg'])
 })

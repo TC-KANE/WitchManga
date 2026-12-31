@@ -26,7 +26,7 @@ test('health ranking records only domain-level aggregate data',()=>{
  const a={url:'https://a.test/book/private',score:110},b={url:'https://b.test/book/private',score:110}
  noteResponse(a.url,403,250);noteResponse(b.url,200,500)
  assert.equal(ranked([a,b])[0],b)
- assert.match(health('a.test').label,/visor/)
+ assert.match(health('a.test').label,/restringido/)
  noteIssue(b.url,'Página privada dañada')
  assert.doesNotMatch([...storage.values()].join(''),/private|privada/)
  clearHealth()
@@ -61,7 +61,7 @@ test('coverage counts unique chapter numbers, selected language, and real links 
  rows.more=true
  assert.deepEqual(chapterEvidence(rows,'en'),{internal:1,external:0,partial:true})
  const small={evidence:{internal:3}},large={evidence:{internal:80}},blocked={evidence:{blocked:true}},unknown={},external={evidence:{external:200}}
- assert.deepEqual(sourceOrder([small,blocked,unknown,large,external]),[large,small,external,unknown,blocked])
+ assert.deepEqual(sourceOrder([small,blocked,unknown,large,external]),[large,small,unknown,external,blocked])
 })
 test('official external catalogue entries are distinguished from integrated readers',()=>{
  assert.equal(siteFor('www.tappytoon.com').external,true)
@@ -162,6 +162,6 @@ test('empty extraction and image denial do not produce the same health state',()
  noteIssue(a,Object.assign(Error('No se encontraron imágenes de lectura'),{code:'EMPTY_PAGES',stage:'extracción HTML'}))
  assert.equal(health('fiction.example').label,'Error en páginas')
  noteIssue(a,Object.assign(Error('Acceso restringido'),{status:403,stage:'imagen'}))
- assert.equal(health('fiction.example').label,'Usá el visor del sitio')
+ assert.equal(health('fiction.example').label,'Acceso restringido al lector')
  clearHealth()
 })

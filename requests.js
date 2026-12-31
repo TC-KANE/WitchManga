@@ -30,7 +30,7 @@ function pump(){
  }
 }
 function error(status){
- const e=new Error(([401,403].includes(status)?'El sitio restringió el acceso. Abrí su visor o elegí otra fuente.':status===404||status===410?'El enlace ya no está disponible.':status===429?'La fuente limitó las consultas. Esperá unos minutos.':'Fuente no disponible. Verificá la conexión o volvé a intentar.'))
+ const e=new Error(([401,403].includes(status)?'La fuente restringió el acceso a WitchManga.':status===404||status===410?'El enlace ya no está disponible.':status===429?'La fuente limitó las consultas. Esperá unos minutos.':'Fuente no disponible. Verificá la conexión o volvé a intentar.'))
  e.status=status;return e
 }
 async function execute({url,controller,ttl}){

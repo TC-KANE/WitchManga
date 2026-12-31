@@ -716,3 +716,6 @@ body[data-w4] #searchFilters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8
 .suggestFallback .origin{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
 .suggestFallback .cover{display:none}
 .suggestFallback .hidePick{margin:0 3px 0 0;width:38px;min-height:44px;justify-self:end;border:0;background:transparent;color:var(--muted)}
+
+/* Una página con acceso rechazado no es un botón de reintento. */
+.panelImage.failed.denied{cursor:default;color:var(--muted)}

@@ -64,3 +64,14 @@ test('cover requests are deduplicated, bounded to two at once and denied images 
  await assert.rejects(load('https://example.test/blocked'),e=>e.status===403)
  assert.equal(denials,1)
 })
+
+test('a denied image remains denied during the same session, even on manual refresh',async()=>{
+ let hits=0
+ const pool=createImagePool({fetcher:async u=>{hits++;return u.endsWith('blocked')?new Response('',{status:403}):good()}})
+ await assert.rejects(pool.load('https://img.example.test/blocked'),e=>e.status===403)
+ await assert.rejects(pool.load('https://img.example.test/blocked',{force:true}),e=>e.status===403)
+ assert.equal(hits,1)
+ // Do not mark otherwise accessible images on this host as denied.
+ assert.equal((await pool.load('https://img.example.test/public')).type,'image/png')
+ assert.equal(hits,2)
+})

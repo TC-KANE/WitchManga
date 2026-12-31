@@ -41,7 +41,7 @@ export function health(host){
  const {ms,status,ratio,at}=item
  const chapter=Date.now()-item.checked<86400000?item.chapter:null
  const state=status==='ok'?chapter||status:status
- const label=({visor:'Usá el visor del sitio',unavailable:'Última consulta fallida',timeout:'Tiempo agotado',limit:'Límite de consultas',pages:'Error en páginas'})[state]||
+ const label=({visor:'Acceso restringido al lector',unavailable:'Última consulta fallida',timeout:'Tiempo agotado',limit:'Límite de consultas',pages:'Error en páginas'})[state]||
    (ms>4500?'Respuesta lenta':chapter==='ok'?'Imagen de lectura comprobada':'Respondió')
  const score=Math.round((ratio-.5)*22)+(chapter==='ok'?6:chapter?-10:0)-(ms>4500?5:0)
  return {label,score,at,ms}

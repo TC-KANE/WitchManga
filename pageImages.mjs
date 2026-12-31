@@ -49,7 +49,7 @@ const delay=(ms,signal)=>new Promise((resolve,reject)=>{
 export const refreshable=e=>[404,410].includes(e?.status)
 export function createImagePool({fetcher=globalThis.fetch,limit=3,timeout=18000,offline=()=>false,maxImageBytes=MAX,cacheBytes=32*1024*1024,cacheEntries=24}={}){
  let running=0
- const waiting=[],cooldown=new Map(),cache=new Map()
+ const waiting=[],cooldown=new Map(),denied=new Map(),cache=new Map()
  let bytes=0
  const MAX_CACHE=cacheBytes
  function forget(url){const prior=cache.get(url);if(prior){cache.delete(url);bytes-=prior.blob.size}}
@@ -74,6 +74,9 @@ export function createImagePool({fetcher=globalThis.fetch,limit=3,timeout=18000,
    if(offline())throw failure('Modo sin conexión.')
    const domain=host(job.url)
    if(cooldown.get(domain)>Date.now())throw failure('La fuente limitó las consultas. Esperá unos minutos.',429)
+   const refusal=denied.get(job.url)
+   if(refusal?.until>Date.now())throw refusal.error
+   if(refusal)denied.delete(job.url)
    const prior=cache.get(job.url)
    if(!job.force&&prior?.until>Date.now()){
     cache.delete(job.url);cache.set(job.url,prior);return prior.blob
@@ -91,6 +94,10 @@ export function createImagePool({fetcher=globalThis.fetch,limit=3,timeout=18000,
    }catch(e){
     if(job.signal?.aborted)throw abort()
     if(e&&typeof e==='object'){e.stage||='imagen';e.requestHost=domain}
+    if([401,403].includes(e?.status)){
+     if(denied.size>=96)denied.delete(denied.keys().next().value)
+     denied.set(job.url,{error:e,until:Date.now()+120000})
+    }
     if(e?.status===429&&domain){if(cooldown.size>=64)cooldown.delete(cooldown.keys().next().value);cooldown.set(domain,Date.now()+60000)}
     // Never retry authentication, restrictions, rate limits, or invalid bytes.
     const retryable=e?.name==='AbortError'||e instanceof TypeError||[408,500,502,503,504].includes(e?.status)

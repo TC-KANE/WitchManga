@@ -32,7 +32,7 @@ export async function webBook(raw,lang,allow,kind,hit={},ctx={}){
  const host=new URL(url).hostname
  if(!allow&&(siteFor(host)?.adult||adultHost(host)))throw Error('Contenido restringido.')
  const b={url,ref:url,source:'Web',title:bestTitle(url,'',hit.title),kind:kind||'Manga',author:host,poster:hit.poster||'',adult:!!hit.adult,edition:hit.edition||'und',titleProvisional:!!hit.titleProvisional||!hit.title||hit.title.includes(' · Abrir enlace')}
- if(siteFor(host)?.external){b.externalOnly=true;b.issue='La lectura se realiza en el visor oficial de esta fuente.';return [b,[]]}
+ if(siteFor(host)?.external){b.externalOnly=true;b.issue='Esta fuente no ofrece capítulos compatibles con el lector interno.';return [b,[]]}
  try{
   const d=await webData(url,lang,allow,ctx)
   Object.assign(b,{title:bestTitle(url,d.title,hit.title),description:d.description,adult:b.adult||d.adult,edition:d.language==='und'?b.edition:d.language,poster:d.poster?'web:'+d.poster:b.poster,titleProvisional:!d.title&&(!hit.title||!!hit.titleProvisional)})
@@ -59,7 +59,7 @@ async function pages(b,c,{adult:allow,force,...options}){
   if(!d.pages.length){
    parsed.delete([c.lang,allow,c.id,'chapter'].join('|'))
    const code=d.restricted?'SOURCE_RESTRICTED':d.partial?'PARTIAL_PAGES':'EMPTY_PAGES'
-   const message=d.restricted?'El capítulo requiere acceso en el visor del sitio.':d.partial?'La lista de páginas no coincide con la numeración o el total declarado.':d.diagnostics.readerImages?'El lector del sitio no entregó una lista de imágenes reconocible.':'No se encontraron imágenes de lectura en el HTML recibido.'
+   const message=d.restricted?'La fuente restringió el acceso al capítulo.':d.partial?'La lista de páginas no coincide con la numeración o el total declarado.':d.diagnostics.readerImages?'El lector del sitio no entregó una lista de imágenes reconocible.':'No se encontraron imágenes de lectura en el HTML recibido.'
    throw Object.assign(Error(message),{code,stage:'extracción HTML',details:d.diagnostics})
   }
   if(new URL(c.id).hostname==='www.moarmanga.com'){

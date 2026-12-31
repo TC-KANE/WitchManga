@@ -105,7 +105,7 @@ export class SourceEngine{
   this.guard(b,ctx)
   if(this.isOffline())throw offlineError()
   const a=this.adapterFor(b)
-  if(!a.pages||c.external||c.locked||c.inferred||b.externalOnly)throw Error('Este capítulo se lee en el visor oficial o no está disponible.')
+  if(!a.pages||c.external||c.locked||c.inferred||b.externalOnly)throw Error('Este capítulo no está disponible para lectura interna.')
   if(!validChapter(c)||!acceptLanguage(ctx.lang,c.lang))throw Error('Capítulo inválido o en otro idioma.')
   const pageKey=JSON.stringify([a.id,b.ref||b.url,c.id,ctx.lang,ctx.adult])
   const cached=this.pageLists.get(pageKey)

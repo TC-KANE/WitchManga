@@ -34,7 +34,7 @@ export function chapterEvidence(rows,lang){
 export function sourceOrder(rows){
  // Prefer the most internally listed chapters of the same title and edition.
  // Unknown results and inferred counts are never treated as confirmed coverage.
- const quality=r=>r.evidence?.readable?5:r.evidence?.blocked?-1:r.evidence?.internal?3:r.evidence?.external?2:r.evidence?0:1
+ const quality=r=>r.evidence?.readable?5:r.evidence?.blocked?-2:r.evidence?.internal?3:r.evidence?.external||r.externalOnly?-1:r.evidence?0:1
  return [...rows].sort((a,b)=>quality(b)-quality(a)||preferred(b)-preferred(a)||(b.evidence?.internal||0)-(a.evidence?.internal||0)||(b.evidence?.external||0)-(a.evidence?.external||0))
 }
 export function evidenceLabel(e){
@@ -44,6 +44,6 @@ export function evidenceLabel(e){
  if(e.blocked)return 'Acceso restringido'
  if(e.internal&&e.readable===false)return e.internal+' cap. listados · páginas sin comprobar'
  if(e.internal)return (e.partial?'Al menos ':'')+e.internal+' cap. listados'
- if(e.external)return e.external+' cap. en visor'
+ if(e.external)return e.external+' cap. sin lectura interna'
  return 'Sin capítulos verificados'
 }

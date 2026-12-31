@@ -1,4 +1,5 @@
 import {localStorage} from './space'
+import {remoteChapter} from './readerMode.mjs'
 // One chapter at a time. Explicit requests survive restarts but never resume
 // unattended on a different connection.
 export function chapterQueue({books,transfer,prefs,el,action,dialog,toast,save,remove}){
@@ -6,10 +7,10 @@ export function chapterQueue({books,transfer,prefs,el,action,dialog,toast,save,r
  let jobs=[],running=null,paused=true,failed=[],update=()=>{}
  try{
   const rows=JSON.parse(localStorage.getItem(key)||'[]')
-  if(Array.isArray(rows))jobs=rows.filter(j=>typeof j?.id==='string'&&typeof j.c?.id==='string'&&!j.c.external)
+  if(Array.isArray(rows))jobs=rows.filter(j=>typeof j?.id==='string'&&typeof j.c?.id==='string'&&remoteChapter(null,j.c))
  }catch{}
  const visible=b=>b&&(!b.adult||prefs.adult)
- const usable=j=>visible(books.get(j.id))
+ const usable=j=>visible(books.get(j.id))&&remoteChapter(books.get(j.id),j.c)
  function persist(){
   try{localStorage.setItem(key,JSON.stringify(jobs))}catch{toast('Sin espacio para guardar la cola al cerrar.')}
   update()
@@ -17,7 +18,7 @@ export function chapterQueue({books,transfer,prefs,el,action,dialog,toast,save,r
  function enqueue(b,rows){
   const ids=new Set(jobs.filter(j=>j.id===b.id).map(j=>j.c.id))
   for(const c of rows){
-   if(c.external||ids.has(c.id)||b.offline?.[c.id])continue
+   if(!remoteChapter(b,c)||ids.has(c.id)||b.offline?.[c.id])continue
    ids.add(c.id)
    jobs.push({id:b.id,c:{...c,next:undefined,prev:undefined}})
   }
@@ -49,7 +50,7 @@ export function chapterQueue({books,transfer,prefs,el,action,dialog,toast,save,r
  }
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)drain()})
  function batch(b,entries,saveTitle,back){
-  const available=entries.filter(c=>!c.external&&!b.offline?.[c.id])
+  const available=entries.filter(c=>remoteChapter(b,c)&&!b.offline?.[c.id])
   const selected=el('div','','queueFields'),count=el('small')
   if(!available.length)return manager(back)
   const start=el('select'),end=el('select'),volume=el('select')
