@@ -1513,7 +1513,7 @@ async function readChapter(b,c,location,continuous=false,force=false){
   b.chapter=c;b.count=panels.length;b.time=Date.now();if(statusOf(b)!=='done'){b.state='current';b.finished=false}
   b.history||={}
   b.history[c.id]={chapter:{...c,next:undefined,prev:undefined},time:b.time,done:!!b.history[c.id]?.done}
-  $('title').textContent=b.title+' · '+c.label+' · '+(credit===c.credit?b.source+' · ':'')+credit
+  $('title').textContent=b.title+' · '+c.label+' · '+(credit===c.credit?(b.source==='Kotatsu'?'WitchEngine':b.source)+' · ':'')+credit
   $('home').hidden=true;$('reader').hidden=false;modal.removeEventListener('close',cancel);if(modal.open)modal.close();configureBook()
   await show(page,offset)
   if(credit!==c.credit)toast('Fuente alternativa · '+credit)
@@ -1651,8 +1651,13 @@ function trackStrip(){
    if(column.children[mid].offsetTop<=top)i=mid
    else hi=mid
   }
+  // At the end of a strip, scrolling is clamped before the final panel can
+  // reach the top. Preserve its actual reading position instead of regressing
+  // to the preceding panel on resume or saving progress.
+  const maxScroll=view.scrollHeight-view.clientHeight
+  if(maxScroll>2&&view.scrollTop>=maxScroll-3&&column.lastElementChild?.querySelector('img')?.naturalWidth)i=column.children.length-1
   const row=column.children[i]
-  active.offset=Math.max(0,(top-1-row.offsetTop)/Math.max(1,row.offsetHeight))
+  active.offset=Math.max(0,Math.min(1,(top-1-row.offsetTop)/Math.max(1,row.offsetHeight)))
   if(active.page!==i+1){active.page=i+1;syncPosition()}else queueProgress(active)
  })
 }
