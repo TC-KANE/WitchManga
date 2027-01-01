@@ -34,7 +34,7 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 function softEnter(node){if(!reducedMotion.matches&&node?.animate){node.getAnimations?.().filter(a=>a.id==='w4-content').forEach(a=>a.cancel());const a=node.animate([{opacity:.72,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:150,easing:'cubic-bezier(.2,.75,.25,1)'});a.id='w4-content'}}
 function dialog(...children){const already=modal.open;modal.classList.remove('series','loadingSeries');details.replaceChildren(...children);if(!already)modal.showModal();else softEnter(details);modal.scrollTop=0}
 $('close').onclick=()=>modal.close()
-$('help').onclick=()=>dialog(el('h2','WitchManga 2.2.9'),el('small','Powered By The Covenant · WitchUI 4'),el('p','Escribí un título en Inicio para buscar en Internet y en tu lista. En Filtros podés indicar uno o varios sitios. Mantené presionada una portada o hacé clic derecho para cambiar su categoría o estado.'),el('p','La rueda de ajustes permite elegir lectura vertical, de izquierda a derecha o al estilo manga. Tocá para ocultar los controles. Guardá capítulos con la flecha de descarga para leer sin conexión.'),action('Probar lector interno · Pepper & Carrot',()=>chapterList(pepper,undefined,true)),action('Exportar anotaciones y progreso',backup),el('small','Fuentes y traducciones acreditadas en cada capítulo. Consultas y retiros · contacto@covenantdevs.com'))
+$('help').onclick=()=>dialog(el('h2','WitchManga 2.2.10'),el('small','Powered By The Covenant · WitchUI 4'),el('p','Escribí un título en Inicio para buscar en Internet y en tu lista. En Filtros podés indicar uno o varios sitios. Mantené presionada una portada o hacé clic derecho para cambiar su categoría o estado.'),el('p','La rueda de ajustes permite elegir lectura vertical, de izquierda a derecha o al estilo manga. Tocá para ocultar los controles. Guardá capítulos con la flecha de descarga para leer sin conexión.'),action('Probar lector interno · Pepper & Carrot',()=>chapterList(pepper,undefined,true)),action('Exportar anotaciones y progreso',backup),el('small','Fuentes y traducciones acreditadas en cada capítulo. Consultas y retiros · contacto@covenantdevs.com'))
 const books=new Map(),covers=new Map()
 let active,book,epoch=0,busy=false,available=true
 const key=b=>'witchmanga:'+b.id
@@ -781,7 +781,7 @@ function settings(){
    details.append(summary,action('Ir a página '+failed[0],()=>{modal.close();show(failed[0],0)}))
    const retry=[...view.querySelectorAll('img.failed:not(.denied)')]
    if(retry.length)details.append(action('Reintentar páginas visibles · '+retry.length,()=>{modal.close();retry.forEach(img=>img.click())}))
-   const diagnostic=['WitchManga 2.2.9',active.source,active.url?new URL(active.url).hostname:'local',active.chapter?.label,
+   const diagnostic=['WitchManga 2.2.10',active.source,active.url?new URL(active.url).hostname:'local',active.chapter?.label,
     ...failed.map(page=>{const e=book.failedInfo?.get(page);return 'Página '+page+' · '+[e?.requestHost,e?.status||e?.code||'ERROR',e?.message||'Imagen no disponible'].filter(Boolean).join(' · ')})].filter(Boolean).join('\n')
    details.append(action('Copiar diagnóstico de páginas',async()=>{
     try{await navigator.clipboard.writeText(diagnostic);toast('Diagnóstico copiado.')}
@@ -1725,7 +1725,7 @@ async function readChapter(b,c,location,continuous=false,force=false){
    details.append(alternative(b))
    details.append(action('Ver capítulos',()=>chapterList(b)))
    const safeCounts=e.details?Object.entries(e.details).filter(([,v])=>Number.isFinite(v)).map(([k,v])=>k+'='+v).join(', '):''
-   const diagnostic=['WitchManga 2.2.9',new URL(b.url).hostname,b.source,c.label,e.stage||'lectura',e.requestHost?'servidor '+e.requestHost:null,e.code||e.status||'ERROR',safeCounts,e.message].filter(Boolean).join(' · ')
+   const diagnostic=['WitchManga 2.2.10',new URL(b.url).hostname,b.source,c.label,e.stage||'lectura',e.requestHost?'servidor '+e.requestHost:null,e.code||e.status||'ERROR',safeCounts,e.message].filter(Boolean).join(' · ')
    details.append(el('small',diagnostic),action('Copiar diagnóstico',async()=>{
     try{await navigator.clipboard.writeText(diagnostic);toast('Diagnóstico copiado.')}
     catch{const field=el('textarea');field.value=diagnostic;field.readOnly=true;details.append(field);field.select();toast('Copiá el diagnóstico seleccionado.')}

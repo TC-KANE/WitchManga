@@ -26,13 +26,13 @@ jobs:
           fi
       - run: npm run apk
       - name: Bundle corresponding source
-        run: git archive --format=tar.gz --prefix=WitchManga/ HEAD > WitchManga-2.2.9-source.tar.gz
+        run: git archive --format=tar.gz --prefix=WitchManga/ HEAD > WitchManga-2.2.10-source.tar.gz
       - uses: actions/upload-artifact@v6
         with:
           name: WitchManga-Android
           path: |
             WitchManga.apk
-            WitchManga-2.2.9-source.tar.gz
+            WitchManga-2.2.10-source.tar.gz
           if-no-files-found: error
       - run: cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" apksigner.jar
       - uses: actions/upload-artifact@v6
