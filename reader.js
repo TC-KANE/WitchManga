@@ -1638,7 +1638,7 @@ async function readChapter(b,c,location,continuous=false,force=false){
    try{
     if(warmed&&index===0){
      try{const ready=await warmed.take(items[index],controller.signal);if(ready)return ready}
-     catch(e){if(![408,500,502,503,504].includes(e.status)||controller.signal.aborted)throw e;return firstPanel(items[index],controller.signal,true)}
+     catch(e){if(![408,500,502,503,504].includes(e.status)||controller.signal.aborted)throw e;return await firstPanel(items[index],controller.signal,true)}
     }
     return await firstPanel(items[index],controller.signal,force)
    }catch(e){

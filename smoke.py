@@ -233,7 +233,11 @@ with sync_playwright() as p:
  assert set(t.locator('.netHit').evaluate_all('els=>els.map(el=>el.dataset.host)'))=={'castellano.test','unknown.test'}
  click('.netHit[data-host="castellano.test"]');click('.episode b:has-text("Chapter 3")')
  expect(t.locator('#total')).to_have_text('de 2')
- expect(t.locator('.strip img').last).to_have_js_property('naturalWidth',650)
+ # The current page now mounts synchronously and the observer mounts
+ # neighbors afterwards. Assert the actual second page, not the last of a
+ # briefly incomplete list of mounted elements.
+ expect(t.locator('.strip img[data-page="1"]')).to_have_js_property('naturalWidth',650)
+ expect(t.locator('.strip img[data-page="2"]')).to_have_js_property('naturalWidth',650)
  assert 'https://images.test/dir/first.webp' in requests and 'https://images.test/dir/second.webp' in requests
  click('#chapters');click('.episode b:has-text("Chapter 4")')
  check('#details button:has-text("Reintentar")')
