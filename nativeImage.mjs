@@ -7,7 +7,7 @@ export function imageStatusError(status,host){
  const message=[401,403].includes(status)?'Acceso restringido por la fuente.':status===429?'La fuente limitó las consultas. Esperá unos minutos.':[404,410].includes(status)?'La imagen ya no está disponible.':status===413?'La imagen supera el límite de tamaño.':status===415?'La fuente no entregó una imagen de lectura válida.':status?'La fuente no pudo entregar la imagen.':'No se pudo mostrar la imagen. Esperá unos segundos antes de reintentar.'
  return Object.assign(Error(message),{status,code,stage:'imagen',requestHost:host})
 }
-export function createNativeImages({offline=()=>false,limit=4,backgroundLimit=2,timeout=35000,retryDelay=500,now=Date.now,statusFor=(url,start)=>{
+export function createNativeImages({offline=()=>false,limit=4,backgroundLimit=2,timeout=35000,retryDelay=500,now=()=>Date.now(),statusFor=(url,start)=>{
  try{const address=new URL(url,location.href).searchParams.get('url');const native=globalThis.WitchDevice?.imageStatus?.(address,performance.timeOrigin+start);if(native)return native}catch{}
  const entries=performance.getEntriesByName(new URL(url,location.href).href,'resource')
  return entries.filter(e=>e.startTime>=start-1).at(-1)?.responseStatus||0

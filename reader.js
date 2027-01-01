@@ -768,6 +768,12 @@ function settings(){
    details.append(summary,action('Ir a página '+failed[0],()=>{modal.close();show(failed[0],0)}))
    const retry=[...view.querySelectorAll('img.failed:not(.denied)')]
    if(retry.length)details.append(action('Reintentar páginas visibles · '+retry.length,()=>{modal.close();retry.forEach(img=>img.click())}))
+   const diagnostic=['WitchManga 2.2.7',active.source,active.url?new URL(active.url).hostname:'local',active.chapter?.label,
+    ...failed.map(page=>{const e=book.failedInfo?.get(page);return 'Página '+page+' · '+[e?.requestHost,e?.status||e?.code||'ERROR',e?.message||'Imagen no disponible'].filter(Boolean).join(' · ')})].filter(Boolean).join('\n')
+   details.append(action('Copiar diagnóstico de páginas',async()=>{
+    try{await navigator.clipboard.writeText(diagnostic);toast('Diagnóstico copiado.')}
+    catch{const field=el('textarea');field.value=diagnostic;field.readOnly=true;details.append(field);field.select();toast('Copiá el diagnóstico seleccionado.')}
+   }))
   }
   details.append(action('Descargas y almacenamiento',()=>downloads.manager(settings)))
  }

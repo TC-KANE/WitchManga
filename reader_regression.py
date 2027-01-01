@@ -179,6 +179,10 @@ with sync_playwright() as pw:
     go(3)
     expect(failed).to_have_class('panelImage failed')
     assert counts['/r3.png']==n,counts
+    recovery.locator('#theme').click()
+    expect(recovery.get_by_role('button',name='Copiar diagnóstico de páginas')).to_be_visible()
+    expect(recovery.locator('#details')).to_contain_text('Páginas con error · 1')
+    recovery.get_by_role('button',name='Listo',exact=True).click()
     repaired=True
     recovery.evaluate("""() => {const original=Date.now.bind(Date);Date.now=()=>original()+31000}""")
     failed.click()
