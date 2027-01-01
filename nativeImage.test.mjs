@@ -50,3 +50,48 @@ test('manual retry of a known missing image is allowed after ordinary recovery',
  await pool.load(next,route,{force:true})
  assert.equal(next.requests,1);assert.equal(next.naturalWidth,500);assert.equal(pool.failure(route),undefined)
 })
+
+test('confirmed temporary HTTP failure retries once, same URL, and recovers',async()=>{
+ const pool=createNativeImages({statusFor:()=>503,retryDelay:1}),img=new Picture('error')
+ img.addEventListener('error',()=>{img.result='load'},{once:true})
+ await pool.load(img,route)
+ assert.equal(img.requests,2);assert.equal(img.src,route);assert.equal(img.naturalWidth,500)
+})
+test('unknown failure has no automatic retry; explicit same URL can recover after cooldown',async()=>{
+ let clock=0
+ const pool=createNativeImages({statusFor:()=>0,now:()=>clock}),img=new Picture('error'),next=new Picture('load')
+ await assert.rejects(pool.load(img,route),e=>e.code==='IMAGE_UNCONFIRMED')
+ assert.equal(img.requests,1)
+ await assert.rejects(pool.load(next,route,{force:true}),e=>e.code==='IMAGE_UNCONFIRMED')
+ clock=31000
+ await pool.load(next,route,{force:true})
+ assert.equal(next.requests,1)
+})
+test('active page outranks preloads and covers; preloads retain FIFO order',async()=>{
+ const pool=createNativeImages({limit:1}),seen=[]
+ class Tracked extends Picture{
+  constructor(label){super('load');this.label=label}
+  set src(v){seen.push(this.label);super.src=v}
+  get src(){return super.src}
+ }
+ const jobs=['running','preload1','cover','preload2','visible','preload3'].map(label=>new Tracked(label))
+ const [a,b,c,d,e,f]=jobs
+ const tasks=[pool.load(a,route),pool.load(b,route),pool.load(c,route,{background:true}),pool.load(d,route),pool.load(e,route),pool.load(f,route)]
+ pool.promote(e)
+ await Promise.all(tasks)
+ assert.deepEqual(seen,['running','visible','preload1','preload2','preload3','cover'])
+})
+test('timeout reads a known denial without retry and keeps denial sticky',async()=>{
+ class Silent extends Picture{set src(v){this.url=v;this.requests++}get src(){return this.url}}
+ const pool=createNativeImages({timeout:4,statusFor:()=>403}),img=new Silent('error')
+ await assert.rejects(pool.load(img,route),e=>e.status===403)
+ await assert.rejects(pool.load(img,route,{force:true}),e=>e.status===403)
+ assert.equal(img.requests,1)
+})
+test('cancel while waiting for transient retry prevents a second request',async()=>{
+ const pool=createNativeImages({statusFor:()=>502,retryDelay:100}),img=new Picture('error'),ctrl=new AbortController()
+ const promise=pool.load(img,route,{signal:ctrl.signal})
+ setTimeout(()=>ctrl.abort(),10)
+ await assert.rejects(promise,{name:'AbortError'})
+ assert.equal(img.requests,1)
+})

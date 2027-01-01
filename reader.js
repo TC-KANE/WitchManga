@@ -17,6 +17,7 @@ import {autoReader,fitPanel} from './panelTools'
 import {createImagePool,refreshable} from './pageImages.mjs'
 import {createCoverLoader} from './coverLoader.mjs'
 import {createNativeImages} from './nativeImage.mjs'
+import {createPanelRetention} from './panelRetention.mjs'
 import {migrateReaderPrefs,nativeChapter,remoteChapter,accessDenied} from './readerMode.mjs'
 import {zipSync} from 'fflate'
 import {createIcons,House,Bookmark,RefreshCw,UserRound,Plus,CircleCheck,Library,BookOpen,GraduationCap,ArrowLeft,Settings,ChevronRight,ChevronLeft,NotebookPen,X,ShieldCheck,Search,SlidersHorizontal,CircleQuestionMark} from 'lucide'
@@ -32,7 +33,7 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 function softEnter(node){if(!reducedMotion.matches&&node?.animate){node.getAnimations?.().filter(a=>a.id==='w4-content').forEach(a=>a.cancel());const a=node.animate([{opacity:.72,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:150,easing:'cubic-bezier(.2,.75,.25,1)'});a.id='w4-content'}}
 function dialog(...children){const already=modal.open;modal.classList.remove('series','loadingSeries');details.replaceChildren(...children);if(!already)modal.showModal();else softEnter(details);modal.scrollTop=0}
 $('close').onclick=()=>modal.close()
-$('help').onclick=()=>dialog(el('h2','WitchManga 2.2.6'),el('small','Powered By The Covenant · WitchUI 4'),el('p','Escribí un título en Inicio para buscar en Internet y en tu lista. En Filtros podés indicar uno o varios sitios. Mantené presionada una portada o hacé clic derecho para cambiar su categoría o estado.'),el('p','La rueda de ajustes permite elegir lectura vertical, de izquierda a derecha o al estilo manga. Tocá para ocultar los controles. Guardá capítulos con la flecha de descarga para leer sin conexión.'),action('Probar lector interno · Pepper & Carrot',()=>chapterList(pepper,undefined,true)),action('Exportar anotaciones y progreso',backup),el('small','Fuentes y traducciones acreditadas en cada capítulo. Consultas y retiros · contacto@covenantdevs.com'))
+$('help').onclick=()=>dialog(el('h2','WitchManga 2.2.7'),el('small','Powered By The Covenant · WitchUI 4'),el('p','Escribí un título en Inicio para buscar en Internet y en tu lista. En Filtros podés indicar uno o varios sitios. Mantené presionada una portada o hacé clic derecho para cambiar su categoría o estado.'),el('p','La rueda de ajustes permite elegir lectura vertical, de izquierda a derecha o al estilo manga. Tocá para ocultar los controles. Guardá capítulos con la flecha de descarga para leer sin conexión.'),action('Probar lector interno · Pepper & Carrot',()=>chapterList(pepper,undefined,true)),action('Exportar anotaciones y progreso',backup),el('small','Fuentes y traducciones acreditadas en cada capítulo. Consultas y retiros · contacto@covenantdevs.com'))
 const books=new Map(),covers=new Map()
 let active,book,epoch=0,busy=false,available=true
 const key=b=>'witchmanga:'+b.id
@@ -308,6 +309,9 @@ function releasePanel(img){
  img.removeAttribute('src')
 }
 function releaseCarry(){if(carry){releasePanel(carry);carry=null}}
+const stripRetention=createPanelRetention({release:(row,img)=>{
+ if(row.firstElementChild===img){releasePanel(img);img.remove()}
+}})
 const cache=new Map()
 let rendering=false,warmTimer,queued=0
 function discard(key){
@@ -318,7 +322,7 @@ function discard(key){
  for(const url of entry.urls)URL.revokeObjectURL(url)
 }
 function clearPages(){
- stripAnchor=null;stripObserver?.disconnect();stripObserver=null;stripUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));clearTimeout(warmTimer);gesture=null;queued=0;motion.cancel()
+ stripRetention.clear();stripAnchor=null;stripObserver?.disconnect();stripObserver=null;stripUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));clearTimeout(warmTimer);gesture=null;queued=0;motion.cancel()
  for(const key of cache.keys())discard(key)
  for(const img of mountedPanels)releasePanel(img)
 }
@@ -757,8 +761,14 @@ function settings(){
     save(active);modal.close();glide.start();toast('Tocá la página para detenerlo.')
    }))
   }
-  const failed=[...view.querySelectorAll('img.failed')]
-  if(failed.length)details.append(action('Reintentar páginas pendientes · '+failed.length,()=>{modal.close();failed.forEach(img=>img.click())}))
+  const failed=[...(book.failedPages||[])].sort((a,b)=>a-b)
+  if(failed.length){
+   details.append(el('h3','Páginas con error · '+failed.length))
+   const summary=el('small',failed.slice(0,20).join(', ')+(failed.length>20?'…':''))
+   details.append(summary,action('Ir a página '+failed[0],()=>{modal.close();show(failed[0],0)}))
+   const retry=[...view.querySelectorAll('img.failed:not(.denied)')]
+   if(retry.length)details.append(action('Reintentar páginas visibles · '+retry.length,()=>{modal.close();retry.forEach(img=>img.click())}))
+  }
   details.append(action('Descargas y almacenamiento',()=>downloads.manager(settings)))
  }
  if(!active)group('Apariencia')
@@ -1534,14 +1544,14 @@ view.addEventListener('keydown',e=>{
 
 // Remote reading uses the embedded browser's raster decoder directly. The
 // binary transport is reserved for local files / explicit offline downloads.
-async function assignPanel(img,src,{signal,force=false}={}){
+async function assignPanel(img,src,{signal,force=false,priority=false}={}){
  img.panelSource=src
- await browserImages.load(img,imageRoute(src),{signal,force})
+ await browserImages.load(img,imageRoute(src),{signal,force,priority})
  return img
 }
 async function firstPanel(src,signal,force=false){
  const img=new Image();img.decoding='async'
- return assignPanel(img,src,{signal,force})
+ return assignPanel(img,src,{signal,force,priority:true})
 }
 async function renewPanels(source){
  if(!source?.origin||source.local||isOffline())return false
@@ -1625,7 +1635,7 @@ async function readChapter(b,c,location,continuous=false,force=false){
    if(prefs.prune&&previousId!==c.id&&b.offline?.[previousId]?.automatic&&b.history?.[previousId]?.done)downloads.erase(b,previousId)
    b.positions||={};b.positions[b.chapter.id]={page:b.page,offset:b.offset}
   }
-  ++epoch;clearPages();active=b;book={panels,count:panels.length,origin,local:!!local,uncertain:!!panels.uncertain,failedPages:new Set()}
+  ++epoch;clearPages();active=b;book={panels,count:panels.length,origin,local:!!local,uncertain:!!panels.uncertain,failedPages:new Set(),failedInfo:new Map()}
   b.chapter=c;b.count=panels.length;b.time=Date.now();if(statusOf(b)!=='done'){b.state='current';b.finished=false}
   b.history||={}
   b.history[c.id]={chapter:{...c,next:undefined,prev:undefined},time:b.time,done:!!b.history[c.id]?.done}
@@ -1654,17 +1664,18 @@ async function readChapter(b,c,location,continuous=false,force=false){
   if(status.isConnected){
    const blocked=accessDenied(e)
    const limited=e.status===429
-   const noAutomaticRetry=blocked||['PARTIAL_PAGES','IMAGE_UNCONFIRMED'].includes(e.code)
+   const noAutomaticRetry=blocked||e.code==='PARTIAL_PAGES'
    status.textContent=blocked?(e.stage==='imagen'?'La fuente publicó el capítulo, pero el servidor de imágenes rechazó el acceso.':'La fuente rechazó el acceso al capítulo.'):(e.message||'No se pudo abrir el capítulo.')
    if(!noAutomaticRetry&&!limited){
-    parsedRetry(c,prefs.adult)
+    if(e.code!=='IMAGE_UNCONFIRMED')parsedRetry(c,prefs.adult)
+    if(e.code==='IMAGE_UNCONFIRMED')details.append(el('small','Esperá al menos 30 segundos. No se repetirán solicitudes automáticamente.'))
     details.append(action('Reintentar',()=>readChapter(b,c,location,false,true)))
    }
    if(blocked)details.append(el('small','El lector interno no tiene permiso para recibir estas páginas. Tu avance guardado se conserva.'))
    details.append(alternative(b))
    details.append(action('Ver capítulos',()=>chapterList(b)))
    const safeCounts=e.details?Object.entries(e.details).filter(([,v])=>Number.isFinite(v)).map(([k,v])=>k+'='+v).join(', '):''
-   const diagnostic=['WitchManga 2.2.6',new URL(b.url).hostname,b.source,c.label,e.stage||'lectura',e.requestHost?'servidor '+e.requestHost:null,e.code||e.status||'ERROR',safeCounts,e.message].filter(Boolean).join(' · ')
+   const diagnostic=['WitchManga 2.2.7',new URL(b.url).hostname,b.source,c.label,e.stage||'lectura',e.requestHost?'servidor '+e.requestHost:null,e.code||e.status||'ERROR',safeCounts,e.message].filter(Boolean).join(' · ')
    details.append(el('small',diagnostic),action('Copiar diagnóstico',async()=>{
     try{await navigator.clipboard.writeText(diagnostic);toast('Diagnóstico copiado.')}
     catch{const field=el('textarea');field.value=diagnostic;field.readOnly=true;details.append(field);field.select();toast('Copiá el diagnóstico seleccionado.')}
@@ -1679,19 +1690,21 @@ function panelImage(item,page,urls){
  mountedPanels.add(img)
  img.fetchPriority=page===owner.page?'high':'auto';img.decoding='async'
  img.dataset.page=page;img.className='panelImage';img.alt='Página '+page;img.draggable=false
- let denied=false
+ let denied=false,lastError=source.failedInfo?.get(page)
  const failed=error=>{
   if(book!==source||!mountedPanels.has(img))return
-  source.failedPages?.add(page)
-  denied=accessDenied(error)||error?.code==='IMAGE_UNCONFIRMED'||error?.status===429
-  img.alt='Página '+page+(denied?(accessDenied(error)?' · Acceso restringido':' · Imagen no disponible'):' no disponible · Tocá para reintentar')
+  lastError=error
+  source.failedPages?.add(page);source.failedInfo?.set(page,error)
+  denied=accessDenied(error)||error?.status===429
+  img.alt='Página '+page+(denied?(accessDenied(error)?' · Acceso restringido':' · Límite de consultas'):' no disponible · Tocá para reintentar')
   img.title=error?.message||img.alt;img.classList.remove('loading');img.classList.add('failed')
   if(denied){img.removeAttribute('tabindex');img.removeAttribute('role');img.removeAttribute('aria-label');img.classList.add('denied')}
   else{img.tabIndex=0;img.setAttribute('role','button');img.setAttribute('aria-label',img.alt)}
   if(owner?.url)panelIssue(owner.url,error||'imagen')
  }
  const loaded=()=>{
-  source.failedPages?.delete(page)
+  if(source.failedPages?.has(page)&&owner?.url)pageDecoded(owner.url)
+  source.failedPages?.delete(page);source.failedInfo?.delete(page);lastError=null
   denied=false;img.classList.remove('loading','failed','denied');img.alt='Página '+page;img.removeAttribute('title')
   img.removeAttribute('tabindex');img.removeAttribute('role');img.removeAttribute('aria-label')
  }
@@ -1706,7 +1719,8 @@ function panelImage(item,page,urls){
     img.pageBlob=URL.createObjectURL(new Blob([item]));img.src=img.pageBlob;await img.decode()
    }else{
     let src=source.panels[page-1]
-    if(force){await renewPanels(source);src=source.panels[page-1]}
+    // Refresh metadata only for a removed URL, not a slow/failed image.
+    if(force&&refreshable(lastError)){await renewPanels(source);src=source.panels[page-1]}
     if(ctrl.signal.aborted)return
     try{await assignPanel(img,src,{signal:ctrl.signal,priority:page===owner.page,force})}
     catch(e){
@@ -1745,10 +1759,11 @@ function showStrip(page,offset){
    for(const {isIntersecting,target} of entries){
     if(!isIntersecting){
      const img=target.firstElementChild
-     if(img){releasePanel(img);img.remove()}
+     if(img)stripRetention.retain(target,img)
      continue
     }
-    if(target.firstChild)continue
+    stripRetention.reenter(target)
+    if(target.firstChild){if(Number(target.dataset.index)+1===active.page)browserImages.promote(target.firstElementChild);continue}
     const index=Number(target.dataset.index)
     const img=panelImage(src.panels[index],index+1,stripUrls)
     img.onload=()=>{
@@ -1763,6 +1778,7 @@ function showStrip(page,offset){
       view.scrollTop+=anchor.offsetTop-y
       if(anchor===target&&active.offset)view.scrollTop=anchor.offsetTop+active.offset*anchor.offsetHeight
      }
+     stripRetention.update(target,img)
     }
     target.append(img)
     if(img.complete&&img.naturalWidth)img.onload()
@@ -1801,6 +1817,7 @@ function trackStrip(){
   const maxScroll=view.scrollHeight-view.clientHeight
   if(maxScroll>2&&view.scrollTop>=maxScroll-3&&column.lastElementChild?.querySelector('img')?.naturalWidth)i=column.children.length-1
   const row=column.children[i]
+  if(row.firstElementChild)browserImages.promote(row.firstElementChild)
   active.offset=Math.max(0,Math.min(1,(top-1-row.offsetTop)/Math.max(1,row.offsetHeight)))
   if(active.page!==i+1){active.page=i+1;syncPosition()}else queueProgress(active)
  })

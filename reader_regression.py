@@ -118,5 +118,73 @@ with sync_playwright() as pw:
     assert parse_lm('<div class="reader paywall"><noscript><img src="/panels/locked.webp" alt="Página 1"></noscript></div>')['pages']==[]
     assert parse_lm('<main><img src="/online/a.webp" alt="Page 1"></main>')['pages']==['web:https://leermanhwas.com/online/a.webp']
     print('PASS · explicit reader markup, alternate CDN path, Spanish labels, noscript fallback; protected and unrelated content rejected')
+    # Hydrated readers often expose an initial DOM subset and a complete
+    # chapter list in inert public metadata. Preserve order and do not append
+    # unrelated or ambiguous lists.
+    prefix='<div class="reader"><img alt="Página 1" src="/p1.png"><img alt="Página 2" src="/p2.png"></div>'
+    complete='<script type="application/json">{"chapter":{"pages":["/p1.png","/p2.png","/p3.png","/p4.png"]}}</script>'
+    expanded=parse(prefix+complete)
+    assert expanded['pages']==['web:https://reader.example/p'+str(i)+'.png' for i in range(1,5)] and not expanded['partial'],expanded
+    assert parse(prefix+complete.replace('/p1.png','/other.png'))['pages']==['web:https://reader.example/p1.png','web:https://reader.example/p2.png']
+    assert parse(prefix+complete.replace('"pages":','"locked":true,"pages":'))['pages']==['web:https://reader.example/p1.png','web:https://reader.example/p2.png']
+    assert len(parse(prefix+complete+complete.replace('/p4.png','/different.png'))['pages'])==2
+    assert len(parse(prefix+complete.replace('"/p1.png","/p2.png"','"/p2.png","/p1.png"'))['pages'])==2
+    print('PASS · public structured metadata extends an exact DOM subset, unrelated, locked and ambiguous lists rejected')
     print('PASS · extracción inerte, imágenes ajenas excluidas, índices ausentes, srcset desordenado y JSON de capítulo')
+    # Browser-level recovery: a transient CDN error on page two, an invalid
+    # image on page three and a complete public list not fully rendered in HTML.
+    recovery=browser.new_page(viewport={'width':360,'height':800})
+    recovery_errors=[]
+    recovery.on('pageerror',lambda e:recovery_errors.append(str(e)))
+    work='https://reader.example/manhwa/recovery'
+    ch=work+'/chapter-1'
+    counts={}
+    repaired=False
+    def recovery_route(r):
+        u=urllib.parse.parse_qs(urllib.parse.urlsplit(r.request.url).query).get('url',[''])[0]
+        if u==work:return r.fulfill(body='<html lang="es"><title>Recovery Manhwa</title><a href="'+ch+'">Capítulo 1</a></html>')
+        if u==ch:
+            html='<html lang="es"><title>Recovery Manhwa</title><div class="reader"><img alt="Página 1" src="/r1.png"><img alt="Página 2" src="/r2.png"></div><script type="application/json">{"chapter":{"pages":["/r1.png","/r2.png","/r3.png","/r4.png","/r5.png"]}}</script></html>'
+            return r.fulfill(body=html)
+        path=urllib.parse.urlsplit(u).path
+        if path in ['/r'+str(i)+'.png' for i in range(1,6)]:
+            counts[path]=counts.get(path,0)+1
+            if path=='/r2.png' and counts[path]==1:return r.fulfill(status=503)
+            if path=='/r3.png' and not repaired:return r.fulfill(content_type='text/html',body='<p>Not a raster</p>')
+            return r.fulfill(body=picture,content_type='image/png')
+        return r.fulfill(status=503)
+    recovery.route('**/web?*',recovery_route);recovery.route('**/remote?*',recovery_route)
+    recovery.add_init_script("localStorage.setItem('wr-options',JSON.stringify({lang:'es',updates:false,fallback:false,saver:false}))")
+    recovery.goto('http://127.0.0.1:8876/WitchManga.html')
+    recovery.locator('[data-tab=all]').click()
+    recovery.locator('#query').fill(work)
+    recovery.locator('.netHit').first.click()
+    recovery.locator('.episode button').first.click()
+    expect(recovery.locator('#total')).to_have_text('de 5')
+    # Explicitly select single page mode to make the recovery assertions
+    # independent of browser intersection timing.
+    recovery.locator('#theme').click()
+    recovery.get_by_role('button',name='Cómic →',exact=True).click()
+    def go(n):
+        recovery.locator('#pos').fill(str(n));recovery.locator('#pos').dispatch_event('change')
+    go(2)
+    expect(recovery.locator('#viewport img[data-page="2"]')).to_have_js_property('naturalWidth',400,timeout=10000)
+    assert counts['/r2.png']>=2,counts
+    go(3)
+    failed=recovery.locator('#viewport img[data-page="3"]')
+    expect(failed).to_have_class('panelImage failed',timeout=10000)
+    n=counts['/r3.png']
+    go(4)
+    expect(recovery.locator('#viewport img[data-page="4"]')).to_have_js_property('naturalWidth',400)
+    go(3)
+    expect(failed).to_have_class('panelImage failed')
+    assert counts['/r3.png']==n,counts
+    repaired=True
+    recovery.evaluate("""() => {const original=Date.now.bind(Date);Date.now=()=>original()+31000}""")
+    failed.click()
+    expect(failed).to_have_js_property('naturalWidth',400,timeout=10000)
+    go(5)
+    expect(recovery.locator('#viewport img[data-page="5"]')).to_have_js_property('naturalWidth',400)
+    assert not recovery_errors,recovery_errors
+    print('PASS · later pages stay readable, confirmed transient retry, unknown failed raster recovers on explicit retry, complete structured list')
     browser.close()

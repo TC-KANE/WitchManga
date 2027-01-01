@@ -82,7 +82,7 @@ final class Sources {
    if(web?!publicWeb(u):!valid(u))throw new IOException();
    HttpURLConnection c=(HttpURLConnection)(web?u.openConnection(Proxy.NO_PROXY):u.openConnection());
    c.setInstanceFollowRedirects(false);c.setConnectTimeout(11000);c.setReadTimeout(18000);
-   c.setRequestProperty("User-Agent","WitchManga/2.2.6 (contacto@covenantdevs.com)");
+   c.setRequestProperty("User-Agent","WitchManga/2.2.7 (contacto@covenantdevs.com)");
    if("api.manhwaweb.com".equals(u.getHost()))c.setRequestProperty("Accept","application/json");
    if(readingImage)c.setRequestProperty("Accept","image/avif,image/webp,image/png,image/jpeg,image/gif,image/bmp,*/*;q=0.1");
    int code=c.getResponseCode();

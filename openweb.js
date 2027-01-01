@@ -77,6 +77,7 @@ export function parseSite(html,url,lang,allow,{chapterRequest=false}={}){
  // Some public catalogues deliver inert data rather than rendered links.
  // Restrict decoding to explicit chapter/page containers; never execute scripts.
  const payloads=[]
+ const restrictedNode=node=>!!(node?.locked||node?.paid||node?.isLocked||node?.isPaid||node?.premiumOnly||node?.requiresPurchase)
  for(const script of root.querySelectorAll('script[type="application/json"],script#__NEXT_DATA__')){
   try{
    if(script.textContent.length>3000000)continue
@@ -84,7 +85,7 @@ export function parseSite(html,url,lang,allow,{chapterRequest=false}={}){
    const queue=[{data,depth:0}],seen=new Set()
    while(queue.length&&seen.size<120){
     const {data:node,depth}=queue.shift()
-    if(!node||typeof node!=='object'||Array.isArray(node)||seen.has(node))continue
+    if(!node||typeof node!=='object'||Array.isArray(node)||seen.has(node)||restrictedNode(node))continue
     seen.add(node);payloads.push(node)
     if(depth<4)for(const key of ['props','pageProps','data','result','manga','manhwa','series','comic','chapter','episode','reader','reading','work'])if(node[key]&&typeof node[key]==='object')queue.push({data:node[key],depth:depth+1})
    }
@@ -209,20 +210,52 @@ export function parseSite(html,url,lang,allow,{chapterRequest=false}={}){
   }
   if(pages.size>=500)break
  }
- // Only explicit lists of page URLs from structured chapter data.
- if(!pages.size)for(const node of payloads){
+ // Some readers render only the first panels in HTML, but publish the full
+ // chapter list as inert JSON. Expand only a unique list with exact URL overlap
+ // and matching page order; never combine unrelated or restricted chapters.
+ const structured=[]
+ if(chapterPage&&!unavailable)for(const node of payloads){
   const list=node.pages||node.pageUrls||node.chapterImages||node.page_urls||(node.chapterId||node.chapterNumber||node.episodeNumber?node.images:undefined)
   if(!Array.isArray(list)||!list.length||list.length>500)continue
-  declaredPages=list.length
+  const entries=[]
   for(const page of list){
+   if(restrictedNode(page))continue
    const src=clean(typeof page==='string'?page:page?.url||page?.src||page?.image?.url||page?.image||page?.imageUrl||page?.image_url)
    if(!src)continue
-   const key='web:'+src
-   pages.add(key)
    const number=Number(page?.pageNumber??page?.page??page?.order)
-   if(Number.isInteger(number)&&number>0&&number<=500)ordinals.set(key,number)
+   entries.push({src:'web:'+src,number:Number.isInteger(number)&&number>0&&number<=500?number:undefined})
   }
-  if(pages.size)break
+  if(!entries.length)continue
+  // Explicit ordinals are stronger evidence than array order when complete.
+  if(entries.every(e=>e.number)&&new Set(entries.map(e=>e.number)).size===entries.length)entries.sort((a,b)=>a.number-b.number)
+  structured.push({entries,total:list.length})
+ }
+ if(!pages.size&&structured.length){
+  const {entries,total}=structured[0]
+  declaredPages=total
+  for(const {src,number} of entries){pages.add(src);if(number)ordinals.set(src,number)}
+ }else if(pages.size&&structured.length){
+  const observed=[...pages]
+  const candidates=structured.filter(({entries,total})=>{
+   if(entries.length!==total||total<=observed.length)return false
+   const keys=entries.map(e=>e.src)
+   if(new Set(keys).size!==keys.length)return false
+   let previous=-1
+   const numbered=observed.every(src=>ordinals.has(src))&&new Set(observed.map(src=>ordinals.get(src))).size===observed.length
+   if(!numbered&&observed.length>1&&observed.some(src=>ordinals.has(src)))return false
+   for(const src of observed){
+    const index=keys.indexOf(src)
+    if(index<0||numbered&&ordinals.get(src)!==index+1||!numbered&&index<=previous)return false
+    previous=index
+   }
+   return entries.every((entry,i)=>!entry.number||entry.number===i+1)
+  })
+  const unique=new Map(candidates.map(x=>[JSON.stringify(x.entries.map(e=>e.src)),x]))
+  if(unique.size===1){
+   const {entries,total}=unique.values().next().value
+   declaredPages=total;pages.clear();ordinals.clear()
+   for(const [i,{src}] of entries.entries()){pages.add(src);ordinals.set(src,i+1)}
+  }
  }
  if(!pages.size&&chapterPage&&!unavailable){
   const groups=[...articlePages.values()].filter(g=>g.size>=2&&g.size<=500)
