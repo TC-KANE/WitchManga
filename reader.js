@@ -18,6 +18,7 @@ import {createImagePool,refreshable} from './pageImages.mjs'
 import {createCoverLoader} from './coverLoader.mjs'
 import {createNativeImages} from './nativeImage.mjs'
 import {createPanelRetention} from './panelRetention.mjs'
+import {createChapterWarmup} from './chapterWarmup.mjs'
 import {migrateReaderPrefs,nativeChapter,remoteChapter,accessDenied} from './readerMode.mjs'
 import {zipSync} from 'fflate'
 import {createIcons,House,Bookmark,RefreshCw,UserRound,Plus,CircleCheck,Library,BookOpen,GraduationCap,ArrowLeft,Settings,ChevronRight,ChevronLeft,NotebookPen,X,ShieldCheck,Search,SlidersHorizontal,CircleQuestionMark} from 'lucide'
@@ -33,7 +34,7 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 function softEnter(node){if(!reducedMotion.matches&&node?.animate){node.getAnimations?.().filter(a=>a.id==='w4-content').forEach(a=>a.cancel());const a=node.animate([{opacity:.72,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:150,easing:'cubic-bezier(.2,.75,.25,1)'});a.id='w4-content'}}
 function dialog(...children){const already=modal.open;modal.classList.remove('series','loadingSeries');details.replaceChildren(...children);if(!already)modal.showModal();else softEnter(details);modal.scrollTop=0}
 $('close').onclick=()=>modal.close()
-$('help').onclick=()=>dialog(el('h2','WitchManga 2.2.7'),el('small','Powered By The Covenant · WitchUI 4'),el('p','Escribí un título en Inicio para buscar en Internet y en tu lista. En Filtros podés indicar uno o varios sitios. Mantené presionada una portada o hacé clic derecho para cambiar su categoría o estado.'),el('p','La rueda de ajustes permite elegir lectura vertical, de izquierda a derecha o al estilo manga. Tocá para ocultar los controles. Guardá capítulos con la flecha de descarga para leer sin conexión.'),action('Probar lector interno · Pepper & Carrot',()=>chapterList(pepper,undefined,true)),action('Exportar anotaciones y progreso',backup),el('small','Fuentes y traducciones acreditadas en cada capítulo. Consultas y retiros · contacto@covenantdevs.com'))
+$('help').onclick=()=>dialog(el('h2','WitchManga 2.2.8'),el('small','Powered By The Covenant · WitchUI 4'),el('p','Escribí un título en Inicio para buscar en Internet y en tu lista. En Filtros podés indicar uno o varios sitios. Mantené presionada una portada o hacé clic derecho para cambiar su categoría o estado.'),el('p','La rueda de ajustes permite elegir lectura vertical, de izquierda a derecha o al estilo manga. Tocá para ocultar los controles. Guardá capítulos con la flecha de descarga para leer sin conexión.'),action('Probar lector interno · Pepper & Carrot',()=>chapterList(pepper,undefined,true)),action('Exportar anotaciones y progreso',backup),el('small','Fuentes y traducciones acreditadas en cada capítulo. Consultas y retiros · contacto@covenantdevs.com'))
 const books=new Map(),covers=new Map()
 let active,book,epoch=0,busy=false,available=true
 const key=b=>'witchmanga:'+b.id
@@ -45,6 +46,7 @@ if(window.ResizeObserver)new ResizeObserver(([entry])=>{
  if(rail.offsetHeight)$('home').style.setProperty('--rail-space',rail.offsetHeight+'px')
 }).observe($('tabs'))
 const browserImages=createNativeImages({offline:isOffline})
+let coverAbort=new AbortController()
 const coverLoad=createCoverLoader({offline:isOffline,fetcher:(url,options)=>fetch(url,{...options,priority:'low'})})
 const coverNodes=new Map()
 const localCoverReads=new Map(),posterMetadata=new Map()
@@ -93,7 +95,7 @@ function imageRoute(poster){return via(poster)+'&image=1'}
 function posterRequest(poster){const u=imageRoute(poster),error=browserImages.failure(u);return error?Promise.reject(error):coverLoad(u,{noRetry:prefs.saver||navigator.connection?.saveData})}
 async function showPoster(wrap,poster){
  const img=new Image();img.alt='';img.decoding='async';img.fetchPriority='low'
- await browserImages.load(img,imageRoute(poster),{background:true,guard:()=>wrap.isConnected})
+ await browserImages.load(img,imageRoute(poster),{background:true,signal:coverAbort.signal,guard:()=>wrap.isConnected})
  if(wrap.isConnected){wrap.append(img);coverState(wrap,'ready')}
 }
 function appendCover(wrap,src,temporary=false){
@@ -434,13 +436,19 @@ async function show(page,offset=0,direction=0,speed=0){
   }
  }
 }
-let writeTimer
-function queueProgress(b){
- if(writeTimer)return
- writeTimer=setTimeout(()=>{writeTimer=null;if(books.has(b.id))save(b)},180)
+let writeTimer,writeBook
+function flushProgress(b=writeBook){
+ if(writeTimer)clearTimeout(writeTimer)
+ writeTimer=null;writeBook=null
+ if(b&&books.has(b.id))save(b)
 }
-addEventListener('pagehide',()=>{if(active)save(active)})
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&active)save(active)})
+function queueProgress(b){
+ if(writeBook&&writeBook!==b)flushProgress()
+ writeBook=b
+ if(!writeTimer)writeTimer=setTimeout(()=>flushProgress(),220)
+}
+addEventListener('pagehide',()=>{if(active)flushProgress(active)})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(active)flushProgress(active);warmup.clear()}else if(active)prepareFollowing()})
 function syncPosition(){
  if(!active)return
  const b=active,pair=shownPair(),start=firstPage(b.page,pair)
@@ -450,9 +458,13 @@ function syncPosition(){
  $('pos').value=b.page;$('pos').max=b.count;$('total').textContent='de '+b.count
  $('total').title=book?.uncertain?'Páginas detectadas; total del capítulo sin confirmar.':''
  $('pct').textContent=pct(b)+'%';$('progress').value=pct(b)
- $('prev').disabled=start===1&&!hasAdjacent(-1);$('next').disabled=end===b.count&&!hasAdjacent(1)
- save(b);updateBookmark();requestAnimationFrame(markRead)
- if(book?.panels&&(mode()==='strip'?nearEnd():end>=b.count-1))prepareFollowing()
+ const atStart=start===1,atEnd=end===b.count
+ $('prev').disabled=atStart&&!hasAdjacent(-1);$('next').disabled=atEnd&&!hasAdjacent(1)
+ for(const [button,label] of [[$('prev'),atStart&&b.source?'Capítulo anterior':'Página anterior'],[$('next'),atEnd&&b.source?'Capítulo siguiente':'Página siguiente']]){
+  button.title=label;button.setAttribute('aria-label',label)
+ }
+ queueProgress(b);updateBookmark();requestAnimationFrame(markRead)
+ if(book?.panels)prepareFollowing()
 }
 view.addEventListener('pointerdown',e=>{
  const page=Number(e.target.closest('[data-page]')?.dataset.page)
@@ -460,9 +472,9 @@ view.addEventListener('pointerdown',e=>{
   active.page=page;syncPosition()
  }
 })
-view.onscroll=()=>{if(active&&!rendering){if(nearEnd()&&(mode()==='strip'||targetPage(1)>active.count))prepareFollowing();if(mode()==='strip'){trackStrip();return}active.offset=view.scrollTop/Math.max(1,view.scrollHeight-view.clientHeight);queueProgress(active)}}
+view.onscroll=()=>{if(active&&!rendering){if(mode()==='strip'){trackStrip();return}active.offset=view.scrollTop/Math.max(1,view.scrollHeight-view.clientHeight);queueProgress(active)}}
 function turn(dir,speed=0){
- if(!active||modal.open)return
+ if(!active||modal.open||busy)return
  if(rendering){queued=dir;return}
  if(targetPage(dir)<1||targetPage(dir)>active.count){
   if(active.source)adjacent(dir)
@@ -471,15 +483,16 @@ function turn(dir,speed=0){
  show(targetPage(dir),0,dir,speed)
 }
 $('prev').onclick=()=>turn(-1);$('next').onclick=()=>turn(1)
-$('pos').onchange=e=>show(+e.target.value)
+$('pos').onchange=e=>{if(!busy)show(+e.target.value);else e.target.value=active?.page||1}
 $('pos').onkeydown=e=>{if(e.key==='Enter')e.target.blur()}
 $('theme').onclick=$('appearance').onclick=settings
 function back(){
  log.tick()
  if(modal.open){modal.close();return true}
  if(!active)return false
+ if(chapterTransition){chapterTransition.cancel();return true}
  if($('reader').classList.contains('focus')){toggleFocus();return true}
- glide.stop();save(active);upcoming=null;releaseCarry();edgeTouch=null;cancelAnimationFrame(stripTick);++epoch;rendering=false;clearPages();book?.doc?.destroy();active=book=null;view.replaceChildren()
+ glide.stop();flushProgress(active);warmup.clear();releaseCarry();edgeTouch=null;cancelAnimationFrame(stripTick);++epoch;rendering=false;clearPages();book?.doc?.destroy();active=book=null;view.replaceChildren()
  $('reader').hidden=$('cite').hidden=true;$('home').hidden=false;list();return true
 }
 window.readerBack=back;$('back').onclick=back
@@ -740,7 +753,7 @@ function settings(){
   const extra=el('div','','perSeries')
   const toggle=(label,field,redraw)=>{
    const button=action('',()=>{
-    active[field]=!active[field];save(active);render()
+    active[field]=!active[field];if(field==='preload'&&!active[field])warmup.clear();save(active);render()
     if(redraw){clearPages();show(active.page,active.offset)}
    })
    function render(){button.textContent=label+(active[field]?' · Sí':' · No');button.setAttribute('aria-pressed',String(!!active[field]))}
@@ -768,7 +781,7 @@ function settings(){
    details.append(summary,action('Ir a página '+failed[0],()=>{modal.close();show(failed[0],0)}))
    const retry=[...view.querySelectorAll('img.failed:not(.denied)')]
    if(retry.length)details.append(action('Reintentar páginas visibles · '+retry.length,()=>{modal.close();retry.forEach(img=>img.click())}))
-   const diagnostic=['WitchManga 2.2.7',active.source,active.url?new URL(active.url).hostname:'local',active.chapter?.label,
+   const diagnostic=['WitchManga 2.2.8',active.source,active.url?new URL(active.url).hostname:'local',active.chapter?.label,
     ...failed.map(page=>{const e=book.failedInfo?.get(page);return 'Página '+page+' · '+[e?.requestHost,e?.status||e?.code||'ERROR',e?.message||'Imagen no disponible'].filter(Boolean).join(' · ')})].filter(Boolean).join('\n')
    details.append(action('Copiar diagnóstico de páginas',async()=>{
     try{await navigator.clipboard.writeText(diagnostic);toast('Diagnóstico copiado.')}
@@ -1478,10 +1491,8 @@ $('chapters').onclick=()=>chapterList(active)
 function neighboring(dir){
  if(!active?.chapter)return
  const rows=active.source==='Olympus'?active.start:sessionChapters.get(latestKey(active,prefs.lang))||[]
- if(active.chapter.next||active.chapter.prev){
-  const linked=dir>0?active.chapter.next:active.chapter.prev
-  return linked?.lang===active.chapter.lang?linked:undefined
- }
+ const linked=dir>0?active.chapter.next:active.chapter.prev
+ if(linked?.lang===active.chapter.lang&&nativeChapter(active,linked))return linked
  const at=rows.findIndex(c=>c.id===active.chapter.id)
  if(at<0)return
  for(let i=at-dir;i>=0&&i<rows.length;i-=dir){
@@ -1494,30 +1505,46 @@ function neighboring(dir){
 function hasAdjacent(dir){return !!neighboring(dir)&&nativeChapter(active,neighboring(dir))}
 function adjacent(dir){
  const c=neighboring(dir)
- if(c&&nativeChapter(active,c))readChapter(active,c)
+ if(c&&nativeChapter(active,c))readChapter(active,c,undefined,true)
  else chapterList(active)
 }
-// Keep one upcoming chapter in memory. Persistent storage is used only for explicit downloads.
-let upcoming,carry,edgeTouch,edgeLock=0
+// One upcoming chapter, using the exact same guarded image element as reading.
+const warmup=createChapterWarmup({loadPages:images,makeImage:src=>{
+ const img=new Image();img.decoding='async';img.fetchPriority='low';img.panelSource=src;return img
+},loadImage:(img,src,signal)=>browserImages.load(img,imageRoute(src),{signal,background:true,priority:true}),
+ promote:img=>{img.fetchPriority='high';browserImages.promote(img,{foreground:true})},release:releasePanel})
+let carry,edgeTouch,edgeLock=0,chapterTransition
+const warmKey=(b,c)=>JSON.stringify([b.id,b.chapter?.id,c.id,prefs.lang,prefs.adult])
 function nearEnd(){
- return view.scrollHeight-view.clientHeight-view.scrollTop<2*view.clientHeight
+ return view.scrollHeight-view.clientHeight-view.scrollTop<3*view.clientHeight
 }
 function prepareFollowing(){
- if(isOffline()||!active?.source||!book?.panels||document.hidden||prefs.saver||active.preload===false||prefs.wifi||navigator.connection?.saveData)return
+ if(busy||modal.open||isOffline()||!active?.source||!book?.panels||document.hidden||prefs.saver||active.preload===false||prefs.wifi||navigator.connection?.saveData||book.uncertain||book.failedPages?.size)return
+ if(mode()==='strip'&&!nearEnd()&&active.page<active.count-2||mode()!=='strip'&&active.page<active.count-2)return
  const c=neighboring(1)
- if(!c||!remoteChapter(active,c)||active.offline?.[c.id]||upcoming?.from===book&&upcoming.id===c.id)return
- const b=active,from=book
- const entry=upcoming={from,id:c.id}
- entry.ready=images(b,c,prefs.adult).then(panels=>{
-  if(upcoming!==entry||book!==from||!panels.length)return
-  return {panels}
- }).catch(()=>null)
+ if(!c||!remoteChapter(active,c)||active.offline?.[c.id])return
+ if(deniedRecently(active,c))return
+ warmup.start(warmKey(active,c),active,c,prefs.adult)
+}
+function displayTransition(c,cancel){
+ const panel=$('chapterTransition'),label=$('chapterTransitionLabel'),button=$('cancelChapterTransition')
+ const transition={cancel}
+ chapterTransition=transition
+ label.textContent='Cargando '+c.label+'…';panel.hidden=true
+ view.setAttribute('aria-busy','true')
+ button.onclick=cancel
+ const timer=setTimeout(()=>{if(chapterTransition===transition)panel.hidden=false},160)
+ return ()=>{
+  clearTimeout(timer)
+  if(chapterTransition!==transition)return
+  chapterTransition=null;panel.hidden=true;button.onclick=null;view.removeAttribute('aria-busy')
+ }
 }
 function edgeReady(){
  if(!active?.chapter||busy||modal.open||book?.uncertain||book?.failedPages?.size||view.querySelector('.failed')||rendering||performance.now()<edgeLock||!book?.panels)return false
  if(mode()!=='strip'&&targetPage(1)<=active.count)return false
  if(view.scrollHeight-view.clientHeight-view.scrollTop>4)return false
- const last=mode()==='strip'?view.querySelector('.strip>div:last-child img'):view.querySelector('.panelImage:last-of-type')
+ const last=view.querySelector('img[data-page="'+active.count+'"]')
  return !!last?.naturalWidth&&!!neighboring(1)&&nativeChapter(active,neighboring(1))
 }
 function follow(){
@@ -1585,9 +1612,13 @@ async function readChapter(b,c,location,continuous=false,force=false){
  if(busy||b.adult&&!prefs.adult)return
  if(!nativeChapter(b,c)){toast('Capítulo no disponible para lectura interna.');return}
  const continueGlide=continuous&&glide.running()
+ if(continuous)glide.stop()
  const task=busy={},controller=new AbortController()
- const cancel=()=>{controller.abort();if(busy===task)busy=false}
- if(!continuous)modal.addEventListener('close',cancel,{once:true})
+ if(!active){coverAbort.abort();coverAbort=new AbortController()}
+ let warmed,finishTransition,committed=false
+ const cancel=()=>{controller.abort();warmed?.dispose();finishTransition?.();if(busy===task)busy=false}
+ if(continuous)finishTransition=displayTransition(c,cancel)
+ else modal.addEventListener('close',cancel,{once:true})
  const resume=location||(b.chapter?.id===c.id?b:b.positions?.[c.id])||{page:1,offset:0}
  const page=resume.page,offset=resume.offset
  const status=el('p','Abriendo capítulo…')
@@ -1595,15 +1626,22 @@ async function readChapter(b,c,location,continuous=false,force=false){
  if(!continuous)dialog(el('h2',c.label),status)
  try{
   const local=b.offline?.[c.id]
-  const ready=!local&&upcoming?.from===previous&&upcoming?.id===c.id?await upcoming.ready:null
-  const valid=()=>busy===task&&(continuous?previous===book&&active===b&&!modal.open:modal.open&&status.isConnected)
+  if(!local&&!force&&previous&&active===b)warmed=warmup.claim(warmKey(b,c))
+  else warmup.clear()
+  const valid=()=>!controller.signal.aborted&&busy===task&&(continuous?previous===book&&active===b&&!modal.open:modal.open&&status.isConnected)
   let panels,initial,credit=c.credit,origin={b,c}
   if(!local&&deniedRecently(b,c))throw deniedRecently(b,c)
   const decode=async(items)=>{
    if(!items.length)throw Error('El capítulo no tiene páginas disponibles.')
    const index=Math.min(items.length,Math.max(1,Math.round(page)||1))-1
    if(typeof items[index]!=='string')return null
-   try{return await firstPanel(items[index],controller.signal,force)}catch(e){
+   try{
+    if(warmed&&index===0){
+     try{const ready=await warmed.take(items[index],controller.signal);if(ready)return ready}
+     catch(e){if(![408,500,502,503,504].includes(e.status)||controller.signal.aborted)throw e;return firstPanel(items[index],controller.signal,true)}
+    }
+    return await firstPanel(items[index],controller.signal,force)
+   }catch(e){
     if([401,403,429].includes(e.status)||e.code==='IMAGE_UNCONFIRMED'||controller.signal.aborted||items.length===1)throw e
     // An individual missing page must not block an otherwise readable chapter.
     const neighbor=index+1<items.length?index+1:index-1
@@ -1611,7 +1649,7 @@ async function readChapter(b,c,location,continuous=false,force=false){
    }
   }
   try{
-   panels=local?archive(await disk.read(local.hash),b.title).panels:(!force&&ready?.panels)||await images(b,c,prefs.adult,{force,signal:controller.signal})
+   panels=local?archive(await disk.read(local.hash),b.title).panels:(!force&&warmed?.panels)||await images(b,c,prefs.adult,{force,signal:controller.signal})
    if(!valid())return
    try{initial=await decode(panels)}catch(e){
     if(local||!refreshable(e)||!valid())throw e
@@ -1631,11 +1669,12 @@ async function readChapter(b,c,location,continuous=false,force=false){
   if(!valid()){if(initial)releasePanel(initial);return}
   if(initial&&!local)pageDecoded(origin.b.url)
   log.tick()
+  if(active)flushProgress(active)
+  warmed?.dispose();warmed=null
   releaseCarry();carry=initial
   if(!books.has(b.id)){
    books.set(b.id,b)
   }
-  upcoming=null
   if(b.chapter){
    const previousId=b.chapter.id
    if(prefs.prune&&previousId!==c.id&&b.offline?.[previousId]?.automatic&&b.history?.[previousId]?.done)downloads.erase(b,previousId)
@@ -1648,6 +1687,10 @@ async function readChapter(b,c,location,continuous=false,force=false){
   $('title').textContent=b.title+' · '+c.label+' · '+(credit===c.credit?(b.source==='Kotatsu'?'WitchEngine':b.source)+' · ':'')+credit+(book.uncertain?' · Páginas detectadas':'')
   $('home').hidden=true;$('reader').hidden=false;modal.removeEventListener('close',cancel);if(modal.open)modal.close();configureBook()
   await show(page,offset)
+  // Chapter identity and initial position must be committed immediately.
+  // Subsequent scroll writes are batched.
+  flushProgress(b);committed=true
+  finishTransition?.()
   if(book?.uncertain)toast('Páginas detectadas · numeración completa sin confirmar.')
   if(credit!==c.credit)toast('Fuente alternativa · '+credit)
   requestAnimationFrame(markRead)
@@ -1658,6 +1701,7 @@ async function readChapter(b,c,location,continuous=false,force=false){
    episodes(b,prefs.lang,prefs.adult).then(rows=>{sessionChapters.set(k,rows);if(active===b){syncPosition();wifiNext()}}).catch(()=>{})
   }
  }catch(e){
+  if(controller.signal.aborted)return
   if([401,403,429].includes(e.status)||e.code==='SOURCE_RESTRICTED'){
    const k=chapterKey(b,c)
    if(!deniedRecently(b,c)){
@@ -1666,7 +1710,7 @@ async function readChapter(b,c,location,continuous=false,force=false){
    }
   }
   if(continuous)glide.stop()
-  if(continuous&&previous===book)toast('No se pudo cargar el capítulo siguiente. Volvé a deslizar para reintentar.')
+  if(continuous&&previous===book)toast('No se pudo cambiar de capítulo. '+(e.message||'Volvé a intentar.'))
   if(status.isConnected){
    const blocked=accessDenied(e)
    const limited=e.status===429
@@ -1681,13 +1725,13 @@ async function readChapter(b,c,location,continuous=false,force=false){
    details.append(alternative(b))
    details.append(action('Ver capítulos',()=>chapterList(b)))
    const safeCounts=e.details?Object.entries(e.details).filter(([,v])=>Number.isFinite(v)).map(([k,v])=>k+'='+v).join(', '):''
-   const diagnostic=['WitchManga 2.2.7',new URL(b.url).hostname,b.source,c.label,e.stage||'lectura',e.requestHost?'servidor '+e.requestHost:null,e.code||e.status||'ERROR',safeCounts,e.message].filter(Boolean).join(' · ')
+   const diagnostic=['WitchManga 2.2.8',new URL(b.url).hostname,b.source,c.label,e.stage||'lectura',e.requestHost?'servidor '+e.requestHost:null,e.code||e.status||'ERROR',safeCounts,e.message].filter(Boolean).join(' · ')
    details.append(el('small',diagnostic),action('Copiar diagnóstico',async()=>{
     try{await navigator.clipboard.writeText(diagnostic);toast('Diagnóstico copiado.')}
     catch{const field=el('textarea');field.value=diagnostic;field.readOnly=true;details.append(field);field.select();toast('Copiá el diagnóstico seleccionado.')}
    }))
   }
- }finally{modal.removeEventListener('close',cancel);cancel()}
+ }finally{modal.removeEventListener('close',cancel);cancel();if(committed&&active&&!modal.open)prepareFollowing()}
 }
 function panelImage(item,page,urls){
  const source=book,owner=active
@@ -1752,11 +1796,41 @@ view.addEventListener('dblclick',e=>{
  showStrip(active.page,active.offset)
  view.scrollLeft=ratio*view.scrollWidth-view.clientWidth/2
 })
+function mountStripRow(src,column,target){
+ stripRetention.reenter(target)
+ const index=Number(target.dataset.index)
+ if(target.firstElementChild){
+  if(index+1===active.page)browserImages.promote(target.firstElementChild)
+  return
+ }
+ const img=panelImage(src.panels[index],index+1,stripUrls)
+ img.onload=()=>{
+  if(book!==src||!target.isConnected||!img.naturalWidth)return
+  const dimensions=img.panelSource+'|'+img.naturalWidth+'x'+img.naturalHeight
+  if(target.panelLayout?.dimensions===dimensions){
+   img.style.width=target.panelLayout.width;img.style.transform=target.panelLayout.transform
+   stripRetention.update(target,img);return
+  }
+  const restore=stripAnchor?.source===src&&!glide.running()?stripAnchor:null
+  const anchor=column.children[(restore?.page||active.page)-1],y=anchor.offsetTop
+  fitPanel(target,img,active.trim)
+  target.panelLayout={dimensions,width:img.style.width,transform:img.style.transform}
+  if(restore)view.scrollTop=anchor.offsetTop+restore.offset*anchor.offsetHeight
+  else{
+   view.scrollTop+=anchor.offsetTop-y
+   if(anchor===target&&active.offset)view.scrollTop=anchor.offsetTop+active.offset*anchor.offsetHeight
+  }
+  stripRetention.update(target,img)
+ }
+ target.append(img)
+ if(img.complete&&img.naturalWidth)img.onload()
+}
 function showStrip(page,offset){
  const desired=Math.max(1,Math.min(active.count,Math.round(page)||1))
- if(!stripObserver||view.firstElementChild?.className!=='strip'||view.firstElementChild.dataset.zoom!==String(active.zoom)||view.firstElementChild.source!==book){
+ let column=view.firstElementChild
+ if(!stripObserver||column?.className!=='strip'||column.dataset.zoom!==String(active.zoom)||column.source!==book){
   clearPages()
-  const column=el('div','','strip')
+  column=el('div','','strip')
   column.dataset.zoom=active.zoom;column.source=book
   column.style.width='min('+(900*active.zoom)+'px,'+active.zoom*100+'%)'
   const src=book
@@ -1768,26 +1842,7 @@ function showStrip(page,offset){
      if(img)stripRetention.retain(target,img)
      continue
     }
-    stripRetention.reenter(target)
-    if(target.firstChild){if(Number(target.dataset.index)+1===active.page)browserImages.promote(target.firstElementChild);continue}
-    const index=Number(target.dataset.index)
-    const img=panelImage(src.panels[index],index+1,stripUrls)
-    img.onload=()=>{
-     if(!target.isConnected||!img.naturalWidth)return
-     const restore=stripAnchor?.source===src&&!glide.running()?stripAnchor:null
-     const anchor=column.children[(restore?.page||active.page)-1],y=anchor.offsetTop
-     fitPanel(target,img,active.trim)
-     // The requested page is our reading anchor until the reader actually moves.
-     // Lazy image dimensions must not replace it with the previous visible page.
-     if(restore)view.scrollTop=anchor.offsetTop+restore.offset*anchor.offsetHeight
-     else{
-      view.scrollTop+=anchor.offsetTop-y
-      if(anchor===target&&active.offset)view.scrollTop=anchor.offsetTop+active.offset*anchor.offsetHeight
-     }
-     stripRetention.update(target,img)
-    }
-    target.append(img)
-    if(img.complete&&img.naturalWidth)img.onload()
+    mountStripRow(src,column,target)
    }
   },{root:view,rootMargin:prefs.saver||active.preload===false||navigator.connection?.saveData?'0px':'45% 0px 110% 0px'})
   src.panels.forEach((item,i)=>{
@@ -1797,8 +1852,11 @@ function showStrip(page,offset){
  }
  view.classList.toggle('pan',view.scrollWidth>view.clientWidth+2)
  active.page=desired;active.started=true;active.offset=offset||0
- const target=view.firstChild.children[desired-1]
+ const target=column.children[desired-1]
  stripAnchor={source:book,page:desired,offset:active.offset}
+ // The selected (already decoded when opening) image appears immediately
+ // instead of waiting for IntersectionObserver's next callback.
+ mountStripRow(book,column,target)
  view.scrollTop=target.offsetTop+active.offset*target.offsetHeight
  syncPosition()
 }
@@ -1825,7 +1883,7 @@ function trackStrip(){
   const row=column.children[i]
   if(row.firstElementChild)browserImages.promote(row.firstElementChild)
   active.offset=Math.max(0,Math.min(1,(top-1-row.offsetTop)/Math.max(1,row.offsetHeight)))
-  if(active.page!==i+1){active.page=i+1;syncPosition()}else queueProgress(active)
+  if(active.page!==i+1){active.page=i+1;syncPosition()}else{queueProgress(active);if(nearEnd())prepareFollowing()}
  })
 }
 

@@ -20,11 +20,12 @@ async function webData(url,lang,allow,options={}){
   throw e
  }).then(html=>{
   const d=parseSite(html,base,lang,allow,{chapterRequest:options.chapterRequest})
-  if(!d.pages.length&&!d.chapters.length)parsed.delete(key)
+  if(!d.pages.length&&!d.chapters.length&&parsed.get(key)===entry)parsed.delete(key)
   return d
  })
- parsed.set(key,{value,until:Date.now()+90000,priority:options.priority})
- try{return await value}catch(e){parsed.delete(key);throw e}
+ const entry={value,until:Date.now()+90000,priority:options.priority}
+ parsed.set(key,entry)
+ try{return await value}catch(e){if(parsed.get(key)===entry)parsed.delete(key);throw e}
 }
 export async function webBook(raw,lang,allow,kind,hit={},ctx={}){
  const url=publicLink(raw)

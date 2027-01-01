@@ -95,3 +95,16 @@ test('cancel while waiting for transient retry prevents a second request',async(
  await assert.rejects(promise,{name:'AbortError'})
  assert.equal(img.requests,1)
 })
+
+test('next chapter warmup yields to visible panels and outranks queued covers',async()=>{
+ const pool=createNativeImages({limit:1,backgroundLimit:1}),seen=[]
+ class Trace extends Picture{
+  constructor(label){super('load');this.label=label}
+  set src(value){seen.push(this.label);super.src=value}
+  get src(){return super.src}
+ }
+ const a=new Trace('active'),cover=new Trace('cover'),next=new Trace('next'),visible=new Trace('visible')
+ const jobs=[pool.load(a,route),pool.load(cover,route,{background:true}),pool.load(next,route,{background:true,priority:true}),pool.load(visible,route,{priority:true})]
+ await Promise.all(jobs)
+ assert.deepEqual(seen,['active','visible','next','cover'])
+})

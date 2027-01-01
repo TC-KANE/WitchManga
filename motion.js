@@ -50,7 +50,7 @@ export function pageMotion(view){
   const delta=Math.abs(end-s.progress)
   if(delta>.001&&!reduced.matches){
    const from=layout(s,s.progress),to=layout(s,end)
-   const duration=Math.max(95,(commit?255:180)*Math.sqrt(delta)/(1+Math.min(.45,Math.abs(speed)*.16)))
+   const duration=Math.max(95,(commit?200:150)*Math.sqrt(delta)/(1+Math.min(.45,Math.abs(speed)*.16)))
    const timing={duration,easing:commit?'cubic-bezier(.19,.74,.26,1)':'cubic-bezier(.23,.8,.3,1)',fill:'forwards'}
    s.effects=[s.front,s.rear].map((node,i)=>node.animate([{transform:from[i]},{transform:to[i]}],timing))
    await Promise.allSettled(s.effects.map(a=>a.finished))

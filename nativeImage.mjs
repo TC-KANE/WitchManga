@@ -34,6 +34,7 @@ export function createNativeImages({offline=()=>false,limit=4,backgroundLimit=2,
    // class avoids reversing a long vertical chapter while it scrolls.
    let at=queue.findIndex(x=>!x.background&&x.priority)
    if(at<0)at=queue.findIndex(x=>!x.background)
+   if(at<0&&background<backgroundLimit)at=queue.findIndex(x=>x.background&&x.priority)
    if(at<0&&background<backgroundLimit)at=queue.findIndex(x=>x.background)
    if(at<0)break
    const job=queue.splice(at,1)[0]
@@ -103,9 +104,9 @@ export function createNativeImages({offline=()=>false,limit=4,backgroundLimit=2,
  }
  return {
   failure,
-  promote(img){
+  promote(img,{foreground=false}={}){
    const job=queue.find(x=>x.img===img)
-   if(job&&!job.background)job.priority=true
+   if(job){if(foreground)job.background=false;if(!job.background)job.priority=true;pump()}
   },
   load(img,url,{signal,guard=()=>true,background=false,priority=false,force=false}={}){
    if(signal?.aborted)return Promise.reject(cancelled())
