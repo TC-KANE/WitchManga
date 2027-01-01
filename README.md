@@ -4,7 +4,7 @@ En **Biblioteca → Colecciones** están **Terminadas** y **Abandonados**. Marc�
 
 En **Inicio**, tocá la lupa para buscar y filtrar por sitio. **Sorprendeme** elige una obra y abre su primer capítulo compatible si está disponible. La flecha circular renueva las sugerencias. En **Configuración → Inicio** podés cambiar la vista, elegir el género y revisar la disponibilidad de cada fuente. Las obras guardadas y abandonadas quedan fuera de las sugerencias. El idioma y el filtro de contenido se mantienen. Algunos sitios requieren su propio visor.
 
-Lector de manga, manhwa, manhua y cómics para Android y Windows. WitchManga usa exclusivamente WitchEngine, WitchUI 4 y su biblioteca local. Versión 2.2.0 · Powered By The Covenant.
+Lector de manga, manhwa, manhua y cómics para Android y Windows. WitchManga usa exclusivamente WitchEngine, WitchUI 4 y su biblioteca local. Versión 2.2.8 · Powered By The Covenant.
 
 **[Descargar para Android](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.apk)** · **[Descargar para Windows x64](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga-Windows.zip)** · [Todas las versiones](https://github.com/TC-KANE/WitchManga/releases)
 
@@ -197,7 +197,7 @@ Visualización online mediante elementos de imagen del WebView/WebView2, usando 
 - Se amplía la lista de imágenes de un HTML parcial cuando hay una única lista de capítulo JSON pública, completa, ordenada y con URLs coincidentes. No se mezclan listas ambiguas ni contenido restringido.
 - Se mantienen la firma, el identificador del paquete, el perfil, las descargas y las preferencias. Las pruebas simuladas no garantizan el estado de fuentes de terceros.
 
-### Candidato 2.2.8 · continuidad y rendimiento
+### 2.2.8 · continuidad y rendimiento
 - Cerca del final de un capítulo, WitchEngine prepara en segundo plano los metadatos y la primera imagen del siguiente capítulo compatible. Reutiliza exactamente el mismo elemento WebView/WebView2 cuando el usuario avanza. Solo conserva un capítulo y una imagen de hasta 24 MiB estimados en memoria durante hasta 90 s; no agrega descargas persistentes. Respeta precarga desactivada, ahorro de datos, modo sin conexión y acceso restringido.
 - Al pasar al capítulo siguiente o anterior desde el lector se conserva el contenido actual hasta que el nuevo está listo. Si tarda, se indica el capítulo que se está cargando y puede cancelarse sin perder el progreso. No se abre un navegador ni un diálogo de carga intermedio.
 - La página seleccionada en modo vertical se monta inmediatamente. Se evita recalcular la geometría y el recorte cuando una imagen ya conocida vuelve al área de precarga. Se agrupan escrituras de progreso durante el desplazamiento, pero cada cambio de capítulo se guarda inmediatamente.
