@@ -57,6 +57,8 @@ with sync_playwright() as p:
  t.goto('http://127.0.0.1:8862/WitchManga.html')
  t.wait_for_timeout(300)
  if errors:raise Exception(errors)
+ assert t.locator('#home .bar strong>svg>rect').count()==0
+ assert t.locator('#home .bar strong>svg>path').count()==3
  t.screenshot(path=tmp.name+'/home.png')
  assert t.locator('#suggestions').is_visible()
  expect(t.locator('#suggestions')).to_contain_text('Pepper')

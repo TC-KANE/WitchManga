@@ -726,3 +726,6 @@ body[data-w4] #searchFilters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8
 #chapterTransition[hidden]{display:none}
 #chapterTransitionLabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #cancelChapterTransition{flex:0 0 auto;min-height:34px}
+
+/* Keep the original light-colored mark readable without a backing tile. */
+:root[data-mode="day"] #home .bar strong>svg path[fill="#FFF3E7"],:root[data-mode="warm"] #home .bar strong>svg path[fill="#FFF3E7"]{stroke:#29222a;stroke-width:22;paint-order:stroke fill;stroke-linejoin:round}
