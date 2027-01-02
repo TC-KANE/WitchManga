@@ -4,9 +4,11 @@ En **Biblioteca → Colecciones** están **Terminadas** y **Abandonados**. Marc�
 
 En **Inicio**, tocá la lupa para buscar y filtrar por sitio. **Sorprendeme** elige una obra y abre su primer capítulo compatible si está disponible. La flecha circular renueva las sugerencias. En **Configuración → Inicio** podés cambiar la vista, elegir el género y revisar la disponibilidad de cada fuente. Las obras guardadas y abandonadas quedan fuera de las sugerencias. El idioma y el filtro de contenido se mantienen. Algunos sitios requieren su propio visor.
 
-Lector de manga, manhwa, manhua y cómics para Android y Windows. WitchManga usa exclusivamente WitchEngine, WitchUI 4 y su biblioteca local. Versión 2.2.8 · Powered By The Covenant.
+Lector de manga, manhwa, manhua y cómics para Android y Windows. WitchManga usa exclusivamente WitchEngine, WitchUI 4 y su biblioteca local. Versión 2.2.10 · Powered By The Covenant.
 
 **[Descargar para Android](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga.apk)** · **[Descargar para Windows x64](https://github.com/TC-KANE/WitchManga/releases/latest/download/WitchManga-Windows.zip)** · [Todas las versiones](https://github.com/TC-KANE/WitchManga/releases)
+
+[Verificación de las APK y ejecutables de producción](docs/release-security.md). Las APK están firmadas; mantené Play Protect activo y permití el análisis solicitado. Los ejecutables de Windows aún no tienen firma Authenticode de confianza.
 
 ### WitchEngine 2.1 · WitchUI 4
 
